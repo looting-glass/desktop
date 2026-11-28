@@ -162,14 +162,13 @@ pub fn verify_sha256(data: &[u8], sha_file: &str) -> Result<()> {
     Ok(())
 }
 
-/// Release notes for the About page: release-please's headings become bold lines (Qt renders
-/// Markdown headings huge) and its "[X.Y.Z](compare link) (date)" title is dropped.
+/// Release notes for the About page: headings become bold lines, since Qt renders Markdown
+/// headings huge.
 pub fn notes(body: &str) -> String {
     body.lines()
-        .filter_map(|l| {
-            let Some(h) = l.strip_prefix('#') else { return Some(l.to_string()) };
-            let h = h.trim_start_matches('#').trim();
-            (!h.starts_with('[')).then(|| format!("**{h}**"))
+        .map(|l| match l.strip_prefix('#') {
+            Some(h) => format!("**{}**", h.trim_start_matches('#').trim()),
+            None => l.to_string(),
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -562,8 +561,8 @@ mod tests {
     }
 
     #[test]
-    fn release_notes_drop_title_and_shrink_headings() {
-        let body = "## [0.4.1](https://x/compare/v0.4.0...v0.4.1) (2026-11-20)\n\n\n### Bug Fixes\n\n* **windows:** a fix";
+    fn release_notes_shrink_headings() {
+        let body = "### Bug Fixes\n\n* **windows:** a fix\n";
         assert_eq!(notes(body), "**Bug Fixes**\n\n* **windows:** a fix");
     }
 

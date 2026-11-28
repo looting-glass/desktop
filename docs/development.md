@@ -84,33 +84,28 @@ gh workflow run build.yml --ref <branch>
 
 ## Making a release
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please) and
-planned with milestones.
+Releases are planned with milestones: one milestone is one release, and closing it releases it.
 
 1. Changes land on `main` as squash-merged PRs with
-   [Conventional Commit](https://www.conventionalcommits.org) titles.
-2. After each merge, release-please keeps a release PR up to date: it bumps the version in
-   `Cargo.toml` (`fix:` → patch, `feat:` → minor) and adds the changes to `CHANGELOG.md`.
-3. The issues that should ship together go into a milestone. When its last open issue is
-   closed (as completed or not planned), the
-   [Milestone release workflow](../.github/workflows/milestone-release.yml) merges the release
-   PR, starts the [Release workflow](../.github/workflows/release-please.yml) and closes the
-   milestone. The version comes from the commits, not the milestone's name. If there is nothing
-   to release (only `docs:`, `ci:` or `chore:` changes), it only closes the milestone. Put
-   issues in milestones, not PRs: GitHub counts an open PR as open work in its milestone, but
-   closing a PR doesn't start the workflow.
-4. The Release workflow tags `vX.Y.Z`, creates the GitHub release as a draft and runs the
-   [Build workflow](../.github/workflows/build.yml).
-5. The Linux tarball and the Windows installer and zip, each with a SHA-256 checksum, are
-   attached to the draft, and only then is it published. The update check and the website never
-   see a release without its downloads.
+   [Conventional Commit](https://www.conventionalcommits.org) titles. Nothing is released yet.
+2. The issues that should ship together go into a milestone named after the version, such as
+   `0.11` (released as 0.11.0) or `0.10.1`.
+3. When they're done, close the milestone. The [Release workflow](../.github/workflows/release.yml)
+   then:
+   - bumps the version in `Cargo.toml`, adds the release notes to `CHANGELOG.md` and tags the
+     result `vX.Y.Z` on `main`. The notes list the `feat`, `fix` and `perf` commits since the
+     last release; `docs`, `ci`, `chore` and `refactor` commits aren't listed.
+   - builds the Linux tarball and the Windows installer and zip, each with a SHA-256 checksum
+     ([Build workflow](../.github/workflows/build.yml)).
+   - creates the GitHub release with those downloads attached. It's published only after they're
+     uploaded, so the update check and the website never see a release without its downloads.
+   - starts the website's deploy, so the site shows the new release right away.
 
-If a build fails, the release stays a draft; re-run the failed jobs to finish it. If the
-Milestone release run fails, the milestone stays open: fix the cause and run the workflow by
-hand for that milestone, first as a dry run, which only logs what it would do:
+A milestone with open issues left isn't released: the run stops and says so. Close or move them,
+then reopen and close the milestone. If the build or the release step fails, re-run the failed
+jobs of the Release run. To release without a milestone, such as a quick fix:
 
 ```bash
-gh workflow run milestone-release.yml -f milestone=<number> -f dry-run=true
+gh workflow run release.yml -f version=0.10.1
 ```
 
-Merging the release PR by hand still releases right away, without a milestone.

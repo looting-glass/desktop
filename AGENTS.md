@@ -13,19 +13,16 @@ down anywhere else.
   are committed straight to `main` as a `docs:` commit instead.
 - Commit messages and PR titles use **Conventional Commits** (`feat(windows): …`, `fix: …`,
   `ci: …`, `docs: …`). The PR title becomes the squash commit on `main` and drives releases.
-- Releases come from **release-please**: after each merge it updates a release PR that bumps
-  the version in `Cargo.toml` and writes `CHANGELOG.md` (`fix` → patch, `feat` → minor,
-  `docs`/`ci`/`chore` → no release). Merging that PR tags `vX.Y.Z`, creates the GitHub release
-  as a draft, builds the Linux and Windows downloads, attaches them and then publishes it. A
-  release left as a draft means a build failed: re-run the failed jobs of the Release run.
-  Leave the version and changelog to it.
-- Releases are batched with **milestones**: the release PR stays open and collects several
-  features and fixes, and a completed milestone releases it. When the last open issue of a
-  milestone is closed, the Milestone release workflow merges the release PR, starts the Release
-  workflow and closes the milestone. Leave the release PR to it: the maintainer decides what
-  ships by what goes into the milestone.
+- Releases are planned with **milestones**: one milestone is one release, named after its
+  version (`0.11` releases 0.11.0), and features and fixes collect on `main` until it's done.
+  Closing the milestone starts the Release workflow (`release.yml`): it bumps the version in
+  `Cargo.toml`, adds the notes (the `feat`/`fix`/`perf` commits since the last tag) to
+  `CHANGELOG.md`, tags `vX.Y.Z`, builds the Linux and Windows downloads, creates the GitHub
+  release with them attached and refreshes the website. Leave the version and changelog to it,
+  and close a milestone only when the maintainer says it's time for a release. If a build fails,
+  re-run the failed jobs of the Release run.
 - The website shows the latest release's changelog and download links, and a daily deploy
-  picks up new releases. The Release workflow deploys it right after attaching the downloads
+  picks up new releases. The Release workflow deploys it right after creating the release
   (needs the `SITE_DEPLOY_TOKEN` secret: a fine-grained token with Actions read/write on
   looting-glass.github.io). If that step was skipped or failed, start
   `gh workflow run Pages --repo looting-glass/looting-glass.github.io` by hand;

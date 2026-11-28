@@ -5,7 +5,7 @@ name: Build
 # compiles once instead of again for the tests.
 # - Manual run (Actions tab or `gh workflow run build.yml --ref <branch>`): a test build of
 #   any branch, versioned "<Cargo.toml version>-dev".
-# - Called by release-please.yml with a release tag: builds that tag for the GitHub release.
+# - Called by release.yml with a release tag: builds that tag for the GitHub release.
 on:
   workflow_dispatch:
   workflow_call:
