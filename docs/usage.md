@@ -11,10 +11,11 @@
 4. Close the overlay with **Esc** or **Space**, or by clicking back into the game.
 
 The overlay sits on top of the game, on the game's screen. Drag the ⠿ handle to move it and its
-free edges to resize it. Let go over another monitor to move it there: it then opens on that
-monitor from then on. To move it with the keyboard, click the handle or Tab to it, then use the
-arrow keys: 10 pixels a press, 50 with Shift. To keep it open while you play, click the pin next
-to ✕: it then stays until you press ✕ or Esc, and remembers that setting.
+free edges to resize it; double-click the bottom edge to fit it to its content again. Let go over
+another monitor to move it there: it then opens on that monitor from then on. To move it with the
+keyboard, click the handle or Tab to it, then use the arrow keys: 10 pixels a press, 50 with Shift.
+To keep it open while you play, click the pin next to ✕: it then stays until you press ✕ or Esc,
+and remembers that setting.
 
 Path of Exile 1 and 2 are both supported, each with its own league. Switch game from the tray
 menu, in *Settings → Game*, or with the *Switch between PoE 1 and PoE 2* [shortcut](shortcuts.md).
@@ -22,14 +23,19 @@ menu, in *Settings → Game*, or with the *Switch between PoE 1 and PoE 2* [shor
 ## What gets searched
 
 **Uniques** are searched by name. **Rares and magic items** are searched by their mods: every
-matched mod has a checkbox and min/max values, pre-filled from your roll minus a tolerance you can
-set. Sensible mods (life, resistances, movement speed, …) are enabled by default. The layout
-follows Awakened PoE Trade and Exiled Exchange 2.
+matched mod gets a row with min/max values, pre-filled from your roll minus a tolerance you can
+set. Click a filter to include it in the search or leave it out; included rows are tinted, with a
+bar on the left. Typing a min or max includes the row too. Sensible mods (life, resistances,
+movement speed, …) are included by default. The layout follows Awakened PoE Trade and Exiled
+Exchange 2.
 
 - **Totals.** Resistances, life, mana, energy shield and attributes are also searched as the
   trade site's pseudo totals (for example total elemental resistance), so items with the same
   value split differently still match. The single mods stay listed for an exact search. Filters
   are grouped into foldable Properties, Totals and Mods sections.
+- **Base type and corruption.** Rares search their whole item class (any boots, say); click
+  *Any Boots* to search only their exact base. Click *Corrupted* to go from any, to not
+  corrupted, to corrupted only. Uniques and gems start at their own state.
 - **Mod tiers.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game) and each mod
   shows its tier and possible roll range, such as "T2 · 50–59", with top-tier rolls highlighted.
   Optionally, the filter minimum is the bottom of the roll's tier instead of a flat tolerance

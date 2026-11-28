@@ -1,9 +1,10 @@
 # Configuration
 
-Click the tray icon and open *Settings* to change how Looting Glass searches, where the overlay
-sits and how it looks. The settings are stored as TOML in `~/.config/lootingglass/config.toml`
-(`%APPDATA%\lootingglass\config.toml` on Windows), which you can also edit by hand while Looting
-Glass isn't running. *Settings → About* shows the file's path.
+Click the tray icon and open *Settings* to change how Looting Glass searches and how it looks. The
+overlay is placed by moving it (see [Price check](usage.md#price-check)). The settings are stored
+as TOML in `~/.config/lootingglass/config.toml` (`%APPDATA%\lootingglass\config.toml` on Windows),
+which you can also edit by hand while Looting Glass isn't running. *Settings → About* shows the
+file's path.
 
 <p>
   <img src="screenshots/settings-game.png" alt="Settings: game and league per game" width="420">
@@ -52,7 +53,8 @@ pinned = false           # true = stay open when you click the game (close with 
 ```
 
 Moving the overlay (dragging its handle, or the arrow keys on it) and resizing it update these.
-The margins count from the screen's edges, over any panels.
+The margins count from the screen's edges, over any panels. `side` is set only here: it's the
+edge the overlay keeps its distance from, and resizing moves the opposite edge.
 
 ## Appearance
 

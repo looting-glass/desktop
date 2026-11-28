@@ -63,6 +63,41 @@ pub struct Filter {
     pub range: Option<String>,
 }
 
+/// The corrupted state a search asks for. Serialized as `"any"`, `"no"` or `"yes"`, which
+/// the overlay shows as is ("Corrupted: any").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CorruptedSearch {
+    Any,
+    No,
+    Yes,
+}
+
+impl CorruptedSearch {
+    /// Only items in the same state as `corrupted`.
+    pub fn matching(corrupted: bool) -> Self {
+        if corrupted { Self::Yes } else { Self::No }
+    }
+
+    /// The one a click on the overlay's option moves to: any → no → yes → any.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Any => Self::No,
+            Self::No => Self::Yes,
+            Self::Yes => Self::Any,
+        }
+    }
+
+    /// The trade API's `corrupted` option, or `None` to leave the filter out.
+    fn option(self) -> Option<&'static str> {
+        match self {
+            Self::Any => None,
+            Self::No => Some("false"),
+            Self::Yes => Some("true"),
+        }
+    }
+}
+
 /// Everything needed to (re)run a search; round-trips through the overlay as JSON.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Spec {
@@ -74,8 +109,9 @@ pub struct Spec {
     pub use_base: bool,
     /// Trade category for the item class (e.g. "armour.boots"); searched when `use_base` is off.
     pub category: Option<String>,
+    /// Whether the item itself is corrupted.
     pub corrupted: bool,
-    pub filter_corrupted: bool,
+    pub search_corrupted: CorruptedSearch,
     pub class: String,
     pub item_level: Option<u32>,
     pub filters: Vec<Filter>,
@@ -469,7 +505,13 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         use_base: item.map.is_none() && !(item.rarity == Rarity::Rare && item_category(item).is_some()),
         category: item_category(item).map(str::to_string),
         corrupted: item.corrupted,
-        filter_corrupted: matches!(item.rarity, Rarity::Unique | Rarity::Gem),
+        // A corrupted unique or gem is priced apart from a clean one; for anything else it
+        // rarely matters, so either is searched until you pick one.
+        search_corrupted: if matches!(item.rarity, Rarity::Unique | Rarity::Gem) {
+            CorruptedSearch::matching(item.corrupted)
+        } else {
+            CorruptedSearch::Any
+        },
         class: item.class.clone(),
         item_level: item.item_level,
         filters,
@@ -516,8 +558,8 @@ fn build_query(spec: &Spec) -> Value {
     if let Some(c) = category {
         put("type_filters", "category", json!({ "option": c }));
     }
-    if spec.filter_corrupted {
-        put("misc_filters", "corrupted", json!({ "option": spec.corrupted.to_string() }));
+    if let Some(corrupted) = spec.search_corrupted.option() {
+        put("misc_filters", "corrupted", json!({ "option": corrupted }));
     }
     let mut stats = Vec::new();
     for f in spec.filters.iter().filter(|f| f.enabled) {
@@ -637,6 +679,30 @@ mod tests {
         let s = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
         assert_eq!(filter(&s, "increased Damage").min, Some(65.0), "bottom of the tier's range");
         assert_eq!(filter(&s, "Minion Skills").min, Some(3.0), "no range: tolerance as before");
+    }
+
+    #[test]
+    fn corrupted_is_searched_as_any_no_or_yes() {
+        let unique = spec_for(include_str!("../dev/unique.txt"), Game::Poe1);
+        assert_eq!(unique.search_corrupted, CorruptedSearch::matching(unique.corrupted), "uniques: the item's own state");
+        let mut rare = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
+        assert_eq!(rare.search_corrupted, CorruptedSearch::Any, "rares: either");
+
+        let option = |s: &Spec| build_query(s)["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"].clone();
+        for (searched, sent) in [(CorruptedSearch::Any, Value::Null), (CorruptedSearch::No, json!("false")), (CorruptedSearch::Yes, json!("true"))] {
+            rare.search_corrupted = searched;
+            assert_eq!(option(&rare), sent, "{searched:?}");
+        }
+    }
+
+    #[test]
+    fn corrupted_search_cycles_through_all_three_and_round_trips_as_its_label() {
+        use CorruptedSearch::*;
+        assert_eq!([Any.next(), No.next(), Yes.next()], [No, Yes, Any]);
+        for (searched, label) in [(Any, "\"any\""), (No, "\"no\""), (Yes, "\"yes\"")] {
+            assert_eq!(serde_json::to_string(&searched).unwrap(), label);
+            assert_eq!(serde_json::from_str::<CorruptedSearch>(label).unwrap(), searched);
+        }
     }
 
     #[test]

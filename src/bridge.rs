@@ -114,6 +114,8 @@ pub mod qobject {
         #[qinvokable]
         fn dragged_height(self: &Backend, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32;
         #[qinvokable]
+        fn next_corrupted_search(self: &Backend, searched: &QString) -> QString;
+        #[qinvokable]
         fn check_updates(self: &Backend);
         #[qinvokable]
         fn install_update(self: &Backend);
@@ -139,6 +141,7 @@ pub mod qobject {
 
 use crate::config::{Config, Game};
 use crate::theme::{self, Theme};
+use crate::trade::CorruptedSearch;
 use crate::{Event, config, placement, rt, send_event};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QPointF, QSizeF, QString};
@@ -273,7 +276,10 @@ impl qobject::Backend {
     fn save_config(self: Pin<&mut Self>, json: &QString) -> QString {
         let res = serde_json::from_str::<Config>(&json.to_string())
             .map_err(anyhow::Error::from)
-            .and_then(|c| {
+            .and_then(|mut c| {
+                // The overlay is placed by moving it (`save_overlay`), not in the settings
+                // window, whose copy is from when it opened and may predate the last move.
+                c.overlay = crate::CONFIG.lock().unwrap().overlay.clone();
                 c.save()?;
                 Ok(c)
             });
@@ -409,6 +415,13 @@ impl qobject::Backend {
     /// The overlay's height for its bottom edge dragged `dy` pixels, from `height` at `y`.
     fn dragged_height(&self, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32 {
         placement::dragged_height(y, height, dy, to_screen(screen))
+    }
+
+    /// The corrupted state to search after `searched` ("any", "no" or "yes") when its option is
+    /// clicked.
+    fn next_corrupted_search(&self, searched: &QString) -> QString {
+        let searched = serde_json::from_value(searched.to_string().into()).unwrap_or(CorruptedSearch::Any);
+        q(serde_json::to_value(searched.next()).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default())
     }
 
     /// Manual check: validate pasted text, then price check it like a hotkey copy.
