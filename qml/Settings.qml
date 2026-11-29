@@ -223,31 +223,43 @@ ApplicationWindow {
     }
 
     // Page background as a real item so it can be captured (LOOTINGGLASS_SNAPSHOT):
-    // saves the pages in `shots` as settings-<page>.png in `dir`.
+    // saves each of `shots` as its `file` in `dir`.
     function snapshot(dir) {
         win.width = 760
         win.height = 440
         snapTimer.dir = dir
         snapTimer.step = 0
-        nav.currentIndex = 0
+        snapTimer.showShot(snapTimer.shots[0])
         snapTimer.start()
     }
     Timer {
         id: snapTimer
         property string dir
         property int step: 0
-        readonly property var shots: [["settings-game.png", 0], ["settings-trade.png", 1],
-            ["settings-appearance.png", win.visibleCategories.findIndex(c => c.name === "Appearance")],
-            ["settings-shortcuts.png", win.visibleCategories.findIndex(c => c.name === "Shortcuts")],
-            ["settings-about.png", win.visibleCategories.length - 1]]
+        // `page` is a category name; `appearance`, if set, is shown on the Appearance page instead
+        // of the saved one.
+        readonly property var shots: [
+            { file: "settings-game.png", page: "Game" },
+            { file: "settings-trade.png", page: "Trade" },
+            { file: "settings-appearance.png", page: "Appearance" },
+            // Colours unlike the built-in themes', to show a theme of your own.
+            { file: "settings-custom-theme.png", page: "Appearance",
+              appearance: { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8" } },
+            { file: "settings-shortcuts.png", page: "Shortcuts" },
+            { file: "settings-about.png", page: "About" }]
+        function showShot(shot) {
+            nav.currentIndex = win.visibleCategories.findIndex(c => c.name === shot.page)
+            appearancePage.load(shot.appearance || win.cfg.appearance)
+        }
         interval: 800
         onTriggered: page.grabToImage(r => {
-            r.saveToFile(dir + "/" + shots[step][0])
+            r.saveToFile(dir + "/" + shots[step].file)
             if (step + 1 < shots.length) {
                 step++
-                nav.currentIndex = shots[step][1]
+                showShot(shots[step])
                 start()
             } else {
+                appearancePage.load(win.cfg.appearance)
                 console.warn("snapshot: settings saved")
             }
         })
