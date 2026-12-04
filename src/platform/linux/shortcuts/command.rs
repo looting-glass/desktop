@@ -91,7 +91,7 @@ async fn receive(stream: UnixStream, tx: async_channel::Sender<Event>) {
 pub fn bind_help() -> BindHelp {
     BindHelp {
         text: "Bind a key to each command you want in your window manager's config (Sway: bindsym, Umbriel: [keybinds]):".into(),
-        snippet: super::snippet(|def| format!("lootingglass trigger {}", def.id)),
+        snippet: super::snippet("#", |def| format!("lootingglass trigger {}", def.id)),
         desktop_editor: false,
     }
 }
