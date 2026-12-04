@@ -72,6 +72,13 @@ reports:
 - the time from opening Settings to its first frame. Settings and the manual check are created
   the first time they're opened, so this is the first open's time.
 
+`--repeat 25` price checks the item 25 more times per run and samples memory once more, to see
+whether anything grows over a long session. `--real <dir>` uses real trade API and poe.ninja
+replies instead of mock ones: the first run records them in `<dir>` (a search, a fetch or two,
+the trade site's stat and base lists, and the league lists Settings loads), and later runs replay
+them, so measuring again costs no requests. Every run opens real windows on your screen and takes
+the keyboard while the overlay is open: start it when you can leave the desktop alone.
+
 The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints
 the medians as a table: put the before and after tables in any PR that changes memory use or

@@ -2,8 +2,11 @@
 //! in the docs. The app runs one fixed sequence on itself: settle, sample memory idle, price
 //! check the item, time the overlay's first frame and its first frame with the result, sample
 //! with the overlay open, hide it, wait until QML says it's hidden, sample again, then time
-//! opening Settings until its first frame. It prints the results as one `measure: {json}` line
-//! and exits. `dev/measure.py` runs it and sums it up.
+//! opening Settings until its first frame. With `LOOTINGGLASS_MEASURE_REPEAT=<n>` it price checks
+//! and hides the item n more times before opening Settings and samples once more, to show
+//! whether anything grows over a long session. It prints the results as one `measure: {json}`
+//! line and exits.
+//! `dev/measure.py` runs it and sums it up.
 
 use crate::{Event, send_event};
 use serde::Serialize;
@@ -138,6 +141,25 @@ pub struct Report {
     pub hidden: Option<Memory>,
     /// From asking for Settings to its first frame.
     pub settings_ms: u128,
+    /// Price checks repeated after the first, and memory after the last one (hidden again).
+    pub repeats: usize,
+    pub after_repeats: Option<Memory>,
+}
+
+/// How many more price checks `LOOTINGGLASS_MEASURE_REPEAT` asks for; none when unset or not a
+/// number.
+pub fn repeats(var: Option<&str>) -> usize {
+    var.and_then(|v| v.trim().parse().ok()).unwrap_or(0)
+}
+
+/// Price check `item` and hide it again, waiting for the overlay at each step.
+async fn check_and_hide(item: &str) -> Result<(), String> {
+    clear_marks();
+    send_event(Event::CheckText(item.to_string()));
+    reached(Mark::Result).await?;
+    clear_marks();
+    send_event(Event::HideOverlay);
+    reached(Mark::Hidden).await
 }
 
 /// Forget the marks seen so far, before an action whose marks the sequence waits for.
@@ -161,7 +183,7 @@ pub async fn run(item: String) {
         let idle = sample();
         clear_marks();
         let checked = Instant::now();
-        send_event(Event::CheckText(item));
+        send_event(Event::CheckText(item.clone()));
         reached(Mark::Shown).await?;
         let shown_ms = checked.elapsed().as_millis();
         reached(Mark::Result).await?;
@@ -176,12 +198,23 @@ pub async fn run(item: String) {
         reached(Mark::Hidden).await?;
         tokio::time::sleep(SETTLE).await;
         let hidden = sample();
+        // Before Settings opens, so this sample holds only what the checks left behind.
+        let repeats = repeats(std::env::var("LOOTINGGLASS_MEASURE_REPEAT").ok().as_deref());
+        for _ in 0..repeats {
+            check_and_hide(&item).await?;
+        }
+        let after_repeats = if repeats > 0 {
+            tokio::time::sleep(SETTLE).await;
+            sample()
+        } else {
+            None
+        };
         clear_marks();
         let opened = Instant::now();
         send_event(Event::OpenSettings);
         reached(Mark::Settings).await?;
         let settings_ms = opened.elapsed().as_millis();
-        Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms })
+        Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, repeats, after_repeats })
     };
     let code = match report.await {
         Ok(report) => {
@@ -231,6 +264,14 @@ Referenced:       141220 kB
         assert_eq!(Mark::from_name("hidden"), Some(Mark::Hidden));
         assert_eq!(Mark::from_name("settings"), Some(Mark::Settings));
         assert_eq!(Mark::from_name("open"), None);
+    }
+
+    #[test]
+    fn repeats_default_to_none() {
+        assert_eq!(repeats(Some("25")), 25);
+        assert_eq!(repeats(Some(" 3 ")), 3);
+        assert_eq!(repeats(Some("lots")), 0);
+        assert_eq!(repeats(None), 0);
     }
 
     #[test]

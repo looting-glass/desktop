@@ -3,7 +3,13 @@ sequence (LOOTINGGLASS_MEASURE, see src/measure.rs) a few times with mock replie
 the medians as a Markdown table for a PR or the docs. Memory is measured on Linux only; the
 timings everywhere.
 
-    python3 dev/measure.py [--runs 5] [--item dev/boots.txt]
+    python3 dev/measure.py [--runs 5] [--item dev/boots.txt] [--repeat 25] [--real DIR]
+
+--repeat price checks the item that many more times in each run and samples memory once more,
+to show whether anything grows over a long session. --real uses real trade API and poe.ninja
+replies instead of mock ones: the first run records them in DIR (one search, a fetch or two and
+the trade site's stat and base lists, about a second of rate limit), and every later run replays
+them, so measuring again costs no requests. Delete DIR to record fresh data.
 
 On Linux each run gets its own empty config and state directories, so it starts with the
 default settings. A measuring run leaves the instance lock and the shortcuts alone, so a
@@ -34,20 +40,26 @@ ROWS = [
     ("Overlay hidden again: PSS", "hidden", "pss_kb"),
     ("Overlay hidden again: private", "hidden", "private_kb"),
     ("Opening Settings", "settings_ms", None),
+    ("After the repeated checks: PSS", "after_repeats", "pss_kb"),
+    ("After the repeated checks: private", "after_repeats", "private_kb"),
 ]
 
 
-def run_once(item: str) -> dict:
+def run_once(item: str, repeat: int, real: str | None) -> dict:
     with tempfile.TemporaryDirectory() as home:
         env = dict(
             os.environ,
-            LOOTINGGLASS_MOCK="1",
             LOOTINGGLASS_MEASURE=item,
+            LOOTINGGLASS_MEASURE_REPEAT=str(repeat),
             XDG_CONFIG_HOME=os.path.join(home, "config"),
             XDG_STATE_HOME=os.path.join(home, "state"),
         )
+        if real:
+            env["LOOTINGGLASS_HTTP_CACHE"] = os.path.abspath(real)
+        else:
+            env["LOOTINGGLASS_MOCK"] = "1"
         try:
-            out = subprocess.run([BINARY], env=env, cwd=REPO, capture_output=True, text=True, timeout=120)
+            out = subprocess.run([BINARY], env=env, cwd=REPO, capture_output=True, text=True, timeout=120 + 15 * repeat)
         except subprocess.TimeoutExpired as e:
             raise SystemExit(f"measuring run didn't finish in {e.timeout} s")
     line = next((l for l in out.stdout.splitlines() if l.startswith("measure: ")), None)
@@ -72,13 +84,16 @@ def main() -> None:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("--runs", type=int, default=5)
     args.add_argument("--item", default="dev/boots.txt")
+    args.add_argument("--repeat", type=int, default=0)
+    args.add_argument("--real", metavar="DIR")
     opts = args.parse_args()
 
     subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=REPO, check=True)
-    reports = [run_once(opts.item) for _ in range(opts.runs)]
+    reports = [run_once(opts.item, opts.repeat, opts.real) for _ in range(opts.runs)]
 
+    replies = "real replies (recorded)" if opts.real else "mock replies"
     print(f"{platform.system()} {platform.release()}, {os.environ.get('XDG_CURRENT_DESKTOP', '?')}, "
-          f"release build, mock replies, median of {opts.runs} runs\n")
+          f"release build, {replies}, median of {opts.runs} runs\n")
     print("| Measure | Value |\n|---|---|")
     for label, key, field in ROWS:
         values = [v for r in reports if (v := value(r, key, field)) is not None]
