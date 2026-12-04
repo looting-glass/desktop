@@ -76,27 +76,35 @@ pub fn urlencode(s: &str) -> String {
 #[serde(default)]
 pub struct GameConfig {
     pub league: String,
-    /// Items pinned in the currency window, as Currency Exchange ids, in the order pinned.
-    pub pinned_currency: Vec<String>,
+    /// Trades pinned in the currency window, in the order pinned.
+    pub currency_pins: Vec<CurrencyPin>,
     /// 0.8.0 kept map check marks per game (`[poe1.map_mods]`); read once and moved to
     /// `Config::map_check` on load, never written back.
     #[serde(default, skip_serializing)]
     pub map_mods: Option<MapCheckConfig>,
 }
 
+/// A trade pinned in the currency window: what you have and what you want, as Currency
+/// Exchange ids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CurrencyPin {
+    pub have: String,
+    pub want: String,
+}
+
 impl GameConfig {
-    /// Pin currency `id` at the end of the pins, or unpin it. Pinning twice keeps one pin.
-    pub fn pin_currency(&mut self, id: &str, on: bool) {
-        self.pinned_currency.retain(|pin| pin != id);
+    /// Pin `pin` at the end of the pins, or unpin it. Pinning twice keeps one pin.
+    pub fn pin_currency(&mut self, pin: CurrencyPin, on: bool) {
+        self.currency_pins.retain(|p| *p != pin);
         if on {
-            self.pinned_currency.push(id.to_string());
+            self.currency_pins.push(pin);
         }
     }
 }
 
 impl Default for GameConfig {
     fn default() -> Self {
-        Self { league: "Standard".into(), pinned_currency: Vec::new(), map_mods: None }
+        Self { league: "Standard".into(), currency_pins: Vec::new(), map_mods: None }
     }
 }
 
@@ -174,7 +182,7 @@ impl Default for ShortcutsConfig {
             price_check: "Ctrl+D".into(),
             toggle_game: String::new(),
             manual_check: String::new(),
-            currency: String::new(),
+            currency: "Ctrl+Shift+D".into(),
             settings: String::new(),
             hide_overlay: String::new(),
             item_info: String::new(),
@@ -371,7 +379,7 @@ impl Config {
     /// the config as it was when it opened, so a currency pinned since then would be lost.
     pub fn keep_unedited(&mut self, live: &Config) {
         for g in Game::ALL {
-            self.game_cfg_mut(g).pinned_currency = live.game_cfg(g).pinned_currency.clone();
+            self.game_cfg_mut(g).currency_pins = live.game_cfg(g).currency_pins.clone();
         }
     }
 
@@ -408,23 +416,26 @@ mod tests {
     #[test]
     fn currency_pins_keep_their_order_and_never_repeat() {
         let mut g = GameConfig::default();
-        g.pin_currency("div", true);
-        g.pin_currency("chaos", true);
-        g.pin_currency("div", true);
-        assert_eq!(g.pinned_currency, ["chaos", "div"], "pinning again moves it to the end, once");
-        g.pin_currency("chaos", false);
-        g.pin_currency("mirror", false);
-        assert_eq!(g.pinned_currency, ["div"]);
+        let pin = |have: &str, want: &str| CurrencyPin { have: have.into(), want: want.into() };
+        g.pin_currency(pin("ex", "div"), true);
+        g.pin_currency(pin("chaos", "div"), true);
+        g.pin_currency(pin("ex", "div"), true);
+        assert_eq!(g.currency_pins, [pin("chaos", "div"), pin("ex", "div")], "pinning again moves it to the end, once");
+        g.pin_currency(pin("div", "ex"), true);
+        assert_eq!(g.currency_pins.len(), 3, "the other way round is another trade");
+        g.pin_currency(pin("chaos", "div"), false);
+        g.pin_currency(pin("mirror", "div"), false);
+        assert_eq!(g.currency_pins, [pin("ex", "div"), pin("div", "ex")]);
     }
 
     #[test]
     fn saving_settings_keeps_currency_pinned_meanwhile() {
         let opened = Config::default();
         let mut live = Config::default();
-        live.poe2.pinned_currency = vec!["Metadata/Items/Currency/CurrencyModValues".into()];
+        live.poe2.currency_pins = vec![CurrencyPin { have: "ex".into(), want: "div".into() }];
         let mut saved = Config { contact: "me".into(), ..opened };
         saved.keep_unedited(&live);
-        assert_eq!(saved.poe2.pinned_currency, live.poe2.pinned_currency);
+        assert_eq!(saved.poe2.currency_pins, live.poe2.currency_pins);
         assert_eq!(saved.contact, "me", "what the window edits is saved");
     }
 

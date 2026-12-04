@@ -96,7 +96,7 @@ static void setupTray(QApplication &app)
     tray->setContextMenu(menu);
     QObject::connect(tray, &QSystemTrayIcon::activated, [](QSystemTrayIcon::ActivationReason r) {
         if (r == QSystemTrayIcon::Trigger)
-            lootingglass_tray_action(OpenManual);
+            lootingglass_tray_action(OpenCurrency);
     });
     QObject::connect(tray, &QSystemTrayIcon::messageClicked, [] {
         if (messageAction != NoAction)

@@ -54,7 +54,7 @@ impl ksni::Tray for Tray {
         ICONS.iter().filter_map(|png| decode(png)).collect()
     }
     fn activate(&mut self, _x: i32, _y: i32) {
-        send_event(Event::OpenManual);
+        send_event(Event::OpenCurrency);
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let mut items = Vec::new();

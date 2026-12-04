@@ -55,7 +55,7 @@ const SHORTCUT_DEFS: &[ShortcutDef] = &[
         id: "currency",
         description: "Open currency prices and exchange routes",
         event: Event::OpenCurrency,
-        preferred_trigger: None,
+        preferred_trigger: Some("CTRL+SHIFT+D"),
     },
     ShortcutDef {
         id: "settings",

@@ -15,7 +15,7 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qml_singleton]
-        /// The pinned items (JSON `[Item]`), in pin order.
+        /// The pinned trades (JSON `[PinnedTrade]`), in pin order.
         #[qproperty(QString, pins)]
         /// The ways to trade (JSON `ConversionView`), or "" with nothing to convert.
         #[qproperty(QString, conversion)]
@@ -42,14 +42,16 @@ pub mod qobject {
         /// Check the route shown on the bulk exchange: a trade API request per step.
         #[qinvokable]
         fn check(self: Pin<&mut Market>);
+        /// Pin or unpin the trade of `have` into `want` (exchange ids).
         #[qinvokable]
-        fn pin(self: Pin<&mut Market>, id: &QString, on: bool);
+        fn pin(self: Pin<&mut Market>, have: &QString, want: &QString, on: bool);
     }
 
     impl cxx_qt::Threading for Market {}
 }
 
 use crate::bridge::q;
+use crate::config::CurrencyPin;
 use crate::market::{self, Item, Latest, Route, Scope, search};
 use crate::{config, rt};
 use cxx_qt::{CxxQtType, Threading};
@@ -124,7 +126,8 @@ impl qobject::Market {
         self.as_mut().rust_mut().route = None;
         let scope = Scope::of(&config());
         let (have, want) = (have.to_string(), want.to_string());
-        self.as_mut().run(Job::Convert, async move { market::convert(&scope, &have, &want, amount).await }, |mut m, found| {
+        let items = self.items.clone();
+        self.as_mut().run(Job::Convert, async move { market::convert(&scope, &items, &have, &want, amount).await }, |mut m, found| {
             m.as_mut().set_checked(QString::default());
             match found {
                 Ok(converted) => {
@@ -162,11 +165,12 @@ impl qobject::Market {
         });
     }
 
-    fn pin(self: Pin<&mut Self>, id: &QString, on: bool) {
+    fn pin(self: Pin<&mut Self>, have: &QString, want: &QString, on: bool) {
         {
             let mut c = crate::CONFIG.lock().unwrap();
             let game = c.game;
-            c.game_cfg_mut(game).pin_currency(&id.to_string(), on);
+            let pin = CurrencyPin { have: have.to_string(), want: want.to_string() };
+            c.game_cfg_mut(game).pin_currency(pin, on);
         }
         let thread = self.qt_thread();
         self.show_pins();
@@ -182,7 +186,7 @@ impl qobject::Market {
 
     fn show_pins(self: Pin<&mut Self>) {
         let cfg = config();
-        let pins = &cfg.game_cfg(cfg.game).pinned_currency;
+        let pins = &cfg.game_cfg(cfg.game).currency_pins;
         let shown = json(&search::pinned(&self.items, pins));
         self.set_pins(shown);
     }

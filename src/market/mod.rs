@@ -78,11 +78,14 @@ fn listed(trades: &TradeHour, game: Game, prices: &crate::ninja::Table) -> Vec<I
     items.into_iter().map(|(_, item)| item).collect()
 }
 
-/// One trade of a route, as the window shows it: "300 Exalted Orb → 16.7 Chaos Orb".
+/// One trade of a route, as the window shows it: "300 Exalted Orb → 16.7 Chaos Orb", with
+/// both items' icons ("" when poe.ninja has none).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct StepView {
     pub from: String,
     pub to: String,
+    pub from_icon: String,
+    pub to_icon: String,
     pub amount: String,
     pub got: String,
 }
@@ -110,16 +113,17 @@ pub struct Converted {
 }
 
 /// The ways to trade `amount` of `have` into `want` (exchange ids) at the latest hour's rates.
-pub async fn convert(scope: &Scope, have: &str, want: &str, amount: f64) -> Result<Converted> {
+/// `items` are what [`items`] listed, for the steps' icons.
+pub async fn convert(scope: &Scope, items: &[Item], have: &str, want: &str, amount: f64) -> Result<Converted> {
     let trades = history::trade_hour(scope.game, &scope.league, &scope.ua).await?;
-    Ok(converted(scope, &trades, have, want, amount))
+    Ok(converted(scope, &trades, items, have, want, amount))
 }
 
-fn converted(scope: &Scope, trades: &TradeHour, have: &str, want: &str, amount: f64) -> Converted {
+fn converted(scope: &Scope, trades: &TradeHour, items: &[Item], have: &str, want: &str, amount: f64) -> Converted {
     let hour = trades.hour;
     match route::convert(trades, have, want, amount) {
         Ok(conversion) => {
-            let steps = |route: Option<&Route>| route.map_or_else(Vec::new, |r| step_views(scope, r));
+            let steps = |route: Option<&Route>| route.map_or_else(Vec::new, |r| step_views(scope, items, r));
             let view = ConversionView {
                 direct: steps(conversion.direct()),
                 better: steps(conversion.better()),
@@ -134,13 +138,16 @@ fn converted(scope: &Scope, trades: &TradeHour, have: &str, want: &str, amount: 
     }
 }
 
-fn step_views(scope: &Scope, route: &Route) -> Vec<StepView> {
+fn step_views(scope: &Scope, items: &[Item], route: &Route) -> Vec<StepView> {
+    let icon = |id: &str| items.iter().find(|i| i.id == id).map(|i| i.icon.clone()).unwrap_or_default();
     route
         .steps
         .iter()
         .map(|s| StepView {
             from: scope.name(&s.from),
             to: scope.name(&s.to),
+            from_icon: icon(&s.from),
+            to_icon: icon(&s.to),
             amount: number::short(s.amount),
             got: number::short(s.got),
         })
@@ -227,7 +234,7 @@ mod tests {
 
     #[test]
     fn conversion_names_its_steps_and_keeps_the_route_to_check() {
-        let c = block(convert(&scope(Game::Poe2), EXALTED, DIVINE, 300.0)).unwrap();
+        let c = block(convert(&scope(Game::Poe2), &[], EXALTED, DIVINE, 300.0)).unwrap();
         assert_eq!(c.view.direct.len(), 1);
         let better: Vec<_> = c.view.better.iter().map(|s| (s.from.as_str(), s.to.as_str())).collect();
         assert_eq!(better, [("Exalted Orb", "Chaos Orb"), ("Chaos Orb", "Divine Orb")]);
@@ -240,17 +247,32 @@ mod tests {
     }
 
     #[test]
+    fn steps_take_their_icons_from_the_listed_items() {
+        let listed = |id: &str, icon: &str| Item {
+            id: id.into(),
+            name: String::new(),
+            icon: icon.into(),
+            price: String::new(),
+            change: String::new(),
+        };
+        let items = [listed(EXALTED, "ex.png"), listed(CHAOS, "chaos.png")];
+        let c = block(convert(&scope(Game::Poe2), &items, EXALTED, DIVINE, 300.0)).unwrap();
+        let icons: Vec<_> = c.view.better.iter().map(|s| (s.from_icon.as_str(), s.to_icon.as_str())).collect();
+        assert_eq!(icons, [("ex.png", "chaos.png"), ("chaos.png", "")], "divine isn't listed: no icon");
+    }
+
+    #[test]
     fn no_route_is_a_note_not_an_error() {
-        let c = block(convert(&scope(Game::Poe2), EXALTED, "Metadata/Items/Currency/Nothing", 1.0)).unwrap();
+        let c = block(convert(&scope(Game::Poe2), &[], EXALTED, "Metadata/Items/Currency/Nothing", 1.0)).unwrap();
         assert!(c.view.note.starts_with("Nobody traded"));
         assert!(c.route.is_none());
-        let c = block(convert(&scope(Game::Poe2), EXALTED, EXALTED, 1.0)).unwrap();
+        let c = block(convert(&scope(Game::Poe2), &[], EXALTED, EXALTED, 1.0)).unwrap();
         assert_eq!(c.view.note, "Pick two different items.");
     }
 
     #[test]
     fn a_route_is_checked_step_by_step_at_the_cheapest_offers() {
-        let route = block(convert(&scope(Game::Poe1), EXALTED, DIVINE, 280.0)).unwrap().route.unwrap();
+        let route = block(convert(&scope(Game::Poe1), &[], EXALTED, DIVINE, 280.0)).unwrap().route.unwrap();
         assert_eq!(route.steps[1].from, CHAOS);
         let checked = block(check(&scope(Game::Poe1), &route)).unwrap();
         // The mock's cheapest offer is 14 of what you pay for 1, on every pair.

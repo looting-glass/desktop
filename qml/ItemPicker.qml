@@ -4,16 +4,14 @@ import QtQuick.Layouts
 import dev.lootingglass
 
 // Picks an item traded on the Currency Exchange: type to search, or open the list and choose
-// with the mouse or the arrow keys and Enter. Each entry shows the item's icon and price, and a
-// pin for the window's shortcuts.
+// with the mouse or the arrow keys and Enter. Each entry shows the item's icon and price.
 FocusScope {
     id: picker
     // The picked item ({ id, name, icon, price, change }), or null.
     property var item: null
     property string placeholder: "Search currency"
-    // Ids of the pinned items, for the pins in the list.
-    property var pinnedIds: []
-    required property var theme
+    // The window's AppTheme, for its text colours.
+    required property var appTheme
     property var results: []
 
     implicitHeight: field.implicitHeight
@@ -53,6 +51,9 @@ FocusScope {
             }
         }
         onTextEdited: picker.search(text)
+        // A click opens the list even when the field already has the focus: the whole list
+        // while it shows the picked item, or what's being typed.
+        onPressed: if (activeFocus && !popup.opened) picker.search(text === (picker.item ? picker.item.name : "") ? "" : text)
         Keys.onDownPressed: popup.opened ? list.incrementCurrentIndex() : picker.search("")
         Keys.onUpPressed: list.decrementCurrentIndex()
         Keys.onEscapePressed: {
@@ -74,17 +75,21 @@ FocusScope {
         id: popup
         y: field.height + 2
         width: field.width
+        // A press in the field (moving the caret) leaves the list open.
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         // Inside the window, flipping above the field when there's no room below.
         margins: 8
-        // About six rows, then the list scrolls.
-        height: Math.min(Math.max(list.contentHeight, empty.implicitHeight), 6 * 36) + topPadding + bottomPadding
+        // Up to six rows, then the list scrolls.
+        readonly property real rowHeight: list.count > 0 ? list.contentHeight / list.count : 0
+        height: Math.max(Math.min(list.contentHeight, 6 * rowHeight), empty.visible ? empty.implicitHeight : 0)
+                + topPadding + bottomPadding
         padding: 2
 
         Label {
             id: empty
             visible: picker.results.length === 0
             text: Market.busy ? "Loading…" : "No matches"
-            color: picker.theme.secondaryText
+            color: picker.appTheme.secondaryText
             padding: 8
         }
 
@@ -101,7 +106,6 @@ FocusScope {
                 required property var modelData
                 required property int index
                 width: ListView.view.width
-                height: 36
                 highlighted: ListView.isCurrentItem
                 // Taking focus from the field would close the list before the click lands.
                 focusPolicy: Qt.NoFocus
@@ -113,22 +117,13 @@ FocusScope {
                     ItemIcon { source: row.modelData.icon }
                     Label {
                         text: row.modelData.name
+                        color: row.highlighted ? palette.highlightedText : palette.windowText
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
                     Label {
                         text: row.modelData.price
-                        color: picker.theme.secondaryText
-                    }
-                    ToolButton {
-                        readonly property bool pinned: picker.pinnedIds.indexOf(row.modelData.id) >= 0
-                        icon.source: "qrc:/lootingglass/icons/pin.svg"
-                        icon.color: pinned ? palette.highlight : picker.theme.secondaryText
-                        focusPolicy: Qt.NoFocus
-                        Accessible.name: pinned ? "Unpin " + row.modelData.name : "Pin " + row.modelData.name
-                        ToolTip.visible: hovered
-                        ToolTip.text: pinned ? "Unpin" : "Pin to the top of the window"
-                        onClicked: Market.pin(row.modelData.id, !pinned)
+                        color: row.highlighted ? palette.highlightedText : picker.appTheme.secondaryText
                     }
                 }
             }
