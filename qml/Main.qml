@@ -97,10 +97,26 @@ Window {
             activeSince = Date.now()
         } else if (wasActive && visible) {
             if (Date.now() - activeSince < 600) requestActivate()
-            else if (Backend.snapshotDir === "" && !Backend.pinned) Backend.hideOverlay()
+            else if (Backend.snapshotDir === "" && !Backend.measuring && !Backend.pinned) Backend.hideOverlay()
         }
     }
-    onVisibleChanged: if (!visible) wasActive = false
+    onVisibleChanged: {
+        if (!visible) wasActive = false
+        if (Backend.measuring) {
+            if (visible) { measuredShown = false; measuredResult = false }
+            else Backend.measureMark("hidden")
+        }
+    }
+
+    // LOOTINGGLASS_MEASURE: report the overlay's first frame after it opens and its first frame
+    // with the result (`measure.rs`).
+    property bool measuredShown: false
+    property bool measuredResult: false
+    onFrameSwapped: {
+        if (!Backend.measuring || !visible) return
+        if (!measuredShown) { measuredShown = true; Backend.measureMark("shown") }
+        if (!measuredResult && Backend.overlayState === "result") { measuredResult = true; Backend.measureMark("result") }
+    }
 
     // Colours come from the window's palette, the same one its controls inherit, so the card and
     // the controls always agree (SystemPalette can differ from the Quick Controls palette).

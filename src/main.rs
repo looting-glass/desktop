@@ -10,6 +10,7 @@ mod item;
 mod links;
 mod exchange;
 mod mapcheck;
+mod measure;
 mod ninja;
 mod placement;
 mod platform;
@@ -119,26 +120,33 @@ pub fn start_background() {
         ui(move |b| b.set_desktop_info(desktop));
         platform::spawn_tray(config().game).await;
         tokio::spawn(update::run());
-        tokio::spawn(async move {
-            if let Err(e) = platform::run_shortcuts(tx).await {
-                log::error!("{e:#}");
-                show_error(format!("Global shortcuts unavailable: {e:#}"));
-            }
-        });
-        // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
-        if let Some(path) = std::env::var_os("LOOTINGGLASS_DEMO") {
-            match std::fs::read_to_string(&path) {
-                Ok(text) => {
-                    tokio::time::sleep(Duration::from_millis(1500)).await;
-                    tokio::spawn(check_text(text));
+        // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
+        // that the app is ready. It leaves the shortcuts to the copy in the tray.
+        if let Some(text) = dev_item_text("LOOTINGGLASS_MEASURE") {
+            tokio::spawn(measure::run(text));
+        } else {
+            tokio::spawn(async move {
+                if let Err(e) = platform::run_shortcuts(tx).await {
+                    log::error!("{e:#}");
+                    show_error(format!("Global shortcuts unavailable: {e:#}"));
                 }
-                Err(e) => log::error!("LOOTINGGLASS_DEMO: {e}"),
-            }
+            });
+        }
+        // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
+        if let Some(text) = dev_item_text("LOOTINGGLASS_DEMO") {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            tokio::spawn(check_text(text));
         }
         while let Ok(ev) = rx.recv().await {
             tokio::spawn(handle(ev));
         }
     });
+}
+
+/// The item text in the file a dev aid's variable names, if it's set and readable.
+fn dev_item_text(var: &str) -> Option<String> {
+    let path = std::env::var_os(var)?;
+    std::fs::read_to_string(&path).map_err(|e| log::error!("{var}: {e}")).ok()
 }
 
 fn show_error(msg: String) {
@@ -397,9 +405,9 @@ pub fn instance_dir() -> Option<std::path::PathBuf> {
 /// Holds an exclusive lock on `instance.lock` for the life of the process, so a second copy
 /// (autostart plus a manual start, say) exits instead of fighting the first for the hotkey.
 /// The OS drops the lock when the process ends, crashes included. Returns false if another
-/// copy holds it. Dev runs (`LOOTINGGLASS_DEMO`/`LOOTINGGLASS_SNAPSHOT`) skip the check.
+/// copy holds it. Dev runs (`LOOTINGGLASS_DEMO`/`_SNAPSHOT`/`_MEASURE`) skip the check.
 fn single_instance() -> bool {
-    if ["LOOTINGGLASS_DEMO", "LOOTINGGLASS_SNAPSHOT"].iter().any(|v| std::env::var_os(v).is_some()) {
+    if ["LOOTINGGLASS_DEMO", "LOOTINGGLASS_SNAPSHOT", "LOOTINGGLASS_MEASURE"].iter().any(|v| std::env::var_os(v).is_some()) {
         return true;
     }
     let Some(dir) = instance_dir() else {
@@ -435,6 +443,7 @@ fn single_instance() -> bool {
 }
 
 fn main() {
+    measure::start_clock();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {

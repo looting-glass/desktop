@@ -35,6 +35,8 @@ pub mod qobject {
         #[qproperty(i32, overlay_max_height)]
         #[qproperty(QString, snapshot_dir)]
         #[qproperty(QString, demo_text)]
+        /// A `LOOTINGGLASS_MEASURE` run: the overlay reports its frames and hiding.
+        #[qproperty(bool, measuring)]
         #[qproperty(QString, trade_url)]
         #[qproperty(QString, info_url)]
         #[qproperty(QString, info_label)]
@@ -98,6 +100,9 @@ pub mod qobject {
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         fn mark_map_mod(self: &Backend, mod_template: &QString, level: &QString);
+        /// The overlay reached a point a measuring run waits for: "shown", "result" or "hidden".
+        #[qinvokable]
+        fn measure_mark(self: &Backend, mark: &QString);
 
         #[qinvokable]
         fn open_settings_window(self: Pin<&mut Backend>);
@@ -165,6 +170,7 @@ pub struct BackendRust {
     overlay_max_height: i32,
     snapshot_dir: QString,
     demo_text: QString,
+    measuring: bool,
     trade_url: QString,
     info_url: QString,
     info_label: QString,
@@ -251,6 +257,7 @@ impl cxx_qt::Initialize for qobject::Backend {
                 self.as_mut().set_demo_text(q(t));
             }
         }
+        self.as_mut().set_measuring(crate::measure::item_path().is_some());
         self.as_mut().set_version(q(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));
@@ -456,6 +463,13 @@ impl qobject::Backend {
 
     fn search(&self, spec: &QString) {
         send_event(Event::Search(spec.to_string()));
+    }
+
+    fn measure_mark(&self, mark: &QString) {
+        match crate::measure::Mark::from_name(&mark.to_string()) {
+            Some(mark) => crate::measure::mark(mark),
+            None => log::error!("measure: unknown mark {mark}"),
+        }
     }
 }
 
