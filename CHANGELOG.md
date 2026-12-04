@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## [0.11.1](https://github.com/looting-glass/desktop/compare/v0.11.0...v0.11.1) (2026-12-04)
 
 * **overlay:** Changing filters no longer searches by itself: set them, then press *Search*. The *Online*/*Any* button is now the *Sellers* option next to *Corrupted*.
+
+### Bug Fixes
+
+* **overlay:** search only when Search is pressed ([#109](https://github.com/looting-glass/desktop/pull/109))
+* **overlay:** empty a filter's min or max to drop that bound ([#107](https://github.com/looting-glass/desktop/pull/107))
+* **overlay:** click a deselected filter row to turn it back on ([#102](https://github.com/looting-glass/desktop/pull/102))
 
 ## [0.11.0](https://github.com/looting-glass/desktop/compare/v0.10.0...v0.11.0) (2026-12-04)
 
