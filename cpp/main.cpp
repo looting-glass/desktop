@@ -128,6 +128,13 @@ static QSize overlaySize(const QWindow *w)
 }
 #endif
 
+// Called from Rust (any thread): end the event loop with exit code `code`, so
+// lootingglass_qt_main returns it.
+extern "C" void lootingglass_qt_quit(int code)
+{
+    QMetaObject::invokeMethod(qApp, [code] { QCoreApplication::exit(code); }, Qt::QueuedConnection);
+}
+
 // Without KDE's Breeze, use Qt Quick's Fusion style: unlike the native Windows controls it
 // draws everything from the palette (the system's, or the theme's), so the overlay follows it
 // consistently. Only the Qt Quick style changes: switching the widget
