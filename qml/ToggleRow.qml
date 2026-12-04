@@ -12,9 +12,10 @@ Item {
     property string label
     signal toggled()
 
-    // Whether one of the row's controls has the keyboard focus.
-    function holdsFocus() {
-        for (let item = Window.activeFocusItem; item; item = item.parent)
+    // Whether one of the row's controls has the keyboard focus. Not the row itself: it takes the
+    // focus on every click, so counting it would make the next click look like an edit.
+    function controlHasFocus() {
+        for (let item = Window.activeFocusItem?.parent; item; item = item.parent)
             if (item === row) return true
         return false
     }
@@ -33,7 +34,7 @@ Item {
             // A click while a min or max in this row is being typed applies it (taking the focus
             // ends the edit, and a new bound turns the row on) and does nothing more: toggling
             // as well would switch off the row the new bound is for.
-            const typing = row.holdsFocus()
+            const typing = row.controlHasFocus()
             row.forceActiveFocus()
             if (!typing) row.toggled()
         }
