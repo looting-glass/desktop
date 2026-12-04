@@ -1,5 +1,5 @@
 //! Faded text: less important text (section headers, counts, listing ages, status lines) and the
-//! least important text that must still be read (mod tags, roll ranges, unticked filters).
+//! least important text that must still be read (mod tags, roll ranges, hints).
 
 use super::color::Color;
 use serde::Serialize;

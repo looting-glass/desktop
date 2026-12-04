@@ -49,11 +49,6 @@ ApplicationWindow {
         tolerance.value = cfg.trade.stat_tolerance
         minFromTier.checked = cfg.trade.min_from_tier
         results.value = cfg.trade.max_results
-        side.currentIndex = cfg.overlay.side === "left" ? 0 : 1
-        width_.value = cfg.overlay.width
-        top_.value = cfg.overlay.margin_top
-        sideMargin.value = cfg.overlay.margin_side
-        maxHeight.value = cfg.overlay.max_height
         appearancePage.load(cfg.appearance)
         contact.text = cfg.contact
         checkUpdates.checked = cfg.updates.check
@@ -110,11 +105,6 @@ ApplicationWindow {
         c.trade.stat_tolerance = tolerance.value
         c.trade.min_from_tier = minFromTier.checked
         c.trade.max_results = results.value
-        c.overlay.side = side.currentIndex === 0 ? "left" : "right"
-        c.overlay.width = width_.value
-        c.overlay.margin_top = top_.value
-        c.overlay.margin_side = sideMargin.value
-        c.overlay.max_height = maxHeight.value
         c.appearance = appearancePage.appearance()
         c.contact = contact.text
         c.updates.check = checkUpdates.checked
@@ -268,7 +258,6 @@ ApplicationWindow {
     readonly property var categories: [
         { name: "Game", icon: "nav-game" },
         { name: "Trade", icon: "nav-trade" },
-        { name: "Overlay", icon: "nav-overlay" },
         { name: "Appearance", icon: "nav-appearance" },
         { name: "Shortcuts", icon: "nav-shortcuts" },
         { name: "Maps", icon: "nav-maps" },
@@ -408,29 +397,6 @@ ApplicationWindow {
                             id: contact
                             placeholderText: "Optional, e.g. forum name"
                             Layout.preferredWidth: 260
-                        }
-                    }
-
-                    FormPage {
-                        FormLabel { text: "Screen side:" }
-                        ComboBox {
-                            id: side
-                            model: ["Left", "Right"]
-                        }
-                        FormLabel { text: "Width:" }
-                        SpinBox { id: width_; from: 250; to: 1500; stepSize: 10 }
-                        FormLabel { text: "Height (0 = fit content):" }
-                        SpinBox { id: maxHeight; from: 0; to: 3000; stepSize: 10 }
-                        FormLabel { text: "Top margin:" }
-                        SpinBox { id: top_; from: 0; to: 3000; stepSize: 10 }
-                        FormLabel { text: "Side margin:" }
-                        SpinBox { id: sideMargin; from: 0; to: 3000; stepSize: 10 }
-                        Item {}
-                        Label {
-                            text: "Tip: drag the ⠿ handle to move the overlay, or click it and use the arrow keys, and drag its free edges to resize it."
-                            color: theme.secondaryText
-                            wrapMode: Text.Wrap
-                            Layout.preferredWidth: 300
                         }
                     }
 

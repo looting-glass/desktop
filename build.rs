@@ -10,6 +10,7 @@ fn main() {
             "qml/FormPage.qml",
             "qml/FormLabel.qml",
             "qml/AccentTint.qml",
+            "qml/ToggleRow.qml",
             "qml/LgCheckBox.qml",
             "qml/AppTheme.qml",
             "qml/AppearancePage.qml",

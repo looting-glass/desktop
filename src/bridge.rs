@@ -106,13 +106,15 @@ pub mod qobject {
         #[qinvokable]
         fn place_overlay(self: Pin<&mut Backend>, corner: &QPointF, screen: &QSizeF);
         #[qinvokable]
-        fn overlay_left_edge(self: &Backend, side: i32, margin_side: i32, width: i32, screen: &QSizeF) -> i32;
+        fn overlay_corner(self: &Backend, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF;
         #[qinvokable]
         fn overlay_height_limit(self: &Backend, top: i32, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn dragged_height(self: &Backend, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32;
+        #[qinvokable]
+        fn next_corrupted_search(self: &Backend, searched: &QString) -> QString;
         #[qinvokable]
         fn check_updates(self: &Backend);
         #[qinvokable]
@@ -139,6 +141,7 @@ pub mod qobject {
 
 use crate::config::{Config, Game};
 use crate::theme::{self, Theme};
+use crate::trade::CorruptedSearch;
 use crate::{Event, config, placement, rt, send_event};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QPointF, QSizeF, QString};
@@ -273,7 +276,8 @@ impl qobject::Backend {
     fn save_config(self: Pin<&mut Self>, json: &QString) -> QString {
         let res = serde_json::from_str::<Config>(&json.to_string())
             .map_err(anyhow::Error::from)
-            .and_then(|c| {
+            .and_then(|mut c| {
+                c.keep_unedited(&config());
                 c.save()?;
                 Ok(c)
             });
@@ -391,9 +395,11 @@ impl qobject::Backend {
     // The next two take everything they depend on as arguments, so QML bindings on them follow
     // changes to any of it.
 
-    /// Where the overlay's left edge is on a monitor of the given size.
-    fn overlay_left_edge(&self, side: i32, margin_side: i32, width: i32, screen: &QSizeF) -> i32 {
-        placement::left_edge(margin_side, config::Side::from_index(side), to_screen(screen), width)
+    /// Where the overlay's top-left corner is on a monitor of the given size.
+    fn overlay_corner(&self, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF {
+        let margins = placement::Margins { top: margin_top, side: margin_side };
+        let (x, y) = placement::corner(margins, config::Side::from_index(side), to_screen(screen), width);
+        QPointF::new(x.into(), y.into())
     }
 
     /// The tallest the overlay may be with its top `top` pixels down the monitor.
@@ -409,6 +415,13 @@ impl qobject::Backend {
     /// The overlay's height for its bottom edge dragged `dy` pixels, from `height` at `y`.
     fn dragged_height(&self, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32 {
         placement::dragged_height(y, height, dy, to_screen(screen))
+    }
+
+    /// The corrupted state to search after `searched` ("any", "no" or "yes") when its option is
+    /// clicked.
+    fn next_corrupted_search(&self, searched: &QString) -> QString {
+        let searched: CorruptedSearch = searched.to_string().parse().expect("the overlay shows a CorruptedSearch name");
+        q(searched.next().name())
     }
 
     /// Manual check: validate pasted text, then price check it like a hotkey copy.

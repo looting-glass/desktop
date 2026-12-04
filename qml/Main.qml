@@ -16,7 +16,7 @@ Window {
     readonly property int overlayWidth: Backend.overlayWidth
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
     readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && Backend.snapshotDir === "" ? Backend.overlayMaxHeight : card.implicitHeight,
-                                                  Backend.overlayHeightLimit(marginTop, monitorSize))
+                                                  Backend.overlayHeightLimit(cardY, monitorSize))
     property int marginTop: Backend.marginTop
     property int marginSide: Backend.marginSide
     property int side: Backend.side
@@ -28,8 +28,10 @@ Window {
     readonly property size monitorSize: coversMonitor ? Qt.size(width, height) : Qt.size(Screen.width, Screen.height)
     // Where the overlay is on its monitor (read from C++ on Windows), and where the card is
     // drawn in the window.
-    readonly property int cardX: Backend.overlayLeftEdge(side, marginSide, overlayWidth, monitorSize)
-    readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, marginTop, overlayWidth, overlayHeight)
+    readonly property point cardCorner: Backend.overlayCorner(side, marginSide, marginTop, overlayWidth, monitorSize)
+    readonly property int cardX: cardCorner.x
+    readonly property int cardY: cardCorner.y
+    readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, cardY, overlayWidth, overlayHeight)
                                                    : Qt.rect(0, 0, overlayWidth, overlayHeight)
     OverlayDrag { id: overlayDrag; window: win; handle: mover }
 
@@ -73,6 +75,20 @@ Window {
         searchTimer.restart()
     }
 
+    function toggleFilter(index) {
+        spec.filters[index].enabled = !spec.filters[index].enabled
+        edited()
+    }
+
+    // Typing a new min or max turns the filter on: a bound you set is one you want searched.
+    function setBound(index, bound, text) {
+        const filter = spec.filters[index]
+        const value = text === "" ? null : Number(text)
+        if (value !== null && value !== filter[bound]) filter.enabled = true
+        filter[bound] = value
+        edited()
+    }
+
     Timer {
         id: searchTimer
         interval: 700
@@ -111,6 +127,42 @@ Window {
     AppTheme { id: theme; target: win.palette }
     // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
     Shortcut { sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
+
+    // A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn
+    // as a chip, outlined so it reads as something to click, with a mark before its text: a
+    // check when an on/off option is on, circling arrows on one that steps through states.
+    component SearchOption: ToggleRow {
+        id: option
+        property alias text: optionLabel.text
+        property bool cycles: false
+        accent: win.accent
+        bar: theme.selectionBar
+        label: text
+        implicitWidth: chip.implicitWidth + 16
+        implicitHeight: chip.implicitHeight + 10
+        Rectangle {
+            anchors.fill: parent
+            radius: 4
+            color: "transparent"
+            border.width: 1
+            border.color: option.on ? win.accent : theme.faintText
+        }
+        Row {
+            id: chip
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            IconImage {
+                // A check only when on: a faint one would still read as checked.
+                visible: option.cycles || option.on
+                anchors.verticalCenter: parent.verticalCenter
+                source: option.cycles ? "qrc:/lootingglass/icons/refresh.svg" : "qrc:/lootingglass/icons/check.svg"
+                sourceSize: Qt.size(12, 12)
+                color: option.on ? win.accent : theme.faintText
+            }
+            Label { id: optionLabel; anchors.verticalCenter: parent.verticalCenter }
+        }
+    }
 
     // Window-style resize edge, dragged like the handle (OverlayDrag).
     component Edge: MouseArea {
@@ -243,7 +295,7 @@ Window {
                         Keys.onPressed: (e) => {
                             const d = arrowStep(e)
                             if (d === null) return
-                            Backend.placeOverlay(Qt.point(win.cardX + d.x, win.marginTop + d.y), win.monitorSize)
+                            Backend.placeOverlay(Qt.point(win.cardX + d.x, win.cardY + d.y), win.monitorSize)
                             e.accepted = true
                         }
                         // Saved once the key is let go, not on every auto-repeat.
@@ -470,29 +522,42 @@ Window {
                     }
                 }
 
+                // Filters carry no checkbox, so say once what clicking them does.
+                Label {
+                    visible: win.hasSpec && win.expanded
+                    text: "Click a row to include it in the search."
+                    font.pointSize: 8
+                    color: theme.faintText
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
                 Flow {
                     visible: win.hasSpec && win.expanded
                     Layout.fillWidth: true
-                    spacing: 10
-                    LgCheckBox {
+                    spacing: 6
+                    SearchOption {
                         visible: win.hasSpec && win.spec.base != null
-                        focusPolicy: Qt.NoFocus
                         // Off = search the whole item category (default for rares).
                         text: {
                             win.rev
                             if (!win.hasSpec) return ""
                             if (win.spec.use_base || !win.spec.category) return "Base: " + win.spec.base
-                            return "Any " + win.spec.class + " (tick for " + win.spec.base + " only)"
+                            return "Any " + win.spec.class + " (click for " + win.spec.base + " only)"
                         }
-                        checked: { win.rev; return win.hasSpec && win.spec.use_base }
-                        onToggled: { win.spec.use_base = checked; win.edited() }
+                        on: { win.rev; return win.hasSpec && win.spec.use_base }
+                        onToggled: { win.spec.use_base = !win.spec.use_base; win.edited() }
                     }
-                    LgCheckBox {
+                    SearchOption {
                         visible: win.hasSpec
-                        focusPolicy: Qt.NoFocus
-                        text: "Corrupted: " + (win.hasSpec && win.spec.corrupted ? "yes" : "no")
-                        checked: win.hasSpec && win.spec.filter_corrupted
-                        onToggled: { win.spec.filter_corrupted = checked; win.edited() }
+                        cycles: true
+                        // Any, no or yes: each click moves on to the next (`CorruptedSearch`).
+                        readonly property string searched: { win.rev; return win.hasSpec ? win.spec.search_corrupted : "any" }
+                        on: searched !== "any"
+                        text: "Corrupted: " + searched
+                        onToggled: {
+                            win.spec.search_corrupted = Backend.nextCorruptedSearch(searched)
+                            win.edited()
+                        }
                     }
                 }
 
@@ -571,38 +636,34 @@ Window {
                                 ToolTip.text: (fsec.folded ? "Show " : "Hide ") + fsec.section.toLowerCase()
                             }
                         }
-                        Rectangle {
+                        ToggleRow {
                             id: frow
                             visible: !fsec.folded
                             readonly property var modelData: fsec.modelData
                             readonly property int index: fsec.index
-                            readonly property bool on: { win.rev; return win.spec.filters[index].enabled }
                             // Yes/no filters (influences, fractured, …) have no value to bound.
                             readonly property bool valued: !(modelData.id.startsWith("flag:") || modelData.tag === "influence")
+                            on: { win.rev; return win.spec.filters[index].enabled }
+                            accent: win.accent
+                            bar: theme.selectionBar
+                            label: modelData.label
+                            onToggled: win.toggleFilter(index)
                             Layout.fillWidth: true
                             implicitHeight: frl.implicitHeight + 8
-                            radius: 4
-                            color: "transparent"
-                            AccentTint { anchors.fill: parent; accent: win.accent; bar: theme.selectionBar; active: frow.on }
 
                             RowLayout {
                                 id: frl
-                                // Inset so the min/max fields don't touch the highlighted row's edge.
+                                // Inset so the text clears the bar and the min/max fields don't touch
+                                // the highlighted row's edge.
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
-                                          leftMargin: 12; rightMargin: 6 }
+                                          leftMargin: 14; rightMargin: 6 }
                                 spacing: 4
-                                LgCheckBox {
-                                    focusPolicy: Qt.NoFocus
-                                    checked: frow.modelData.enabled
-                                    onToggled: { win.spec.filters[frow.index].enabled = checked; win.edited() }
-                                }
                                 ColumnLayout {
                                     spacing: 0
                                     Layout.fillWidth: true
                                     Label {
                                         text: frow.modelData.label
                                         wrapMode: Text.Wrap
-                                        color: frow.on ? pal.windowText : theme.faintText
                                         Layout.fillWidth: true
                                     }
                                     RowLayout {
@@ -639,10 +700,7 @@ Window {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: frow.modelData.min != null ? frow.modelData.min : ""
                                     validator: DoubleValidator {}
-                                    onEditingFinished: {
-                                        win.spec.filters[frow.index].min = text === "" ? null : Number(text)
-                                        win.edited()
-                                    }
+                                    onEditingFinished: win.setBound(frow.index, "min", text)
                                 }
                                 TextField {
                                     Layout.preferredWidth: 54
@@ -653,10 +711,7 @@ Window {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: frow.modelData.max != null ? frow.modelData.max : ""
                                     validator: DoubleValidator {}
-                                    onEditingFinished: {
-                                        win.spec.filters[frow.index].max = text === "" ? null : Number(text)
-                                        win.edited()
-                                    }
+                                    onEditingFinished: win.setBound(frow.index, "max", text)
                                 }
                             }
                         }
