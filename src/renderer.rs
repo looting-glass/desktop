@@ -11,7 +11,8 @@ pub enum Renderer {
 }
 
 impl Renderer {
-    /// Software on Linux: the windows are static panels, cheap to draw on the CPU, and a GPU
+    /// Software on Linux: the windows are panels and lists with no effects, cheap to draw on the
+    /// CPU (scrolling a list redraws only that list), and a GPU
     /// context costs a lot of memory for them (about 30 MB of driver memory for the overlay's
     /// surfaces on NVIDIA), all for a process that mostly sits in the tray. Windows keeps the
     /// GPU, unmeasured so far. Snapshots (`LOOTINGGLASS_SNAPSHOT`) keep it too: the blur over

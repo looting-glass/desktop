@@ -4,6 +4,7 @@
 
 mod bridge;
 mod config;
+mod dev;
 mod devcache;
 mod mock;
 mod item;
@@ -123,7 +124,7 @@ pub fn start_background() {
         tokio::spawn(update::run());
         // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
         // that the app is ready. It leaves the shortcuts to the copy in the tray.
-        if let Some(text) = dev_item_text("LOOTINGGLASS_MEASURE") {
+        if let Some(text) = dev::item_text(dev::MEASURE) {
             tokio::spawn(measure::run(text));
         } else {
             tokio::spawn(async move {
@@ -134,7 +135,7 @@ pub fn start_background() {
             });
         }
         // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
-        if let Some(text) = dev_item_text("LOOTINGGLASS_DEMO") {
+        if let Some(text) = dev::item_text(dev::DEMO) {
             tokio::time::sleep(Duration::from_millis(1500)).await;
             tokio::spawn(check_text(text));
         }
@@ -142,18 +143,6 @@ pub fn start_background() {
             tokio::spawn(handle(ev));
         }
     });
-}
-
-/// A dev run (`LOOTINGGLASS_DEMO`, `_SNAPSHOT` or `_MEASURE`): it price checks a file, not the
-/// game, and runs next to the copy in the tray.
-pub fn dev_run() -> bool {
-    ["LOOTINGGLASS_DEMO", "LOOTINGGLASS_SNAPSHOT", "LOOTINGGLASS_MEASURE"].iter().any(|v| std::env::var_os(v).is_some())
-}
-
-/// The item text in the file a dev aid's variable names, if it's set and readable.
-fn dev_item_text(var: &str) -> Option<String> {
-    let path = std::env::var_os(var)?;
-    std::fs::read_to_string(&path).map_err(|e| log::error!("{var}: {e}")).ok()
 }
 
 fn show_error(msg: String) {
@@ -217,7 +206,7 @@ async fn handle(ev: Event) {
         }
         Event::OpenItemInfo => open_item_info().await,
         Event::MarkMapMod(template, level) => mark_map_mod(&template, &level),
-        Event::Quit => std::process::exit(0),
+        Event::Quit => quit(0),
     }
 }
 
@@ -399,8 +388,29 @@ async fn run_search(spec: trade::Spec) {
     }
 }
 
+/// How Qt is set up before the first window opens, decided in Rust and applied by
+/// `lootingglass_qt_main` (cpp/main.cpp has the same struct).
+#[repr(C)]
+struct QtStart {
+    /// The Qt Quick style to set (NUL-terminated), or null to leave the user's
+    /// `QT_QUICK_CONTROLS_STYLE` in place.
+    quick_style: *const std::ffi::c_char,
+    /// Draw with Qt Quick's software renderer rather than the GPU.
+    software: bool,
+}
+
 unsafe extern "C" {
-    fn lootingglass_qt_main(breeze: bool, software: bool) -> i32;
+    fn lootingglass_qt_main(start: &QtStart) -> i32;
+    fn lootingglass_qt_quit(code: i32);
+}
+
+/// End the app with exit code `code`: Qt's event loop finishes, windows close and
+/// `lootingglass_qt_main` returns, from any thread. (Exiting the process from a tokio thread tore
+/// Qt down from the wrong thread and could crash on the way out.)
+pub fn quit(code: i32) {
+    // SAFETY: `lootingglass_qt_quit` (cpp/main.cpp) takes a plain int and only queues
+    // `QCoreApplication::exit` on the Qt thread, which is safe from any thread.
+    unsafe { lootingglass_qt_quit(code) }
 }
 
 /// Where the running instance keeps its lock and, on Linux, the socket `lootingglass trigger`
@@ -414,7 +424,7 @@ pub fn instance_dir() -> Option<std::path::PathBuf> {
 /// The OS drops the lock when the process ends, crashes included. Returns false if another
 /// copy holds it. Dev runs skip the check.
 fn single_instance() -> bool {
-    if dev_run() {
+    if dev::dev_run() {
         return true;
     }
     let Some(dir) = instance_dir() else {
@@ -473,11 +483,16 @@ fn main() {
         .filter(|s| !s.is_empty())
         .or_else(|| std::env::var_os("LOOTINGGLASS_FUSION").map(|_| "Fusion".to_string()));
     let style = *STYLE.get_or_init(|| theme::Style::choose(cfg!(target_os = "linux"), desktop_colors, forced.as_deref()));
-    let snapshot = std::env::var_os("LOOTINGGLASS_SNAPSHOT").is_some();
-    let renderer = renderer::Renderer::choose(cfg!(target_os = "linux"), snapshot, renderer::Renderer::user_choice());
+    let user_style = std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_some_and(|s| !s.is_empty());
+    let renderer = renderer::Renderer::choose(cfg!(target_os = "linux"), dev::set(dev::SNAPSHOT), renderer::Renderer::user_choice());
     log::info!("drawing with {renderer:?}");
-    // SAFETY: `lootingglass_qt_main` (cpp/main.cpp) takes two plain bools and is called once,
-    // from the main thread, before any Qt object exists, as QApplication requires.
-    let code = unsafe { lootingglass_qt_main(style == theme::Style::Breeze, renderer == renderer::Renderer::Software) };
+    let start = QtStart {
+        quick_style: style.to_set(user_style).map_or(std::ptr::null(), std::ffi::CStr::as_ptr),
+        software: renderer == renderer::Renderer::Software,
+    };
+    // SAFETY: the declaration matches `lootingglass_qt_main` in cpp/main.cpp, which reads the
+    // struct (laid out the same on both sides by `repr(C)`) while `start` and its 'static style
+    // string are alive. It's called once, from the main thread, before any Qt object exists.
+    let code = unsafe { lootingglass_qt_main(&start) };
     std::process::exit(code);
 }

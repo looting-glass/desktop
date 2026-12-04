@@ -69,8 +69,8 @@ reports:
   result. It starts with the item text in hand, as after the game copied it: copying from the
   game takes as long as the game does, and a measuring run has no game;
 - memory (PSS and private) idle, with the overlay open, and after it's hidden (Linux only);
-- the time from opening Settings to its first frame. Settings and the manual check are created
-  the first time they're opened, so this is the first open's time.
+- the time from opening Settings, and the manual check, to its first frame. Both are created the
+  first time they're opened, so these are the first open's times.
 
 The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints

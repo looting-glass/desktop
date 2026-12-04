@@ -22,6 +22,16 @@ impl Style {
         };
         if breeze { Style::Breeze } else { Style::Fusion }
     }
+
+    /// The Qt Quick style to set at start, or None when the user set one with
+    /// `QT_QUICK_CONTROLS_STYLE`, which stays as it is.
+    pub fn to_set(self, user_style: bool) -> Option<&'static std::ffi::CStr> {
+        match (user_style, self) {
+            (true, _) => None,
+            (false, Style::Breeze) => Some(c"org.kde.desktop"),
+            (false, Style::Fusion) => Some(c"Fusion"),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -33,6 +43,13 @@ mod tests {
         assert_eq!(Style::choose(true, true, None), Style::Breeze);
         assert_eq!(Style::choose(true, false, None), Style::Fusion, "app themes need Fusion");
         assert_eq!(Style::choose(false, true, None), Style::Fusion, "no Breeze on Windows");
+    }
+
+    #[test]
+    fn the_style_is_set_unless_the_user_set_one() {
+        assert_eq!(Style::Breeze.to_set(false), Some(c"org.kde.desktop"));
+        assert_eq!(Style::Fusion.to_set(false), Some(c"Fusion"));
+        assert_eq!(Style::Fusion.to_set(true), None, "QT_QUICK_CONTROLS_STYLE stays");
     }
 
     #[test]

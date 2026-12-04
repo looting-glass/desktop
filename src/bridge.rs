@@ -251,14 +251,14 @@ fn config_values(cfg: &Config) -> impl FnOnce(Pin<&mut qobject::Backend>) + Send
 impl cxx_qt::Initialize for qobject::Backend {
     fn initialize(mut self: Pin<&mut Self>) {
         // Dev aid: LOOTINGGLASS_SNAPSHOT=<dir> makes QML save overlay/settings screenshots there.
-        if let Ok(dir) = std::env::var("LOOTINGGLASS_SNAPSHOT") {
+        if let Ok(dir) = std::env::var(crate::dev::SNAPSHOT) {
             self.as_mut().set_snapshot_dir(q(dir));
             // Sample text for the manual check window screenshot.
-            if let Some(t) = std::env::var_os("LOOTINGGLASS_DEMO").and_then(|p| std::fs::read_to_string(p).ok()) {
+            if let Some(t) = crate::dev::item_text(crate::dev::DEMO) {
                 self.as_mut().set_demo_text(q(t));
             }
         }
-        self.as_mut().set_measuring(crate::measure::item_path().is_some());
+        self.as_mut().set_measuring(crate::dev::set(crate::dev::MEASURE));
         self.as_mut().set_version(q(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));

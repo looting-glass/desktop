@@ -10,4 +10,12 @@ Loader {
         active = true
         return item
     }
+
+    // Show the window in front and give it the keyboard.
+    function open() {
+        const w = window()
+        w.show()
+        w.raise()
+        w.requestActivate()
+    }
 }
