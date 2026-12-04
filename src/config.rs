@@ -173,7 +173,7 @@ impl Default for ShortcutsConfig {
 pub struct TradeConfig {
     /// Listing status filter: "online", "any" (PoE 2 also supports "securable").
     pub status: String,
-    /// Stat minimums are set to rolled value minus this percentage.
+    /// Stat filters search the rolled value give or take this percentage.
     pub stat_tolerance: u32,
     /// With advanced item text (Ctrl+Alt+C), set a stat's minimum to the bottom of its tier's
     /// roll range instead of applying `stat_tolerance`.

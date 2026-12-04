@@ -23,10 +23,11 @@ Item {
     MouseArea {
         anchors.fill: parent
         onClicked: {
-            // Take focus first, so a min or max still being typed in this row is applied (and
-            // turns the row on) before the click turns it off, not after.
+            // Taking focus applies a min or max still being typed in this row. When that turns
+            // the row on, the click has done its job: toggling too would switch it straight off.
+            const wasOn = row.on
             row.forceActiveFocus()
-            row.toggled()
+            if (row.on === wasOn) row.toggled()
         }
     }
     // A handler rather than the MouseArea's own hover, so the row stays lit while the pointer is

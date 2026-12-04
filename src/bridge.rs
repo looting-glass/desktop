@@ -106,7 +106,7 @@ pub mod qobject {
         #[qinvokable]
         fn place_overlay(self: Pin<&mut Backend>, corner: &QPointF, screen: &QSizeF);
         #[qinvokable]
-        fn overlay_left_edge(self: &Backend, side: i32, margin_side: i32, width: i32, screen: &QSizeF) -> i32;
+        fn overlay_corner(self: &Backend, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF;
         #[qinvokable]
         fn overlay_height_limit(self: &Backend, top: i32, screen: &QSizeF) -> i32;
         #[qinvokable]
@@ -397,9 +397,11 @@ impl qobject::Backend {
     // The next two take everything they depend on as arguments, so QML bindings on them follow
     // changes to any of it.
 
-    /// Where the overlay's left edge is on a monitor of the given size.
-    fn overlay_left_edge(&self, side: i32, margin_side: i32, width: i32, screen: &QSizeF) -> i32 {
-        placement::left_edge(margin_side, config::Side::from_index(side), to_screen(screen), width)
+    /// Where the overlay's top-left corner is on a monitor of the given size.
+    fn overlay_corner(&self, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF {
+        let margins = placement::Margins { top: margin_top, side: margin_side };
+        let (x, y) = placement::corner(margins, config::Side::from_index(side), to_screen(screen), width);
+        QPointF::new(x.into(), y.into())
     }
 
     /// The tallest the overlay may be with its top `top` pixels down the monitor.
@@ -420,8 +422,8 @@ impl qobject::Backend {
     /// The corrupted state to search after `searched` ("any", "no" or "yes") when its option is
     /// clicked.
     fn next_corrupted_search(&self, searched: &QString) -> QString {
-        let searched = serde_json::from_value(searched.to_string().into()).unwrap_or(CorruptedSearch::Any);
-        q(serde_json::to_value(searched.next()).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default())
+        let searched: CorruptedSearch = searched.to_string().parse().expect("the overlay shows a CorruptedSearch name");
+        q(searched.next().name())
     }
 
     /// Manual check: validate pasted text, then price check it like a hotkey copy.

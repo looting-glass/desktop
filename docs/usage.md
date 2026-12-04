@@ -23,8 +23,8 @@ menu, in *Settings → Game*, or with the *Switch between PoE 1 and PoE 2* [shor
 ## What gets searched
 
 **Uniques** are searched by name. **Rares and magic items** are searched by their mods: every
-matched mod gets a row with min/max values, pre-filled from your roll minus a tolerance you can
-set. Click a filter to include it in the search or leave it out; included rows are tinted, with a
+matched mod gets a row with min/max values, pre-filled with your roll give or take a tolerance
+you can set (10% by default). Click a filter to include it in the search or leave it out; included rows are tinted, with a
 bar on the left. Typing a min or max includes the row too. Sensible mods (life, resistances,
 movement speed, …) are included by default. The layout follows Awakened PoE Trade and Exiled
 Exchange 2.
@@ -38,7 +38,7 @@ Exchange 2.
   corrupted, to corrupted only. Uniques and gems start at their own state.
 - **Mod tiers.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game) and each mod
   shows its tier and possible roll range, such as "T2 · 50–59", with top-tier rolls highlighted.
-  Optionally, the filter minimum is the bottom of the roll's tier instead of a flat tolerance
+  Optionally, the filter minimum is the bottom of the roll's tier instead of the tolerance
   (see [Configuration](configuration.md#trade)).
 - **Sockets and influences.** PoE 1 links and sockets (5- and 6-links are searched by default),
   Shaper, Elder and Conqueror influences, fractured, synthesised, Searing Exarch, Eater of Worlds

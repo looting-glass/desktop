@@ -34,13 +34,26 @@ pub fn left_edge(margin: i32, side: Side, screen: ScreenSize, width: i32) -> i32
     }
 }
 
+/// The overlay's top-left corner for `margins`, kept on the monitor. Margins saved on a bigger
+/// monitor, or typed into `config.toml`, could otherwise open it out of reach, with no header
+/// left to drag it back by.
+pub fn corner(margins: Margins, side: Side, screen: ScreenSize, width: i32) -> (i32, i32) {
+    on_monitor(left_edge(margins.side, side, screen, width).into(), margins.top.into(), screen, width)
+}
+
 /// The margins that put an overlay `width` pixels wide closest to `(x, y)` while keeping it on
-/// the monitor: all of its width, and enough of its height to grab the header.
+/// the monitor.
 pub fn margins_at(x: f64, y: f64, side: Side, screen: ScreenSize, width: i32) -> Margins {
-    let x = clamp(x, 0, screen.width - width);
+    let (x, top) = on_monitor(x, y, screen, width);
     // Measured from the same side, so `left_edge` turns the margin back into `x`.
     let side_margin = left_edge(x, side, screen, width);
-    Margins { top: clamp(y, 0, screen.height - MIN_VISIBLE_HEIGHT), side: side_margin.max(0) }
+    Margins { top, side: side_margin.max(0) }
+}
+
+/// The corner closest to `(x, y)` that keeps all of the overlay's width on the monitor, and
+/// enough of its height to grab the header.
+fn on_monitor(x: f64, y: f64, screen: ScreenSize, width: i32) -> (i32, i32) {
+    (clamp(x, 0, screen.width - width), clamp(y, 0, screen.height - MIN_VISIBLE_HEIGHT))
 }
 
 /// The width for dragging the overlay's free side edge `dx` pixels, from `width` with its left
@@ -107,6 +120,21 @@ mod tests {
         assert_eq!(margins_at(5000.0, 5000.0, Side::Left, SCREEN, 380), Margins { top: 1320, side: 2180 });
         assert_eq!(margins_at(5000.0, 0.0, Side::Right, SCREEN, 380), Margins { top: 0, side: 0 });
         assert_eq!(margins_at(-50.0, 0.0, Side::Right, SCREEN, 380), Margins { top: 0, side: 2180 });
+    }
+
+    #[test]
+    fn corner_follows_the_margins_on_the_monitor_they_were_set_on() {
+        assert_eq!(corner(MARGINS, Side::Left, SCREEN, 380), (24, 80));
+        assert_eq!(corner(MARGINS, Side::Right, SCREEN, 380), (2156, 80));
+    }
+
+    #[test]
+    fn corner_pulls_margins_from_a_bigger_monitor_back_onto_this_one() {
+        let small = ScreenSize { width: 1920, height: 1080 };
+        let far = Margins { top: 1300, side: 2100 };
+        assert_eq!(corner(far, Side::Left, small, 380), (1540, 960));
+        assert_eq!(corner(far, Side::Right, small, 380), (0, 960));
+        assert_eq!(corner(Margins { top: -40, side: -500 }, Side::Left, SCREEN, 380), (0, 0), "hand-edited");
     }
 
     #[test]

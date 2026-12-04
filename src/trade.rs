@@ -63,10 +63,10 @@ pub struct Filter {
     pub range: Option<String>,
 }
 
-/// The corrupted state a search asks for. Serialized as `"any"`, `"no"` or `"yes"`, which
-/// the overlay shows as is ("Corrupted: any").
+/// The corrupted state a search asks for. Serialized as its [name](Self::name), which the
+/// overlay shows as is ("Corrupted: any").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(into = "&'static str", try_from = "String")]
 pub enum CorruptedSearch {
     Any,
     No,
@@ -95,6 +95,39 @@ impl CorruptedSearch {
             Self::No => Some("false"),
             Self::Yes => Some("true"),
         }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Any => "any",
+            Self::No => "no",
+            Self::Yes => "yes",
+        }
+    }
+}
+
+impl From<CorruptedSearch> for &'static str {
+    fn from(searched: CorruptedSearch) -> Self {
+        searched.name()
+    }
+}
+
+impl std::str::FromStr for CorruptedSearch {
+    type Err = anyhow::Error;
+
+    fn from_str(name: &str) -> Result<Self> {
+        [Self::Any, Self::No, Self::Yes]
+            .into_iter()
+            .find(|s| s.name() == name)
+            .with_context(|| format!("no corrupted search named {name:?}"))
+    }
+}
+
+impl TryFrom<String> for CorruptedSearch {
+    type Error = anyhow::Error;
+
+    fn try_from(name: String) -> Result<Self> {
+        name.parse()
     }
 }
 
@@ -265,6 +298,14 @@ fn category(class: &str) -> Option<&'static str> {
     })
 }
 
+/// The min and max a stat filter searches around a rolled `value`: `tolerance` percent either
+/// side, widened to whole numbers (74 at 10% is 66–82). None for a value of zero or less, which
+/// has nothing to bound.
+fn span(value: f64, tolerance: u32) -> Option<(f64, f64)> {
+    let t = tolerance as f64 / 100.0;
+    (value > 0.0).then(|| ((value * (1.0 - t)).floor(), (value * (1.0 + t)).ceil()))
+}
+
 /// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
 /// are matched against the trade site's base list.
 fn resolve_base(item: &Item, d: &GameData) -> Option<String> {
@@ -409,7 +450,7 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         filters.push(f(format!("flag:{flag}"), label.into(), "property", !unique && *flag != "veiled", None));
     }
 
-    let tol = 1.0 - cfg.trade.stat_tolerance as f64 / 100.0;
+    let tolerance = cfg.trade.stat_tolerance;
     let mut stats = Vec::new();
     // Index into `item.mods` for each entry of `stats`.
     let mut stat_mods = Vec::new();
@@ -436,14 +477,12 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
         let tier_min = (cfg.trade.min_from_tier && !by_text && m.ranges.len() == m.values.len() && !m.ranges.is_empty())
             .then(|| avg(&mut m.ranges.iter().map(|r| r.0), m.ranges.len()).floor());
-        let min = tier_min.or_else(|| {
-            (!m.values.is_empty() && !by_text)
-                .then(|| avg(&mut m.values.iter().copied(), m.values.len()))
-                .filter(|avg| *avg > 0.0)
-                .map(|avg| (avg * tol).floor())
-        });
+        let bounds = (!m.values.is_empty() && !by_text)
+            .then(|| avg(&mut m.values.iter().copied(), m.values.len()))
+            .and_then(|avg| span(avg, tolerance));
         let important = IMPORTANT.iter().any(|k| m.template.contains(k));
-        let mut filter = f(id, m.text.clone(), m.kind.trade_type(), important, min);
+        let mut filter = f(id, m.text.clone(), m.kind.trade_type(), important, tier_min.or(bounds.map(|b| b.0)));
+        filter.max = bounds.map(|b| b.1);
         filter.tier = m.tier;
         filter.range = (!m.ranges.is_empty()).then(|| {
             m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", ")
@@ -487,8 +526,10 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
                 }
             }
         }
-        let min = (t.value * tol).floor();
-        filters.push(f(t.pseudo.id.to_string(), t.label(), "pseudo", on, (min > 0.0).then_some(min)));
+        let bounds = span(t.value, tolerance);
+        let mut total = f(t.pseudo.id.to_string(), t.label(), "pseudo", on, bounds.map(|b| b.0));
+        total.max = bounds.map(|b| b.1);
+        filters.push(total);
     }
     filters.extend(stats);
 
@@ -671,14 +712,24 @@ mod tests {
         let s = spec_for(sample, Game::Poe2);
         let dmg = filter(&s, "increased Damage");
         assert_eq!((dmg.tier, dmg.range.as_deref()), (Some(4), Some("65–74")));
-        assert_eq!(dmg.min, Some(66.0), "tolerance by default: 74 minus 10%");
+        assert_eq!((dmg.min, dmg.max), (Some(66.0), Some(82.0)), "tolerance by default: 74 give or take 10%");
         assert_eq!(filter(&s, "Minion Skills").range, None, "fixed value");
 
         let mut c = cfg(Game::Poe2);
         c.trade.min_from_tier = true;
         let s = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
-        assert_eq!(filter(&s, "increased Damage").min, Some(65.0), "bottom of the tier's range");
+        let dmg = filter(&s, "increased Damage");
+        assert_eq!((dmg.min, dmg.max), (Some(65.0), Some(82.0)), "bottom of the tier's range, max as before");
         assert_eq!(filter(&s, "Minion Skills").min, Some(3.0), "no range: tolerance as before");
+    }
+
+    #[test]
+    fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
+        assert_eq!(span(74.0, 10), Some((66.0, 82.0)));
+        assert_eq!(span(5.0, 10), Some((4.0, 6.0)), "small rolls still get a span");
+        assert_eq!(span(52.0, 0), Some((52.0, 52.0)), "no tolerance: the exact roll");
+        assert_eq!(span(0.0, 10), None);
+        assert_eq!(span(-12.0, 10), None, "nothing to bound");
     }
 
     #[test]
@@ -702,7 +753,10 @@ mod tests {
         for (searched, label) in [(Any, "\"any\""), (No, "\"no\""), (Yes, "\"yes\"")] {
             assert_eq!(serde_json::to_string(&searched).unwrap(), label);
             assert_eq!(serde_json::from_str::<CorruptedSearch>(label).unwrap(), searched);
+            assert_eq!(searched.name().parse::<CorruptedSearch>().unwrap(), searched);
         }
+        assert!("maybe".parse::<CorruptedSearch>().is_err());
+        assert!(serde_json::from_str::<CorruptedSearch>("\"Any\"").is_err(), "names are lowercase");
     }
 
     #[test]
@@ -733,9 +787,10 @@ mod tests {
         for off in ["+52 to maximum Life", "Cold Resistance", "Lightning Resistance", "Dexterity"] {
             assert!(!filter(&s, off).enabled, "{off} should start unchecked");
         }
-        // Minimum = roll minus the 10% default tolerance, rounded down.
-        assert_eq!(filter(&s, "+52 to maximum Life").min, Some(46.0));
-        assert_eq!(filter(&s, "total Elemental Resistance").min, Some(49.0));
+        // The roll give or take the 10% default tolerance, widened to whole numbers.
+        let bounds = |label| { let f = filter(&s, label); (f.min, f.max) };
+        assert_eq!(bounds("+52 to maximum Life"), (Some(46.0), Some(58.0)));
+        assert_eq!(bounds("total Elemental Resistance"), (Some(49.0), Some(61.0)));
     }
 
     fn pseudos(s: &Spec) -> Vec<(&str, &str, bool)> {

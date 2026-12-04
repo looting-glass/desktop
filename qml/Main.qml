@@ -16,7 +16,7 @@ Window {
     readonly property int overlayWidth: Backend.overlayWidth
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
     readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && Backend.snapshotDir === "" ? Backend.overlayMaxHeight : card.implicitHeight,
-                                                  Backend.overlayHeightLimit(marginTop, monitorSize))
+                                                  Backend.overlayHeightLimit(cardY, monitorSize))
     property int marginTop: Backend.marginTop
     property int marginSide: Backend.marginSide
     property int side: Backend.side
@@ -28,8 +28,10 @@ Window {
     readonly property size monitorSize: coversMonitor ? Qt.size(width, height) : Qt.size(Screen.width, Screen.height)
     // Where the overlay is on its monitor (read from C++ on Windows), and where the card is
     // drawn in the window.
-    readonly property int cardX: Backend.overlayLeftEdge(side, marginSide, overlayWidth, monitorSize)
-    readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, marginTop, overlayWidth, overlayHeight)
+    readonly property point cardCorner: Backend.overlayCorner(side, marginSide, marginTop, overlayWidth, monitorSize)
+    readonly property int cardX: cardCorner.x
+    readonly property int cardY: cardCorner.y
+    readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, cardY, overlayWidth, overlayHeight)
                                                    : Qt.rect(0, 0, overlayWidth, overlayHeight)
     OverlayDrag { id: overlayDrag; window: win; handle: mover }
 
@@ -272,7 +274,7 @@ Window {
                         Keys.onPressed: (e) => {
                             const d = arrowStep(e)
                             if (d === null) return
-                            Backend.placeOverlay(Qt.point(win.cardX + d.x, win.marginTop + d.y), win.monitorSize)
+                            Backend.placeOverlay(Qt.point(win.cardX + d.x, win.cardY + d.y), win.monitorSize)
                             e.accepted = true
                         }
                         // Saved once the key is let go, not on every auto-repeat.
