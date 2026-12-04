@@ -61,7 +61,7 @@ Item {
             for (const key of keys) keyClick(key)
         }
 
-        // The bound and text of the last boundEdited.
+        // The bound and value of the last boundEdited.
         function lastBound() {
             const args = lifeBound.signalArguments[lifeBound.count - 1]
             return [args[0], args[1]]
@@ -99,7 +99,7 @@ Item {
             typeInto(life, "min", [Qt.Key_5, Qt.Key_0])
             clickRow(life)
             compare(lifeBound.count, 1, "the click ends the edit")
-            compare(lastBound(), ["min", "50"])
+            compare(lastBound(), ["min", 50])
             compare(lifeToggled.count, 0, "and doesn't switch off the row the bound is for")
             clickRow(life)
             compare(lifeToggled.count, 1, "the next click toggles as usual")
@@ -108,7 +108,7 @@ Item {
 
         function test_click_after_enter_toggles() {
             typeInto(life, "max", [Qt.Key_6, Qt.Key_0, Qt.Key_Return])
-            compare(lastBound(), ["max", "60"])
+            compare(lastBound(), ["max", 60])
             clickRow(life)
             compare(lifeToggled.count, 1, "Enter ended the edit, so one click is enough")
             compare(life.on, false)
@@ -117,18 +117,57 @@ Item {
         function test_typing_in_one_row_and_clicking_another() {
             typeInto(life, "min", [Qt.Key_4, Qt.Key_8])
             clickRow(speed)
-            compare(lastBound(), ["min", "48"], "the first row keeps its new bound")
+            compare(lastBound(), ["min", 48], "the first row keeps its new bound")
             compare(lifeToggled.count, 0)
             compare(speedToggled.count, 1, "and the clicked row toggles")
             compare(speed.on, false)
         }
 
-        function test_cleared_bound_is_reported_empty() {
+        function test_cleared_bound_is_reported_as_none() {
             typeInto(life, "min", [Qt.Key_Backspace])
             clickRow(life)
-            expectFailContinue("", "#103: empty text isn't acceptable to the DoubleValidator")
-            compare(lifeBound.count, 1)
+            compare(lastBound(), ["min", null])
             compare(lifeToggled.count, 0)
+        }
+
+        function test_bound_value_data() {
+            return [
+                { tag: "empty", text: "", value: null },
+                { tag: "whole", text: "46", value: 46 },
+                { tag: "point", text: "1.5", value: 1.5 },
+                { tag: "comma", text: "1,5", value: 1.5 },
+                { tag: "leading separator", text: ",5", value: 0.5 },
+                { tag: "trailing separator", text: "5.", value: 5 },
+                { tag: "negative", text: "-0,5", value: -0.5 },
+            ]
+        }
+        function test_bound_value(data) {
+            compare(life.boundValue(data.text), data.value)
+        }
+
+        function test_comma_or_point_as_decimal_separator() {
+            typeInto(life, "min", [Qt.Key_1, Qt.Key_Comma, Qt.Key_5, Qt.Key_Return])
+            compare(lastBound(), ["min", 1.5], "a comma, as Swedish or German settings type it")
+            typeInto(life, "max", [Qt.Key_2, Qt.Key_Period, Qt.Key_5, Qt.Key_Return])
+            compare(lastBound(), ["max", 2.5])
+        }
+
+        function test_negative_bound() {
+            typeInto(life, "max", [Qt.Key_Minus, Qt.Key_1, Qt.Key_0, Qt.Key_Return])
+            compare(lastBound(), ["max", -10], "reduced stats roll below zero")
+        }
+
+        function test_half_typed_number_is_not_a_bound() {
+            for (const keys of [[Qt.Key_Minus], [Qt.Key_Comma], [Qt.Key_Minus, Qt.Key_Period]]) {
+                typeInto(life, "min", keys)
+                clickRow(life)
+            }
+            compare(lifeBound.count, 0, "nothing to search for yet")
+        }
+
+        function test_field_takes_only_numbers() {
+            typeInto(life, "min", [Qt.Key_4, Qt.Key_A, Qt.Key_Space, Qt.Key_2])
+            compare(field(life, "min").text, "42")
         }
 
         function test_yes_no_filter_toggles_where_the_fields_would_be() {

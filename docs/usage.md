@@ -25,7 +25,8 @@ menu, in *Settings → Game*, or with the *Switch between PoE 1 and PoE 2* [shor
 **Uniques** are searched by name. **Rares and magic items** are searched by their mods: every
 matched mod gets a row with min/max values, pre-filled with your roll give or take a tolerance
 you can set (20% by default). Click a row to include it in the search or leave it out; included
-rows are tinted, with a bar on the left. Typing a min or max includes the row too. Sensible mods
+rows are tinted, with a bar on the left. Typing a min or max includes the row too; empty the field
+to drop that bound, and type decimals with a point or a comma (`1.5` or `1,5`). Sensible mods
 (life, resistances, movement speed, …) are included by default. The layout follows Awakened PoE
 Trade and Exiled Exchange 2.
 
