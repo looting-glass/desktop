@@ -5,7 +5,9 @@
 VERSION_OR_MILESTONE is the closed milestone's title ("0.11") or a version typed into a manual
 run ("0.10.1"). Run from a full clone of main: the notes list the commits since the last tag.
 This bumps Cargo.toml and Cargo.lock and adds the notes to CHANGELOG.md, unless main already
-has this version (an earlier run merged the bump, then failed). It writes `version`, `tag`,
+has this version (an earlier run merged the bump, then failed). Notes written by hand under
+"## Unreleased" at the top of CHANGELOG.md, such as a setting users may want to change, go first
+in the release's notes. It writes `version`, `tag`,
 `bump` and `notes` to the step outputs; the notes are what the GitHub release and the website
 show.
 """
@@ -16,6 +18,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+# The heading of hand-written notes for the next release, at the top of CHANGELOG.md.
+UNRELEASED = "## Unreleased"
 
 # Commit types worth a line in the notes, in the order their sections appear.
 SECTIONS = {"feat": "Features", "fix": "Bug Fixes", "perf": "Performance"}
@@ -53,6 +58,24 @@ def notes(subjects: list[str], repo_url: str) -> str:
         lines[SECTIONS[commit["type"]]].append(f"* {scope}{commit['subject']}{pr}")
     blocks = [f"### {section}\n\n" + "\n".join(items) for section, items in lines.items() if items]
     return "\n\n".join(blocks) or "Maintenance release: no new features or fixes."
+
+
+def unreleased(current: str) -> tuple[str, str]:
+    """The hand-written notes under "## Unreleased" at the top of CHANGELOG.md, and the changelog
+    without that section. ("", current) when there is none."""
+    title, _, rest = current.partition("\n")
+    rest = rest.lstrip()
+    if not rest.startswith(UNRELEASED + "\n"):
+        return "", current
+    section, _, older = rest.removeprefix(UNRELEASED).partition("\n## ")
+    return section.strip(), f"{title}\n\n## {older}" if older else f"{title}\n"
+
+
+def top_release(current: str) -> str:
+    """The notes of the newest release in CHANGELOG.md, without its heading."""
+    _, _, rest = current.partition("\n## ")
+    _, _, body = rest.partition("\n")
+    return body.partition("\n## ")[0].strip()
 
 
 def changelog(current: str, heading: str, notes: str) -> str:
@@ -96,17 +119,20 @@ def main(name: str) -> int:
     except subprocess.CalledProcessError as error:
         print(f"::error::git {' '.join(error.cmd[1:])} failed: {error.stderr.strip()}")
         return 1
-    release_notes = notes(subjects, repo_url)
-
     cargo_toml = Path("Cargo.toml")
+    changelog_md = Path("CHANGELOG.md")
     bump = cargo_version(cargo_toml.read_text()) != new
     if bump:
         cargo_toml.write_text(bump_cargo_toml(cargo_toml.read_text(), new))
         cargo_lock = Path("Cargo.lock")
         cargo_lock.write_text(bump_cargo_lock(cargo_lock.read_text(), new))
-        changelog_md = Path("CHANGELOG.md")
+        by_hand, current = unreleased(changelog_md.read_text())
+        release_notes = "\n\n".join(filter(None, [by_hand, notes(subjects, repo_url)]))
         heading = changelog_heading(new, previous_tag, datetime.date.today(), repo_url)
-        changelog_md.write_text(changelog(changelog_md.read_text(), heading, release_notes))
+        changelog_md.write_text(changelog(current, heading, release_notes))
+    else:
+        # An earlier run wrote this release's notes, hand-written ones included.
+        release_notes = top_release(changelog_md.read_text())
 
     with open(os.environ["GITHUB_OUTPUT"], "a") as outputs:
         outputs.write(f"version={new}\ntag=v{new}\nbump={str(bump).lower()}\n")

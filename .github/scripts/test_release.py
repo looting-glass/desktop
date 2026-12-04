@@ -1,7 +1,7 @@
 import datetime
 import unittest
 
-from release import bump_cargo_lock, bump_cargo_toml, cargo_version, changelog, changelog_heading, check_newer, notes, version
+from release import bump_cargo_lock, bump_cargo_toml, cargo_version, changelog, changelog_heading, check_newer, notes, top_release, unreleased, version
 
 REPO = "https://github.com/looting-glass/desktop"
 
@@ -68,6 +68,21 @@ class BumpTest(unittest.TestCase):
             f"# Changelog\n\n## [0.11.0]({REPO}/compare/v0.10.0...v0.11.0) (2026-12-20)\n\n### Features\n\n* new\n\n"
             "## [0.10.0](link) (2026-11-28)\n\n### Features\n",
         )
+
+    def test_unreleased_notes_are_taken_out_of_the_changelog(self):
+        current = "# Changelog\n\n## Unreleased\n\n### Upgrading\n\n* raise it\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"
+        self.assertEqual(
+            unreleased(current),
+            ("### Upgrading\n\n* raise it", "# Changelog\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"),
+        )
+
+    def test_no_unreleased_section(self):
+        current = "# Changelog\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"
+        self.assertEqual(unreleased(current), ("", current))
+
+    def test_top_release_is_the_newest_releases_notes(self):
+        current = "# Changelog\n\n## [0.11.0](link) (2026-12-20)\n\n### Upgrading\n\n* raise it\n\n### Features\n\n* new\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n\n* old\n"
+        self.assertEqual(top_release(current), "### Upgrading\n\n* raise it\n\n### Features\n\n* new")
 
     def test_cargo_toml_changes_only_the_package_version(self):
         toml = '[package]\nname = "lootingglass"\nversion = "0.10.0"\n\n[dependencies]\nversion = "9"\n'
