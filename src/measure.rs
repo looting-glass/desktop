@@ -2,13 +2,18 @@
 //! in the docs. The app runs one fixed sequence on itself: settle, sample memory idle, price
 //! check the item, time the overlay's first frame and its first frame with the result, sample
 //! with the overlay open, hide it, wait until QML says it's hidden, sample again, then time
-//! opening Settings until its first frame. With `LOOTINGGLASS_MEASURE_REPEAT=<n>` it price checks
-//! and hides the item n more times before opening Settings and samples once more, to show
-//! whether anything grows over a long session. It prints the results as one `measure: {json}`
-//! line and exits.
-//! `dev/measure.py` runs it and sums it up.
+//! opening Settings and the manual check, each until its first frame. With
+//! `LOOTINGGLASS_MEASURE_REPEAT=<n>` it price checks and hides the item n more times before
+//! opening them and samples once more, to show whether anything grows over a long session. It
+//! prints the results as one `measure: {json}` line and ends the app. `dev/measure.py` runs it
+//! and sums it up.
+//!
+//! Measuring from inside is what makes "hidden" certain: the overlay reports its own frames and
+//! its own hiding, rather than a script guessing from outside. A frame is reported when Qt has
+//! handed it to the compositor, which shows it on its next refresh.
 
 use crate::{Event, send_event};
+use anyhow::{Result, anyhow, bail};
 use serde::Serialize;
 use std::sync::{LazyLock, OnceLock};
 use std::time::{Duration, Instant};
@@ -31,8 +36,10 @@ pub enum Mark {
     Result,
     /// It's no longer visible.
     Hidden,
-    /// The Settings window's first frame after it was opened.
+    /// The Settings window's first frame after it opened.
     Settings,
+    /// The manual check's first frame after it opened.
+    Manual,
 }
 
 impl Mark {
@@ -42,48 +49,33 @@ impl Mark {
             "result" => Some(Mark::Result),
             "hidden" => Some(Mark::Hidden),
             "settings" => Some(Mark::Settings),
+            "manual" => Some(Mark::Manual),
             _ => None,
         }
     }
 }
 
-/// The marks reported since the sequence last cleared them, before its latest action. Kept as a
-/// set rather than the latest mark: the result can come in the same frame as the overlay's first.
+/// The marks reported since the sequence last cleared them, before its latest action, one bit
+/// each. Kept as a set rather than the latest mark: the result can come in the same frame as the
+/// overlay's first.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Seen {
-    shown: bool,
-    result: bool,
-    hidden: bool,
-    settings: bool,
-}
+struct Seen(u8);
 
 impl Seen {
-    fn with(mut self, mark: Mark) -> Self {
-        match mark {
-            Mark::Shown => self.shown = true,
-            Mark::Result => self.result = true,
-            Mark::Hidden => self.hidden = true,
-            Mark::Settings => self.settings = true,
-        }
-        self
+    fn bit(mark: Mark) -> u8 {
+        1 << mark as u8
+    }
+
+    fn with(self, mark: Mark) -> Self {
+        Seen(self.0 | Self::bit(mark))
     }
 
     fn has(self, mark: Mark) -> bool {
-        match mark {
-            Mark::Shown => self.shown,
-            Mark::Result => self.result,
-            Mark::Hidden => self.hidden,
-            Mark::Settings => self.settings,
-        }
+        self.0 & Self::bit(mark) != 0
     }
 }
 
 static SEEN: LazyLock<watch::Sender<Seen>> = LazyLock::new(|| watch::Sender::new(Seen::default()));
-
-/// The item to price check, when this is a measuring run.
-pub fn item_path() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOOTINGGLASS_MEASURE").map(Into::into)
-}
 
 /// Note the process start; called first thing in `main`.
 pub fn start_clock() {
@@ -97,15 +89,15 @@ pub fn mark(mark: Mark) {
 
 /// Memory of this process, in kilobytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Memory {
+struct Memory {
     /// Proportional set size: private memory plus a fair share of shared libraries.
-    pub pss_kb: u64,
+    pss_kb: u64,
     /// Memory no other process shares.
-    pub private_kb: u64,
+    private_kb: u64,
 }
 
 /// Reads `/proc/<pid>/smaps_rollup` (Linux). None if a field is missing.
-pub fn parse_smaps_rollup(text: &str) -> Option<Memory> {
+fn parse_smaps_rollup(text: &str) -> Option<Memory> {
     let field = |name: &str| -> Option<u64> {
         text.lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
@@ -128,38 +120,59 @@ fn sample() -> Option<Memory> {
 
 /// One run's results.
 #[derive(Debug, Serialize)]
-pub struct Report {
+struct Report {
     /// From `main` until the app is ready: windows loaded, tray up, desktop integration done.
-    pub startup_ms: u128,
-    pub idle: Option<Memory>,
+    startup_ms: u128,
+    idle: Option<Memory>,
     /// From the price check (the item text in hand, as after the game copied it) to the
     /// overlay's first frame.
-    pub shown_ms: u128,
+    shown_ms: u128,
     /// From the price check to the first frame with the result.
-    pub result_ms: u128,
-    pub overlay_open: Option<Memory>,
-    pub hidden: Option<Memory>,
+    result_ms: u128,
+    overlay_open: Option<Memory>,
+    hidden: Option<Memory>,
     /// From asking for Settings to its first frame.
-    pub settings_ms: u128,
-    /// Price checks repeated after the first, and memory after the last one (hidden again).
-    pub repeats: usize,
-    pub after_repeats: Option<Memory>,
+    settings_ms: u128,
+    /// From asking for the manual check to its first frame.
+    manual_ms: u128,
+    /// Memory after the repeated price checks (hidden again), when there were any.
+    after_repeats: Option<Memory>,
 }
 
-/// How many more price checks `LOOTINGGLASS_MEASURE_REPEAT` asks for; none when unset or not a
-/// number.
-pub fn repeats(var: Option<&str>) -> usize {
-    var.and_then(|v| v.trim().parse().ok()).unwrap_or(0)
+/// How many more price checks `LOOTINGGLASS_MEASURE_REPEAT` asks for: none when it's unset.
+pub fn repeats(var: Option<&str>) -> Result<usize> {
+    match var {
+        None => Ok(0),
+        Some(n) => n.trim().parse().map_err(|_| anyhow!("LOOTINGGLASS_MEASURE_REPEAT={n:?} isn't a number of checks")),
+    }
 }
 
-/// Price check `item` and hide it again, waiting for the overlay at each step.
-async fn check_and_hide(item: &str) -> Result<(), String> {
+/// Price check `item` and wait for the result; returns the times to the overlay's first frame
+/// and to its first frame with the result.
+async fn price_check(item: &str) -> Result<(u128, u128)> {
     clear_marks();
+    let checked = Instant::now();
     send_event(Event::CheckText(item.to_string()));
+    reached(Mark::Shown).await?;
+    let shown = checked.elapsed().as_millis();
     reached(Mark::Result).await?;
+    Ok((shown, checked.elapsed().as_millis()))
+}
+
+/// Hide the overlay and wait until it's hidden.
+async fn hide() -> Result<()> {
     clear_marks();
     send_event(Event::HideOverlay);
     reached(Mark::Hidden).await
+}
+
+/// Open a window with `event` and time it until it reports `mark`, its first frame.
+async fn time_opening(event: Event, mark: Mark) -> Result<u128> {
+    clear_marks();
+    let opened = Instant::now();
+    send_event(event);
+    reached(mark).await?;
+    Ok(opened.elapsed().as_millis())
 }
 
 /// Forget the marks seen so far, before an action whose marks the sequence waits for.
@@ -167,41 +180,34 @@ fn clear_marks() {
     SEEN.send_replace(Seen::default());
 }
 
-async fn reached(mark: Mark) -> Result<(), String> {
+async fn reached(mark: Mark) -> Result<()> {
     let mut seen = SEEN.subscribe();
     match tokio::time::timeout(REPORT_TIMEOUT, seen.wait_for(|s| s.has(mark))).await {
         Ok(Ok(_)) => Ok(()),
-        _ => Err(format!("no window reported {mark:?} within {REPORT_TIMEOUT:?}")),
+        _ => Err(anyhow!("no window reported {mark:?} within {REPORT_TIMEOUT:?}")),
     }
 }
 
-/// The measuring sequence; prints the report and exits. Called once the app is ready.
-pub async fn run(item: String) {
-    let startup_ms = STARTED.get().map_or(0, |s| s.elapsed().as_millis());
+/// The measuring sequence on `item`'s text, with `repeats` more price checks; prints the report
+/// and ends the app. Called once the app is ready.
+pub async fn run(item: String, repeats: usize) {
+    let startup_ms = STARTED.get().expect("set first thing in main").elapsed().as_millis();
     let report = async {
         tokio::time::sleep(SETTLE).await;
         let idle = sample();
-        clear_marks();
-        let checked = Instant::now();
-        send_event(Event::CheckText(item.clone()));
-        reached(Mark::Shown).await?;
-        let shown_ms = checked.elapsed().as_millis();
-        reached(Mark::Result).await?;
-        let result_ms = checked.elapsed().as_millis();
+        let (shown_ms, result_ms) = price_check(&item).await?;
         tokio::time::sleep(SETTLE).await;
         if SEEN.borrow().has(Mark::Hidden) {
-            return Err("the overlay hid by itself before it was measured open".to_string());
+            bail!("the overlay hid by itself before it was measured open");
         }
         let overlay_open = sample();
-        clear_marks();
-        send_event(Event::HideOverlay);
-        reached(Mark::Hidden).await?;
+        hide().await?;
         tokio::time::sleep(SETTLE).await;
         let hidden = sample();
         // Before Settings opens, so this sample holds only what the checks left behind.
-        let repeats = repeats(std::env::var("LOOTINGGLASS_MEASURE_REPEAT").ok().as_deref());
         for _ in 0..repeats {
-            check_and_hide(&item).await?;
+            price_check(&item).await?;
+            hide().await?;
         }
         let after_repeats = if repeats > 0 {
             tokio::time::sleep(SETTLE).await;
@@ -209,12 +215,9 @@ pub async fn run(item: String) {
         } else {
             None
         };
-        clear_marks();
-        let opened = Instant::now();
-        send_event(Event::OpenSettings);
-        reached(Mark::Settings).await?;
-        let settings_ms = opened.elapsed().as_millis();
-        Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, repeats, after_repeats })
+        let settings_ms = time_opening(Event::OpenSettings, Mark::Settings).await?;
+        let manual_ms = time_opening(Event::OpenManual, Mark::Manual).await?;
+        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats })
     };
     let code = match report.await {
         Ok(report) => {
@@ -222,13 +225,11 @@ pub async fn run(item: String) {
             0
         }
         Err(e) => {
-            eprintln!("measure failed: {e}");
+            eprintln!("measure failed: {e:#}");
             1
         }
     };
-    // Exit on the Qt thread: from this one, Qt's timers and windows are torn down from the wrong
-    // thread, which can crash on the way out.
-    crate::bridge::ui(move |_| std::process::exit(code));
+    crate::quit(code);
 }
 
 #[cfg(test)]
@@ -262,16 +263,16 @@ Referenced:       141220 kB
     fn marks_by_name() {
         assert_eq!(Mark::from_name("shown"), Some(Mark::Shown));
         assert_eq!(Mark::from_name("hidden"), Some(Mark::Hidden));
-        assert_eq!(Mark::from_name("settings"), Some(Mark::Settings));
+        assert_eq!(Mark::from_name("manual"), Some(Mark::Manual));
         assert_eq!(Mark::from_name("open"), None);
     }
 
     #[test]
-    fn repeats_default_to_none() {
-        assert_eq!(repeats(Some("25")), 25);
-        assert_eq!(repeats(Some(" 3 ")), 3);
-        assert_eq!(repeats(Some("lots")), 0);
-        assert_eq!(repeats(None), 0);
+    fn the_repeat_count_is_a_number_or_none() {
+        assert_eq!(repeats(None).unwrap(), 0);
+        assert_eq!(repeats(Some("25")).unwrap(), 25);
+        assert_eq!(repeats(Some(" 3 ")).unwrap(), 3);
+        assert!(repeats(Some("lots")).is_err(), "a typo fails the run rather than measuring nothing");
     }
 
     #[test]

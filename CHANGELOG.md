@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+
+* **linux:** Looting Glass draws its windows on the CPU now, which saves memory while it waits in the tray and opens the overlay faster. If something draws wrongly, start it with `QT_QUICK_BACKEND=rhi` to use the GPU again, and please report it.
+
 ## [0.10.0](https://github.com/looting-glass/desktop/compare/v0.9.3...v0.10.0) (2026-11-28)
 
 

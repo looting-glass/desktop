@@ -5,15 +5,9 @@ timings everywhere.
 
     python3 dev/measure.py [--runs 5] [--item dev/boots.txt] [--repeat 25] [--real DIR]
 
---repeat price checks the item that many more times in each run and samples memory once more,
-to show whether anything grows over a long session. --real uses real trade API and poe.ninja
-replies instead of mock ones: the first run records them in DIR (one search, a fetch or two and
-the trade site's stat and base lists, about a second of rate limit), and every later run replays
-them, so measuring again costs no requests. Delete DIR to record fresh data.
-
-On Linux each run gets its own empty config and state directories, so it starts with the
-default settings. A measuring run leaves the instance lock and the shortcuts alone, so a
-Looting Glass in the tray keeps running undisturbed.
+docs/development.md ("Measuring memory and speed") explains the options and what each number
+is. On Linux each run gets its own empty config and state directories, so it starts with the
+default settings.
 """
 
 import argparse
@@ -40,6 +34,7 @@ ROWS = [
     ("Overlay hidden again: PSS", "hidden", "pss_kb"),
     ("Overlay hidden again: private", "hidden", "private_kb"),
     ("Opening Settings", "settings_ms", None),
+    ("Opening the manual check", "manual_ms", None),
     ("After the repeated checks: PSS", "after_repeats", "pss_kb"),
     ("After the repeated checks: private", "after_repeats", "private_kb"),
 ]
@@ -89,6 +84,10 @@ def main() -> None:
     opts = args.parse_args()
 
     subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=REPO, check=True)
+    if opts.real and not any(Path(opts.real).glob("*.json")):
+        # This run records the replies, over the network: its times and memory aren't typical.
+        print("Recording real replies (this run isn't counted)…")
+        run_once(opts.item, 0, opts.real)
     reports = [run_once(opts.item, opts.repeat, opts.real) for _ in range(opts.runs)]
 
     replies = "real replies (recorded)" if opts.real else "mock replies"

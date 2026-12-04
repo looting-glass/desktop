@@ -67,7 +67,7 @@ pub async fn init() {
     // A dev run never copies from the game, and warming up would ask for the remote desktop
     // portal's permission on every run.
     if let Ok(keys) = selection().await.keys
-        && !crate::dev_run()
+        && !crate::dev::dev_run()
     {
         keys.warm_up();
     }

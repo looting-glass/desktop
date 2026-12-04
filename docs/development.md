@@ -61,30 +61,31 @@ python3 dev/measure.py
 ```
 
 It builds the release binary and runs it a few times with mock replies and default settings.
-Each run settles, price checks `dev/boots.txt`, hides the overlay again, opens Settings, and
-reports:
+Each run settles, price checks `dev/boots.txt`, hides the overlay again, opens Settings and the
+manual check, and reports:
 
 - start-up time, until the overlay, tray and desktop integration are ready;
 - the time from the price check to the overlay's first frame, and to its first frame with the
   result. It starts with the item text in hand, as after the game copied it: copying from the
   game takes as long as the game does, and a measuring run has no game;
 - memory (PSS and private) idle, with the overlay open, and after it's hidden (Linux only);
-- the time from opening Settings to its first frame. Settings and the manual check are created
-  the first time they're opened, so this is the first open's time.
+- the time from opening Settings, and the manual check, to its first frame. Both are created the
+  first time they're opened, so these are the first open's times.
 
 `--repeat 25` price checks the item 25 more times per run and samples memory once more, to see
 whether anything grows over a long session. `--real <dir>` uses real trade API and poe.ninja
 replies instead of mock ones: the first run records them in `<dir>` (a search, a fetch or two,
 the trade site's stat and base lists, and the league lists Settings loads), and later runs replay
-them, so measuring again costs no requests. Every run opens real windows on your screen and takes
-the keyboard while the overlay is open: start it when you can leave the desktop alone.
+them, so measuring again costs no requests; when it has to record, that first run is extra and
+left out of the medians.
 
 The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints
 the medians as a table: put the before and after tables in any PR that changes memory use or
 speed. A measuring run doesn't take the shortcuts or the instance lock, so a Looting Glass in
-the tray keeps working while it runs. Its overlay takes the keyboard while it's open, as the real
-one does, so leave the keyboard alone for the half minute a run takes.
+the tray keeps working while it runs. Every run opens real windows on your screen and its overlay
+takes the keyboard while it's open, as the real one does: start it when you can leave the desktop
+alone.
 
 ## Source layout
 

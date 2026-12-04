@@ -885,12 +885,7 @@ Window {
 
     Connections {
         target: Backend
-        function onOpenManual() {
-            const w = manual.window()
-            w.show()
-            w.raise()
-            w.requestActivate()
-        }
+        function onOpenManual() { manual.open() }
         function onOpenSettings() { settings.window().bringToFront() }
         function onOpenAbout() { settings.window().showAbout() }
         function onOpenUrl(url) { Qt.openUrlExternally(url) }
