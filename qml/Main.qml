@@ -126,7 +126,8 @@ Window {
     readonly property color accent: pal.highlight
     AppTheme { id: theme; target: win.palette }
     // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
-    Shortcut { sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
+    // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
+    Shortcut { enabled: !Backend.measuring; sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
 
     // Window-style resize edge, dragged like the handle (OverlayDrag).
     component Edge: MouseArea {

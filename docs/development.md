@@ -73,7 +73,8 @@ The overlay reports its own frames and its hiding, so "hidden" is certain, and a
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints
 the medians as a table: put the before and after tables in any PR that changes memory use or
 speed. A measuring run doesn't take the shortcuts or the instance lock, so a Looting Glass in
-the tray keeps working while it runs.
+the tray keeps working while it runs. Its overlay takes the keyboard while it's open, as the real
+one does, so leave the keyboard alone for the half minute a run takes.
 
 ## Source layout
 
