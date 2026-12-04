@@ -76,6 +76,10 @@ Every theme but System has a theme code such as `lg1:1a1a24,8859a4,8859a4`. Copy
 theme, or paste someone's code into the field to use theirs. Red, yellow and green keep their
 meaning in every theme: deadly mods and falling prices are always red.
 
+<p>
+  <img src="screenshots/settings-custom-theme.png" alt="Settings: a custom theme in orange and teal, with its colour fields and theme code" width="420">
+</p>
+
 Switching between System and the other themes takes effect after Looting Glass restarts (*Save and
 restart*); the others apply when you save.
 

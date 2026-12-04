@@ -6,7 +6,7 @@
 | Desktop | Overlay | Shortcuts | Copy | Clipboard | Focus | Status |
 |---|---|---|---|---|---|---|
 | KDE Plasma 6 | layer-shell | [KDE shortcuts](shortcuts.md#kde-plasma) | remote desktop portal | data-control | KWin script | Supported and tested. |
-| Hyprland | layer-shell | [hyprland.conf](shortcuts.md#hyprland-experimental) | hyprctl | data-control | hyprctl | **Experimental**: not yet run with the game. |
+| Hyprland | layer-shell | [Hyprland config](shortcuts.md#hyprland-experimental) | hyprctl | data-control | hyprctl | **Experimental**: not yet run with the game. |
 | Sway | layer-shell | [command](shortcuts.md#sway-experimental) | virtual keyboard | data-control | Sway IPC | **Experimental**: not yet run with the game. |
 | Umbriel | layer-shell | [command](shortcuts.md#umbriel-experimental) | virtual keyboard | data-control | Umbriel IPC | **Experimental**: not yet run with the game. |
 | river, Wayfire | layer-shell | [command](shortcuts.md#other-desktops) | virtual keyboard | data-control | none | **Experimental**: not yet run with the game. |
@@ -58,10 +58,10 @@ XWayland:
 | Need | How Looting Glass does it |
 |---|---|
 | Hotkeys while the game is focused | XDG **GlobalShortcuts** portal. Without one (Sway, Umbriel): keys bound to `lootingglass trigger <id>` in the window manager's config |
-| Make the game copy the hovered item | KDE: XDG **RemoteDesktop** portal, keyboard only (you approve it once). Hyprland: `hyprctl dispatch sendshortcut`. Sway, Umbriel: a Wayland **virtual keyboard** |
+| Make the game copy the hovered item | KDE: XDG **RemoteDesktop** portal, keyboard only (you approve it once). Hyprland: its `send_shortcut` dispatcher, through `hyprctl`. Sway, Umbriel: a Wayland **virtual keyboard** |
 | Read the clipboard without focus | Wayland **data-control** protocol |
 | Overlay above a fullscreen game | **wlr-layer-shell**, through KDE's LayerShellQt |
-| Give focus back to the game | KDE: a one-shot KWin script. Hyprland: `hyprctl dispatch focuswindow`. Sway: `swaymsg focus`. Umbriel: `umbriel msg window-focus` |
+| Give focus back to the game | KDE: a one-shot KWin script. Hyprland: its focus dispatcher, through `hyprctl`. Sway: `swaymsg focus`. Umbriel: `umbriel msg window-focus` |
 | Tray icon | StatusNotifierItem |
 
 On Hyprland, Sway and Umbriel no permission dialog appears: copying and refocusing go through the

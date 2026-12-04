@@ -279,7 +279,7 @@ mod tests {
         assert_eq!(
             describe(&hyprland()),
             DesktopInfo {
-                summary: "Desktop: Hyprland · Shortcuts: hyprland.conf · Copy: hyprctl · Focus: hyprctl".into(),
+                summary: "Desktop: Hyprland · Shortcuts: Hyprland config · Copy: hyprctl · Focus: hyprctl".into(),
                 missing: vec![],
             }
         );

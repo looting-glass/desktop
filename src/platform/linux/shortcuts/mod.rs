@@ -8,6 +8,7 @@ mod kglobalaccel;
 mod portal;
 
 use super::facts::Facts;
+use super::hyprland;
 use super::select::Role;
 use crate::Event;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutList, ShortcutRow};
@@ -70,7 +71,7 @@ pub enum Shortcuts {
     /// KDE: the portal's shortcuts, read and edited here through kglobalaccel (a decorator over
     /// `Portal`).
     KGlobalAccel,
-    /// Hyprland: the portal's shortcuts, bound by the user in hyprland.conf.
+    /// Hyprland: the portal's shortcuts, bound by the user in its config.
     HyprlandConfig,
     /// The portal's shortcuts, edited in the desktop's own shortcut settings.
     Portal,
@@ -131,19 +132,9 @@ impl Shortcuts {
     pub fn label(self) -> &'static str {
         match self {
             Self::KGlobalAccel => "KDE shortcuts",
-            Self::HyprlandConfig => "hyprland.conf",
+            Self::HyprlandConfig => "Hyprland config",
             Self::Portal => "portal",
             Self::Command => "command",
-        }
-    }
-
-    /// How the user binds our shortcuts with this provider.
-    fn bind_help(self) -> BindHelp {
-        match self {
-            Self::KGlobalAccel => kglobalaccel::bind_help(),
-            Self::HyprlandConfig => hyprland_config::bind_help(),
-            Self::Portal => portal::bind_help(),
-            Self::Command => command::bind_help(),
         }
     }
 
@@ -153,7 +144,7 @@ impl Shortcuts {
             Self::KGlobalAccel => match kglobalaccel::list().await {
                 Ok(bound) => ShortcutList {
                     editable_here: true,
-                    bind_help: self.bind_help(),
+                    bind_help: kglobalaccel::bind_help(),
                     rows: rows(|id| {
                         let keys = bound.iter().find(|(i, ..)| i == id).map(|(.., k)| k.as_slice()).unwrap_or_default();
                         keys.iter().map(|k| kglobalaccel::key_text(*k)).collect::<Vec<_>>().join(", ")
@@ -162,12 +153,13 @@ impl Shortcuts {
                 },
                 Err(e) => {
                     log::info!("kglobalaccel unavailable, using the portal's shortcut editor: {e:#}");
-                    portal_list(Self::Portal).await
+                    portal_list(portal::bind_help()).await
                 }
             },
-            Self::HyprlandConfig | Self::Portal => portal_list(self).await,
+            Self::HyprlandConfig => portal_list(hyprland_config::bind_help(hyprland::syntax().await)).await,
+            Self::Portal => portal_list(portal::bind_help()).await,
             // The keys live in the window manager's config, which we don't read.
-            Self::Command => ShortcutList { bind_help: self.bind_help(), rows: rows(|_| String::new()), ..Default::default() },
+            Self::Command => ShortcutList { bind_help: command::bind_help(), rows: rows(|_| String::new()), ..Default::default() },
         }
     }
 
@@ -231,14 +223,13 @@ fn rows(keys_of: impl Fn(&str) -> String) -> Vec<ShortcutRow> {
 }
 
 /// Config lines for our shortcuts, one per shortcut in settings order, each with its
-/// description as a comment.
-fn snippet(line: impl Fn(&ShortcutDef) -> String) -> String {
-    SHORTCUT_DEFS.iter().map(|def| format!("{}   # {}", line(def), def.description)).collect::<Vec<_>>().join("\n")
+/// description as a comment that starts with `comment` ("#", or "--" in Lua).
+fn snippet(comment: &str, line: impl Fn(&ShortcutDef) -> String) -> String {
+    SHORTCUT_DEFS.iter().map(|def| format!("{}   {comment} {}", line(def), def.description)).collect::<Vec<_>>().join("\n")
 }
 
-/// The portal's shortcuts and their keys, explained the way `provider` binds them.
-async fn portal_list(provider: Shortcuts) -> ShortcutList {
-    let bind_help = provider.bind_help();
+/// The portal's shortcuts and their keys, with `bind_help` saying how to bind them.
+async fn portal_list(bind_help: BindHelp) -> ShortcutList {
     match portal::triggers().await {
         Ok(triggers) => ShortcutList {
             bind_help,
