@@ -4,8 +4,8 @@
 //! with the overlay open, hide it, wait until QML says it's hidden, sample again, then time
 //! opening Settings and the manual check, each until its first frame. With
 //! `LOOTINGGLASS_MEASURE_REPEAT=<n>` it price checks and hides the item n more times before
-//! opening them and samples once more, to show whether anything grows over a long session. It
-//! prints the results as one `measure: {json}` line and ends the app. `dev/measure.py` runs it
+//! opening them, sampling private memory after each, and fits how fast it grows, to show whether
+//! anything piles up over a long session. It prints the results as one `measure: {json}` line and ends the app. `dev/measure.py` runs it
 //! and sums it up.
 //!
 //! Measuring from inside is what makes "hidden" certain: the overlay reports its own frames and
@@ -159,11 +159,25 @@ struct Report {
     manual_ms: u128,
     /// Memory after the repeated price checks (hidden again), when there were any.
     after_repeats: Option<Memory>,
-    /// How private memory moved per repeated check, after the warm-up.
-    trend: Option<Trend>,
-    /// The same for the second half of those checks alone: a leak climbs as fast as before, a
-    /// cache that fills up slows down.
-    trend_late: Option<Trend>,
+    /// How private memory moved over the repeated checks, when every one was sampled.
+    growth: Option<Growth>,
+}
+
+/// How private memory moved per repeated price check.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+struct Growth {
+    /// Over all the checks after the warm-up.
+    all: Trend,
+    /// Over the second half of them alone: a leak climbs as fast as before, while a cache that
+    /// fills up slows down.
+    late: Option<Trend>,
+}
+
+/// The growth through `samples` (private kilobytes, one per repeated check, in order), leaving
+/// out the warm-up; None when too few are left to fit.
+fn growth(samples: &[u64]) -> Option<Growth> {
+    let counted = samples.get(WARM_UP_CHECKS..)?;
+    Some(Growth { all: trend(counted)?, late: trend(&counted[counted.len() / 2..]) })
 }
 
 /// A straight line fitted through memory samples, one per check.
@@ -262,17 +276,16 @@ pub async fn run(item: String, repeats: usize) {
         hide().await?;
         tokio::time::sleep(SETTLE).await;
         let hidden = sample();
-        // Before Settings opens, so this sample holds only what the checks left behind.
         let mut samples = Vec::with_capacity(repeats);
         for _ in 0..repeats {
             price_check(&item).await?;
             hide().await?;
             tokio::time::sleep(BRIEF_SETTLE).await;
-            samples.extend(sample().map(|m| m.private_kb));
+            samples.push(sample().map(|m| m.private_kb));
         }
-        let after_warm_up = samples.get(WARM_UP_CHECKS..).unwrap_or_default();
-        let trend_late = trend(&after_warm_up[after_warm_up.len() / 2..]);
-        let trend = trend(after_warm_up);
+        // A missed sample would shift every later one a check earlier, so it means no fit at all.
+        let growth = samples.into_iter().collect::<Option<Vec<_>>>().and_then(|s| growth(&s));
+        // Before Settings opens, so this sample holds only what the checks left behind.
         let after_repeats = if repeats > 0 {
             tokio::time::sleep(SETTLE).await;
             sample()
@@ -281,7 +294,7 @@ pub async fn run(item: String, repeats: usize) {
         };
         let settings_ms = time_opening(Event::OpenSettings, Mark::Settings).await?;
         let manual_ms = time_opening(Event::OpenManual, Mark::Manual).await?;
-        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats, trend, trend_late })
+        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats, growth })
     };
     let code = match report.await {
         Ok(report) => {
@@ -348,6 +361,33 @@ Referenced:       141220 kB
     #[test]
     fn flat_memory_is_no_growth() {
         assert_eq!(trend(&[500, 500, 500, 500]), Some(Trend { kb_per_check: 0.0, fit: 1.0 }));
+    }
+
+    #[test]
+    fn growth_leaves_out_the_warm_up() {
+        // The warm-up's big jump (cache filling) is left out; the checks after it climb 10 KB each.
+        let samples = [100, 500, 900, 950, 990, 1000, 1010, 1020, 1030, 1040, 1050];
+        let g = growth(&samples).unwrap();
+        assert!((g.all.kb_per_check - 10.0).abs() < 1e-9, "{g:?}");
+        assert!((g.late.unwrap().kb_per_check - 10.0).abs() < 1e-9, "{g:?}");
+    }
+
+    #[test]
+    fn growth_fits_the_later_half_on_its_own() {
+        // Climbs, then levels off: the second half is flat, as when a cache reaches its limit.
+        let samples = [0, 0, 0, 0, 0, 1000, 1010, 1020, 1030, 1040, 1040, 1040, 1040, 1040];
+        let g = growth(&samples).unwrap();
+        assert!(g.all.kb_per_check > 0.0, "{g:?}");
+        assert_eq!(g.late.unwrap().kb_per_check, 0.0, "{g:?}");
+    }
+
+    #[test]
+    fn growth_needs_enough_checks_after_the_warm_up() {
+        assert_eq!(growth(&[]), None);
+        assert_eq!(growth(&[1, 2, 3, 4, 5, 6, 7]), None);
+        // Three left: a fit over all of them, but the later half (two) is too short.
+        let g = growth(&[1, 2, 3, 4, 5, 6, 7, 8]).unwrap();
+        assert_eq!(g.late, None);
     }
 
     #[test]

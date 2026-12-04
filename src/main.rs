@@ -492,7 +492,7 @@ fn main() {
         .or_else(|| std::env::var_os("LOOTINGGLASS_FUSION").map(|_| "Fusion".to_string()));
     let style = *STYLE.get_or_init(|| theme::Style::choose(cfg!(target_os = "linux"), desktop_colors, forced.as_deref()));
     let user_style = std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_some_and(|s| !s.is_empty());
-    let renderer = renderer::Renderer::choose(cfg!(target_os = "linux"), dev::set(dev::SNAPSHOT), renderer::Renderer::user_choice());
+    let renderer = renderer::Renderer::choose(cfg!(target_os = "linux"), dev::is_set(dev::SNAPSHOT), renderer::Renderer::user_choice());
     log::info!("drawing with {renderer:?}");
     let start = QtStart {
         quick_style: style.to_set(user_style).map_or(std::ptr::null(), std::ffi::CStr::as_ptr),

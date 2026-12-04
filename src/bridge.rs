@@ -100,8 +100,8 @@ pub mod qobject {
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         fn mark_map_mod(self: &Backend, mod_template: &QString, level: &QString);
-        /// A window reached a point a measuring run waits for: "shown", "result", "hidden" or
-        /// "settings".
+        /// A window reached a point a measuring run waits for: "shown", "result", "hidden",
+        /// "settings" or "manual".
         #[qinvokable]
         fn measure_mark(self: &Backend, mark: &QString);
 
@@ -258,7 +258,7 @@ impl cxx_qt::Initialize for qobject::Backend {
                 self.as_mut().set_demo_text(q(t));
             }
         }
-        self.as_mut().set_measuring(crate::dev::set(crate::dev::MEASURE));
+        self.as_mut().set_measuring(crate::dev::is_set(crate::dev::MEASURE));
         self.as_mut().set_version(q(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));

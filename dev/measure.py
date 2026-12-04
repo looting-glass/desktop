@@ -3,7 +3,7 @@ sequence (LOOTINGGLASS_MEASURE, see src/measure.rs) a few times with mock replie
 the medians as a Markdown table for a PR or the docs. "Total" memory is PSS on Linux and the
 working set on Windows.
 
-    python3 dev/measure.py [--runs 5] [--item dev/boots.txt] [--repeat 25] [--real DIR]
+    python3 dev/measure.py [--runs 5] [--item dev/boots.txt] [--repeat 200] [--real DIR] [--offscreen]
 
 docs/development.md ("Measuring memory and speed") explains the options and what each number
 is. On Linux each run gets its own empty config and state directories, so it starts with the
@@ -101,8 +101,8 @@ def main() -> None:
     for label, key, field in ROWS:
         values = [v for r in reports if (v := value(r, key, field)) is not None]
         print(f"| {label} | {shown(statistics.median(values), field) if values else 'n/a'} |")
-    for label, key in [("Private memory per extra check", "trend"), ("… in the second half of them", "trend_late")]:
-        trends = [r[key] for r in reports if r.get(key)]
+    for label, part in [("Private memory per extra check", "all"), ("… in the second half of them", "late")]:
+        trends = [r["growth"][part] for r in reports if r.get("growth") and r["growth"][part]]
         if trends:
             growth = statistics.median(t["kb_per_check"] for t in trends)
             fit = statistics.median(t["fit"] for t in trends)

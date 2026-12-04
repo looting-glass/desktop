@@ -11,13 +11,14 @@ pub const MEASURE: &str = "LOOTINGGLASS_MEASURE";
 /// `LOOTINGGLASS_MEASURE_REPEAT=<n>`: price check the file n more times while measuring.
 pub const MEASURE_REPEAT: &str = "LOOTINGGLASS_MEASURE_REPEAT";
 
-pub fn set(var: &str) -> bool {
+/// Whether the dev variable `var` is set, to any value.
+pub fn is_set(var: &str) -> bool {
     std::env::var_os(var).is_some()
 }
 
 /// Whether this is a dev run.
 pub fn dev_run() -> bool {
-    [DEMO, SNAPSHOT, MEASURE].into_iter().any(set)
+    [DEMO, SNAPSHOT, MEASURE].into_iter().any(is_set)
 }
 
 /// The item text in the file `var` names, if it's set and readable.

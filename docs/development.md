@@ -74,7 +74,7 @@ manual check, and reports:
   first time they're opened, so these are the first open's times.
 
 `--repeat 200` price checks the item 200 more times per run, sampling private memory after each,
-and fits a straight line through the samples (leaving out the first five checks, which still
+and fits a straight line through the samples (leaving out the first few checks, which still
 fill caches): the growth per check and how well the line fits (R², 1 is a perfect line). A steady
 climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise.
 A second line fits the later half of the checks alone: a leak climbs there as fast as before,
@@ -94,9 +94,9 @@ The overlay reports its own frames and its hiding, so "hidden" is certain, and a
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints
 the medians as a table: put the before and after tables in any PR that changes memory use or
 speed. A measuring run doesn't take the shortcuts or the instance lock, so a Looting Glass in
-the tray keeps working while it runs. Every run opens real windows on your screen and its overlay
-takes the keyboard while it's open, as the real one does: start it when you can leave the desktop
-alone.
+the tray keeps working while it runs. Without `--offscreen`, every run opens real windows on your
+screen and its overlay takes the keyboard while it's open, as the real one does: start it when
+you can leave the desktop alone.
 
 ## Source layout
 

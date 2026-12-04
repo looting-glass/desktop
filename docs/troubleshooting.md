@@ -12,7 +12,7 @@ overlay above a game in exclusive fullscreen.
 ## The windows draw wrongly on Linux
 
 On Linux, Looting Glass draws its windows on the CPU rather than the GPU: they're simple panels,
-and it saves about 30 MB of memory while it waits in the tray, and opens the overlay faster. If
+and it uses about a third less memory while it waits in the tray, and opens the overlay faster. If
 something draws wrongly on your system, start it on the GPU instead, and please report it:
 
 ```bash
