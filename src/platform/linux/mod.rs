@@ -11,7 +11,7 @@ mod facts;
 #[cfg(test)]
 mod fixtures;
 mod focus;
-mod hyprctl;
+mod hyprland;
 mod keys;
 mod notify;
 mod overlay;
