@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.11.0](https://github.com/looting-glass/desktop/compare/v0.10.0...v0.11.0) (2026-12-04)
 
 ### Upgrading
 
@@ -8,8 +8,20 @@
 * **trade:** Stat filters now search a span around your roll, with a max as well as a min, and the default *Stat tolerance* is 20% either side. An existing `config.toml` keeps the old 10%, which can leave few listings: raise it in *Settings → Trade*, or set `stat_tolerance = 20`.
 * **currency:** Clicking the tray icon now opens the new currency window. The manual check is still in the tray icon's menu.
 
-## [0.10.0](https://github.com/looting-glass/desktop/compare/v0.9.3...v0.10.0) (2026-11-28)
+### Features
 
+* **currency:** price search window with exchange routes ([#90](https://github.com/looting-glass/desktop/pull/90))
+* **overlay:** toggle filters by clicking their row ([#80](https://github.com/looting-glass/desktop/pull/80))
+
+### Bug Fixes
+
+* **hyprland:** copy and refocus with Hyprland's Lua config ([#89](https://github.com/looting-glass/desktop/pull/89))
+
+### Performance
+
+* lower memory and faster start-up ([#94](https://github.com/looting-glass/desktop/pull/94))
+
+## [0.10.0](https://github.com/looting-glass/desktop/compare/v0.9.3...v0.10.0) (2026-11-28)
 
 ### Features
 
@@ -27,20 +39,17 @@
 
 ## [0.9.3](https://github.com/looting-glass/desktop/compare/v0.9.2...v0.9.3) (2026-11-24)
 
-
 ### Bug Fixes
 
 * **trade:** wait for the trade API's rate limits instead of hitting them ([966a8cf](https://github.com/looting-glass/desktop/commit/966a8cf29c1c066e108c3d1c7e8a42669cd94ccc))
 
 ## [0.9.2](https://github.com/looting-glass/desktop/compare/v0.9.1...v0.9.2) (2026-11-22)
 
-
 ### Bug Fixes
 
 * tell the user what the update check found and when an update is done ([#52](https://github.com/looting-glass/desktop/issues/52)) ([986ec5c](https://github.com/looting-glass/desktop/commit/986ec5c53c7796d5e8882d8516dc2b6a76f8522f))
 
 ## [0.9.1](https://github.com/looting-glass/desktop/compare/v0.9.0...v0.9.1) (2026-11-22)
-
 
 ### Features
 
@@ -54,7 +63,6 @@
 
 ## [0.9.0](https://github.com/looting-glass/desktop/compare/v0.8.0...v0.9.0) (2026-11-21)
 
-
 ### Features
 
 * map check is PoE 1 only, with an on/off option ([#45](https://github.com/looting-glass/desktop/issues/45)) ([8e2c601](https://github.com/looting-glass/desktop/commit/8e2c60180fddc7301d91bd005809f606e5526662))
@@ -66,7 +74,6 @@
 
 ## [0.8.0](https://github.com/looting-glass/desktop/compare/v0.7.0...v0.8.0) (2026-11-21)
 
-
 ### Features
 
 * bulk exchange offers for currency and other stackables ([#43](https://github.com/looting-glass/desktop/issues/43)) ([fdb040c](https://github.com/looting-glass/desktop/commit/fdb040ce0f99b390a7eef3f1ffe4ba91fc5490d8))
@@ -76,13 +83,11 @@
 
 ## [0.7.0](https://github.com/looting-glass/desktop/compare/v0.6.0...v0.7.0) (2026-11-21)
 
-
 ### Features
 
 * search on sockets, links, influences and special bases ([#36](https://github.com/looting-glass/desktop/issues/36)) ([7d552d4](https://github.com/looting-glass/desktop/commit/7d552d41ef32e8cbe88e76827473c56ac42ead5e)), closes [#25](https://github.com/looting-glass/desktop/issues/25)
 
 ## [0.6.0](https://github.com/looting-glass/desktop/compare/v0.5.0...v0.6.0) (2026-11-21)
-
 
 ### Features
 
@@ -91,7 +96,6 @@
 
 ## [0.5.0](https://github.com/rockymontana/looting-glass/compare/v0.4.1...v0.5.0) (2026-11-21)
 
-
 ### Features
 
 * check for updates and install them ([#21](https://github.com/rockymontana/looting-glass/issues/21)) ([8d1cd98](https://github.com/rockymontana/looting-glass/commit/8d1cd9806ddcde7d6a0e3a92bb0ea94ab4a878c6))
@@ -99,20 +103,17 @@
 
 ## [0.4.1](https://github.com/rockymontana/looting-glass/compare/v0.4.0...v0.4.1) (2026-11-20)
 
-
 ### Bug Fixes
 
 * **windows:** match the KDE look in light and dark mode ([#16](https://github.com/rockymontana/looting-glass/issues/16)) ([25fb0be](https://github.com/rockymontana/looting-glass/commit/25fb0be09803a3b42b45b60683852be790fb9bf3))
 
 ## [0.4.0](https://github.com/rockymontana/looting-glass/compare/v0.3.0...v0.4.0) (2026-11-20)
 
-
 ### Features
 
 * rename the app to Looting Glass ([#11](https://github.com/rockymontana/looting-glass/issues/11)) ([372970c](https://github.com/rockymontana/looting-glass/commit/372970ca183b74ae44885b9435d689b9371903f4))
 
 ## [0.3.0](https://github.com/rockymontana/loot-lens/compare/v0.2.0...v0.3.0) (2026-11-20)
-
 
 ### Features
 
@@ -124,7 +125,6 @@
 * **windows:** follow the system light/dark theme in the overlay ([#4](https://github.com/rockymontana/loot-lens/issues/4)) ([34f33d6](https://github.com/rockymontana/loot-lens/commit/34f33d63a2b898e52704fbed191feb11438b4c68))
 
 ## [0.2.0](https://github.com/rockymontana/loot-lens/compare/v0.1.0...v0.2.0) (2026-11-20)
-
 
 ### Features
 
