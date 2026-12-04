@@ -370,8 +370,20 @@ impl Config {
     }
 
     pub fn save(&self) -> anyhow::Result<()> {
+        Self::save_current(|| self.clone())
+    }
+
+    /// Saves the config `current` returns once it's this save's turn. Saves run one at a time,
+    /// so a save started later can't be overwritten by an earlier one that wrote an older config,
+    /// and each writes a temporary file renamed into place, so a crash never leaves half a file.
+    pub fn save_current(current: impl FnOnce() -> Config) -> anyhow::Result<()> {
+        static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = SAVING.lock().unwrap();
+        let text = toml::to_string_pretty(&current())?;
         std::fs::create_dir_all(Self::dir())?;
-        std::fs::write(Self::path(), toml::to_string_pretty(self)?)?;
+        let (path, written) = (Self::path(), Self::path().with_extension("toml.new"));
+        std::fs::write(&written, text)?;
+        std::fs::rename(&written, &path)?;
         Ok(())
     }
 

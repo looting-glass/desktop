@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+
+* **currency:** Clicking the tray icon now opens the new currency window. The manual check is still in the tray icon's menu.
+
 ## [0.10.0](https://github.com/looting-glass/desktop/compare/v0.9.3...v0.10.0) (2026-11-28)
 
 

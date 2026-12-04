@@ -52,7 +52,7 @@ pub mod qobject {
 
 use crate::bridge::q;
 use crate::config::CurrencyPin;
-use crate::market::{self, Item, Latest, Route, Scope, search};
+use crate::market::{self, Item, Latest, Route, Scope, pins, search};
 use crate::{config, rt};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -72,8 +72,33 @@ enum Job {
     Check,
 }
 
-impl Job {
-    const COUNT: usize = 3;
+/// A job's latest request, and whether it's still running.
+#[derive(Default)]
+struct JobState {
+    latest: Arc<Latest>,
+    running: bool,
+}
+
+/// Every job's state, one field each, so adding a job can't leave one without.
+#[derive(Default)]
+struct Jobs {
+    load: JobState,
+    convert: JobState,
+    check: JobState,
+}
+
+impl Jobs {
+    fn get(&mut self, job: Job) -> &mut JobState {
+        match job {
+            Job::Load => &mut self.load,
+            Job::Convert => &mut self.convert,
+            Job::Check => &mut self.check,
+        }
+    }
+
+    fn any_running(&self) -> bool {
+        self.load.running || self.convert.running || self.check.running
+    }
 }
 
 #[derive(Default)]
@@ -87,9 +112,7 @@ pub struct MarketRust {
     items: Arc<Vec<Item>>,
     /// The route shown, which `check` checks.
     route: Option<Route>,
-    /// The latest request of each job, and whether it's still running.
-    latest: [Arc<Latest>; Job::COUNT],
-    running: [bool; Job::COUNT],
+    jobs: Jobs,
 }
 
 fn json(value: &impl Serialize) -> QString {
@@ -175,9 +198,9 @@ impl qobject::Market {
         let thread = self.qt_thread();
         self.show_pins();
         // Writing config.toml is file I/O: off the Qt thread, reporting back only a failure. It
-        // saves the config as it is then, so two quick pins can't be written out of order.
+        // saves the config as it is at its turn, so two quick pins can't be written out of order.
         rt().spawn_blocking(move || {
-            if let Err(e) = config().save() {
+            if let Err(e) = crate::config::Config::save_current(config) {
                 let e = e.context("Couldn't save the pin");
                 let _ = thread.queue(move |m| m.set_error(shown(&e)));
             }
@@ -187,7 +210,7 @@ impl qobject::Market {
     fn show_pins(self: Pin<&mut Self>) {
         let cfg = config();
         let pins = &cfg.game_cfg(cfg.game).currency_pins;
-        let shown = json(&search::pinned(&self.items, pins));
+        let shown = json(&pins::pinned(&self.items, pins));
         self.set_pins(shown);
     }
 
@@ -199,7 +222,7 @@ impl qobject::Market {
         W: Future<Output = T> + Send + 'static,
         D: FnOnce(Pin<&mut Self>, T) + Send + 'static,
     {
-        let latest = self.latest[job as usize].clone();
+        let latest = self.as_mut().rust_mut().jobs.get(job).latest.clone();
         let ticket = latest.next();
         self.as_mut().set_running(job, true);
         let thread = self.qt_thread();
@@ -216,13 +239,13 @@ impl qobject::Market {
 
     /// Drop the answer of `job`'s running request, if any.
     fn forget(mut self: Pin<&mut Self>, job: Job) {
-        self.latest[job as usize].next();
+        self.as_mut().rust_mut().jobs.get(job).latest.next();
         self.as_mut().set_running(job, false);
     }
 
     fn set_running(mut self: Pin<&mut Self>, job: Job, on: bool) {
-        self.as_mut().rust_mut().running[job as usize] = on;
-        let busy = self.running.iter().any(|r| *r);
+        self.as_mut().rust_mut().jobs.get(job).running = on;
+        let busy = self.jobs.any_running();
         self.set_busy(busy);
     }
 }

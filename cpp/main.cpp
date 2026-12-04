@@ -15,7 +15,10 @@
 #include <QSystemTrayIcon>
 #endif
 #include <QIcon>
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
 #include <QQmlApplicationEngine>
+#include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
 #include <QRegion>
 #include <QTimer>
@@ -130,6 +133,39 @@ static QSize overlaySize(const QWindow *w)
 }
 #endif
 
+// Implemented in Rust (src/bridge.rs): Looting Glass's User-Agent as NUL-terminated UTF-8 in
+// buf, returning the size it needs with the NUL.
+extern "C" size_t lootingglass_user_agent(char *buf, size_t len);
+
+// What QML loads from the network (item icons, from GGG's image server) says who it is, like
+// every other request to GGG.
+class UserAgentNetwork : public QNetworkAccessManager
+{
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+
+protected:
+    QNetworkReply *createRequest(Operation op, const QNetworkRequest &request, QIODevice *data) override
+    {
+        QByteArray agent(128, '\0');
+        const size_t needed = lootingglass_user_agent(agent.data(), agent.size());
+        if (needed > size_t(agent.size())) {
+            agent.resize(needed);
+            lootingglass_user_agent(agent.data(), agent.size());
+        }
+        agent.truncate(needed - 1);
+        QNetworkRequest tagged(request);
+        tagged.setHeader(QNetworkRequest::UserAgentHeader, agent);
+        return QNetworkAccessManager::createRequest(op, tagged, data);
+    }
+};
+
+class UserAgentNetworkFactory : public QQmlNetworkAccessManagerFactory
+{
+public:
+    QNetworkAccessManager *create(QObject *parent) override { return new UserAgentNetwork(parent); }
+};
+
 // Without KDE's Breeze, use Qt Quick's Fusion style: unlike the native Windows controls it
 // draws everything from the palette (the system's, or the theme's), so the overlay follows it
 // consistently. Only the Qt Quick style changes: switching the widget
@@ -182,6 +218,8 @@ extern "C" int lootingglass_qt_main(bool breeze)
 #endif
 
     QQmlApplicationEngine engine;
+    static UserAgentNetworkFactory network;
+    engine.setNetworkAccessManagerFactory(&network);
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/dev/lootingglass/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

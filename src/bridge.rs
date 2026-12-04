@@ -210,6 +210,23 @@ pub fn ui(f: impl FnOnce(Pin<&mut qobject::Backend>) + Send + 'static) {
     }
 }
 
+/// Looting Glass's User-Agent for what QML loads from the network (cpp/main.cpp), as
+/// NUL-terminated UTF-8 in `buf`. Returns the size it needs with the NUL: when that's more than
+/// `len`, nothing is written and the caller asks again with a bigger buffer.
+#[unsafe(no_mangle)]
+extern "C" fn lootingglass_user_agent(buf: *mut u8, len: usize) -> usize {
+    let agent = config().user_agent();
+    let needed = agent.len() + 1;
+    if !buf.is_null() && needed <= len {
+        // SAFETY: the caller passes a writable buffer of `len` bytes, and `needed <= len`.
+        unsafe {
+            std::ptr::copy_nonoverlapping(agent.as_ptr(), buf, agent.len());
+            *buf.add(agent.len()) = 0;
+        }
+    }
+    needed
+}
+
 pub fn q(s: impl AsRef<str>) -> QString {
     QString::from(s.as_ref())
 }

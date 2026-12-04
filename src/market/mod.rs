@@ -6,6 +6,7 @@
 mod history;
 mod latest;
 mod names;
+pub mod pins;
 mod route;
 pub mod search;
 
@@ -78,32 +79,30 @@ fn listed(trades: &TradeHour, game: Game, prices: &crate::ninja::Table) -> Vec<I
     items.into_iter().map(|(_, item)| item).collect()
 }
 
-/// One trade of a route, as the window shows it: "300 Exalted Orb → 16.7 Chaos Orb", with
-/// both items' icons ("" when poe.ninja has none).
+/// One point of a route as the window shows it: an item's icon ("" when poe.ninja has none) and
+/// how many of it ("300 Exalted Orb").
 #[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct StepView {
-    pub from: String,
-    pub to: String,
-    pub from_icon: String,
-    pub to_icon: String,
-    pub amount: String,
-    pub got: String,
+pub struct RoutePoint {
+    pub icon: String,
+    pub text: String,
 }
 
 /// The ways to trade, as the window shows them.
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct ConversionView {
-    pub direct: Vec<StepView>,
-    pub better: Vec<StepView>,
-    /// How much more the better route gets than the direct trade ("11%"), or "" with no direct
-    /// trade to beat.
-    pub gain: String,
+    /// The direct trade, from what you have to what you want; empty without one.
+    pub direct: Vec<RoutePoint>,
+    /// The better route through one item in between; empty when there's none.
+    pub better: Vec<RoutePoint>,
+    /// The better route's heading: "11% more through Chaos Orb", or "Through Chaos Orb" with no
+    /// direct trade to beat.
+    pub better_title: String,
     /// Steps of the route a check would check: the better one when there is one.
     pub steps_to_check: usize,
     /// Why there's no route ("Nobody traded these two …"), or "".
     pub note: String,
-    /// Unix time of the hour the rates are from.
-    pub hour: u64,
+    /// Which hour's trades the rates come from, in local time.
+    pub rates: String,
 }
 
 /// A conversion: what the window shows, and the route a check would check.
@@ -113,45 +112,62 @@ pub struct Converted {
 }
 
 /// The ways to trade `amount` of `have` into `want` (exchange ids) at the latest hour's rates.
-/// `items` are what [`items`] listed, for the steps' icons.
+/// `items` are what [`items`] listed, for the icons.
 pub async fn convert(scope: &Scope, items: &[Item], have: &str, want: &str, amount: f64) -> Result<Converted> {
     let trades = history::trade_hour(scope.game, &scope.league, &scope.ua).await?;
     Ok(converted(scope, &trades, items, have, want, amount))
 }
 
 fn converted(scope: &Scope, trades: &TradeHour, items: &[Item], have: &str, want: &str, amount: f64) -> Converted {
-    let hour = trades.hour;
+    let rates = rates(trades.hour, &chrono::Local);
     match route::convert(trades, have, want, amount) {
         Ok(conversion) => {
-            let steps = |route: Option<&Route>| route.map_or_else(Vec::new, |r| step_views(scope, items, r));
+            let points = |route: Option<&Route>| route.map_or_else(Vec::new, |r| route_points(scope, items, r));
+            let better_title = conversion.better().map_or_else(String::new, |better| {
+                let via = scope.name(&better.steps[0].to);
+                match conversion.gain() {
+                    Some(gain) => format!("{:.0}% more through {via}", gain * 100.0),
+                    None => format!("Through {via}"),
+                }
+            });
             let view = ConversionView {
-                direct: steps(conversion.direct()),
-                better: steps(conversion.better()),
-                gain: conversion.gain().map(|g| format!("{:.0}%", g * 100.0)).unwrap_or_default(),
+                direct: points(conversion.direct()),
+                better: points(conversion.better()),
+                better_title,
                 steps_to_check: conversion.best().steps.len(),
                 note: String::new(),
-                hour,
+                rates,
             };
             Converted { view, route: Some(conversion.best().clone()) }
         }
-        Err(why) => Converted { view: ConversionView { note: note(why).into(), hour, ..Default::default() }, route: None },
+        Err(why) => Converted { view: ConversionView { note: note(why).into(), rates, ..Default::default() }, route: None },
     }
 }
 
-fn step_views(scope: &Scope, items: &[Item], route: &Route) -> Vec<StepView> {
-    let icon = |id: &str| items.iter().find(|i| i.id == id).map(|i| i.icon.clone()).unwrap_or_default();
-    route
-        .steps
-        .iter()
-        .map(|s| StepView {
-            from: scope.name(&s.from),
-            to: scope.name(&s.to),
-            from_icon: icon(&s.from),
-            to_icon: icon(&s.to),
-            amount: number::short(s.amount),
-            got: number::short(s.got),
-        })
-        .collect()
+/// The route as the items it passes through, with how many of each: what you start with, then
+/// what each step gets.
+fn route_points(scope: &Scope, items: &[Item], route: &Route) -> Vec<RoutePoint> {
+    let point = |id: &str, amount: f64| RoutePoint {
+        icon: items.iter().find(|i| i.id == id).map(|i| i.icon.clone()).unwrap_or_default(),
+        text: format!("{} {}", number::short(amount), scope.name(id)),
+    };
+    let start = route.steps.first().map(|s| point(&s.from, s.amount));
+    start.into_iter().chain(route.steps.iter().map(|s| point(&s.to, s.got))).collect()
+}
+
+/// "Rates: trades on GGG's Currency Exchange, 17:00–18:00", for the hour starting at unix time
+/// `hour`, in `zone`.
+fn rates<Z: chrono::TimeZone>(hour: u64, zone: &Z) -> String
+where
+    Z::Offset: std::fmt::Display,
+{
+    let at = |t: u64| {
+        chrono::DateTime::from_timestamp(t as i64, 0).map(|t| t.with_timezone(zone).format("%H:%M").to_string())
+    };
+    match (at(hour), at(hour + 3600)) {
+        (Some(from), Some(to)) => format!("Rates: trades on GGG's Currency Exchange, {from}–{to}"),
+        _ => "Rates: trades on GGG's Currency Exchange in the last hour".into(),
+    }
 }
 
 fn note(why: NoRoute) -> &'static str {
@@ -166,14 +182,8 @@ fn note(why: NoRoute) -> &'static str {
 /// A route's step checked against the bulk exchange's current offers, as the window shows it.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct CheckedStep {
-    pub from: String,
-    pub to: String,
-    pub amount: String,
-    /// What `amount` gets at the cheapest offer, or "" when there's none.
-    pub got: String,
-    /// The cheapest offer ("18 exalted for 1") and its stock, or why there's none.
-    pub offer: String,
-    pub stock: u64,
+    /// "300 Exalted Orb → 16.7 Chaos Orb (18 exalted for 1, stock 400)", or why there's no offer.
+    pub text: String,
     /// The search on the trade site, or "".
     pub url: String,
 }
@@ -186,24 +196,34 @@ pub async fn check(scope: &Scope, route: &Route) -> Result<Vec<CheckedStep>> {
     for step in &route.steps {
         let (from, to) = (scope.name(&step.from), scope.name(&step.to));
         let offers = exchange::best_offer(scope.game, &scope.league, &scope.status, &from, &to, &scope.ua).await?;
-        let got = match &offers {
-            PairOffers::Best { offer, .. } => Some(amount / offer.unit),
-            PairOffers::NoOffers { .. } | PairOffers::NotListed(_) => None,
-        };
-        checked.push(checked_step(from, to, amount, got, offers));
+        let (shown, got) = checked_step(&from, &to, amount, offers);
+        checked.push(shown);
         let Some(got) = got else { break };
         amount = got;
     }
     Ok(checked)
 }
 
-fn checked_step(from: String, to: String, amount: f64, got: Option<f64>, offers: PairOffers) -> CheckedStep {
-    let (offer, stock, url) = match offers {
-        PairOffers::Best { offer, url } => (offer.ratio, offer.stock, url),
-        PairOffers::NoOffers { url } => ("Nobody offers this right now".into(), 0, url),
-        PairOffers::NotListed(name) => (format!("The trade site's exchange doesn't list {name}"), 0, String::new()),
-    };
-    CheckedStep { from, to, amount: number::short(amount), got: got.map(number::short).unwrap_or_default(), offer, stock, url }
+/// How `amount` of `from` fares against `to`'s offers, and what it gets at the cheapest.
+fn checked_step(from: &str, to: &str, amount: f64, offers: PairOffers) -> (CheckedStep, Option<f64>) {
+    match offers {
+        PairOffers::Best { offer, url } => {
+            let got = amount / offer.unit;
+            let text = format!(
+                "{} {from} → {} {to} ({}, stock {})",
+                number::short(amount),
+                number::short(got),
+                offer.ratio,
+                offer.stock
+            );
+            (CheckedStep { text, url }, Some(got))
+        }
+        PairOffers::NoOffers { url } => (CheckedStep { text: format!("{from} → {to}: nobody offers this right now"), url }, None),
+        PairOffers::NotListed(name) => {
+            let text = format!("{from} → {to}: the trade site's exchange doesn't list {name}");
+            (CheckedStep { text, url: String::new() }, None)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -233,21 +253,21 @@ mod tests {
     }
 
     #[test]
-    fn conversion_names_its_steps_and_keeps_the_route_to_check() {
+    fn conversion_shows_the_route_through_and_keeps_it_to_check() {
         let c = block(convert(&scope(Game::Poe2), &[], EXALTED, DIVINE, 300.0)).unwrap();
-        assert_eq!(c.view.direct.len(), 1);
-        let better: Vec<_> = c.view.better.iter().map(|s| (s.from.as_str(), s.to.as_str())).collect();
-        assert_eq!(better, [("Exalted Orb", "Chaos Orb"), ("Chaos Orb", "Divine Orb")]);
-        assert_eq!(c.view.better.last().unwrap().got, "0.83", "300 / 18 / 20");
-        assert_eq!(c.view.gain, "11%");
+        let texts = |points: &[RoutePoint]| points.iter().map(|p| p.text.clone()).collect::<Vec<_>>();
+        assert_eq!(texts(&c.view.direct), ["300 Exalted Orb", "0.75 Divine Orb"]);
+        assert_eq!(texts(&c.view.better), ["300 Exalted Orb", "16.7 Chaos Orb", "0.83 Divine Orb"], "300 / 18 / 20");
+        assert_eq!(c.view.better_title, "11% more through Chaos Orb");
         assert_eq!(c.view.steps_to_check, 2);
+        assert!(c.view.rates.starts_with("Rates: trades on GGG's Currency Exchange, "));
         let route = c.route.unwrap();
         assert_eq!(route.steps[0].from, EXALTED, "the route keeps exchange ids");
         assert_eq!(route.steps[1].to, DIVINE);
     }
 
     #[test]
-    fn steps_take_their_icons_from_the_listed_items() {
+    fn route_points_take_their_icons_from_the_listed_items() {
         let listed = |id: &str, icon: &str| Item {
             id: id.into(),
             name: String::new(),
@@ -257,8 +277,15 @@ mod tests {
         };
         let items = [listed(EXALTED, "ex.png"), listed(CHAOS, "chaos.png")];
         let c = block(convert(&scope(Game::Poe2), &items, EXALTED, DIVINE, 300.0)).unwrap();
-        let icons: Vec<_> = c.view.better.iter().map(|s| (s.from_icon.as_str(), s.to_icon.as_str())).collect();
-        assert_eq!(icons, [("ex.png", "chaos.png"), ("chaos.png", "")], "divine isn't listed: no icon");
+        let icons: Vec<_> = c.view.better.iter().map(|p| p.icon.as_str()).collect();
+        assert_eq!(icons, ["ex.png", "chaos.png", ""], "divine isn't listed: no icon");
+    }
+
+    #[test]
+    fn rates_name_the_hour_in_local_time() {
+        assert_eq!(rates(3600 * 17, &chrono::Utc), "Rates: trades on GGG's Currency Exchange, 17:00–18:00");
+        let cet = chrono::FixedOffset::east_opt(3600).unwrap();
+        assert_eq!(rates(3600 * 23, &cet), "Rates: trades on GGG's Currency Exchange, 00:00–01:00");
     }
 
     #[test]
@@ -276,17 +303,18 @@ mod tests {
         assert_eq!(route.steps[1].from, CHAOS);
         let checked = block(check(&scope(Game::Poe1), &route)).unwrap();
         // The mock's cheapest offer is 14 of what you pay for 1, on every pair.
-        assert_eq!(checked.iter().map(|s| s.got.as_str()).collect::<Vec<_>>(), ["20.0", "1.43"]);
-        assert_eq!(checked[1].amount, "20.0");
-        assert_eq!(checked[0].offer, "70 chaos for 5");
+        let texts: Vec<_> = checked.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(texts, [
+            "280 Exalted Orb → 20.0 Chaos Orb (70 chaos for 5, stock 40)",
+            "20.0 Chaos Orb → 1.43 Divine Orb (70 chaos for 5, stock 40)"
+        ]);
     }
 
     #[test]
-    fn a_step_without_offers_says_why() {
-        let step = checked_step("Chaos Orb".into(), "Tabula Rasa".into(), 3.0, None, PairOffers::NotListed("Tabula Rasa".into()));
-        assert_eq!(step.got, "");
-        assert_eq!(step.offer, "The trade site's exchange doesn't list Tabula Rasa");
-        let step = checked_step("Chaos Orb".into(), "Divine Orb".into(), 3.0, None, PairOffers::NoOffers { url: "u".into() });
-        assert_eq!((step.offer.as_str(), step.url.as_str()), ("Nobody offers this right now", "u"));
+    fn a_step_without_offers_says_why_and_gets_nothing() {
+        let (step, got) = checked_step("Chaos Orb", "Tabula Rasa", 3.0, PairOffers::NotListed("Tabula Rasa".into()));
+        assert_eq!((step.text.as_str(), got), ("Chaos Orb → Tabula Rasa: the trade site's exchange doesn't list Tabula Rasa", None));
+        let (step, got) = checked_step("Chaos Orb", "Divine Orb", 3.0, PairOffers::NoOffers { url: "u".into() });
+        assert_eq!((step.text.as_str(), step.url.as_str(), got), ("Chaos Orb → Divine Orb: nobody offers this right now", "u", None));
     }
 }

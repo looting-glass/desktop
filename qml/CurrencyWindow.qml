@@ -28,7 +28,8 @@ ApplicationWindow {
 
     onVisibleChanged: if (visible) Market.load()
 
-    // LOOTINGGLASS_SNAPSHOT: save the window converting 300 exalted into divine as currency.png.
+    // LOOTINGGLASS_SNAPSHOT: save the window converting 300 exalted into divine as
+    // currency-window.png.
     function snapshot(dir) {
         show()
         snapTimer.dir = dir
@@ -50,7 +51,7 @@ ApplicationWindow {
         property string dir
         interval: 1500
         onTriggered: page.grabToImage(r => {
-            r.saveToFile(dir + "/currency.png")
+            r.saveToFile(dir + "/currency-window.png")
             console.warn("snapshot: currency saved")
         })
     }
@@ -80,25 +81,20 @@ ApplicationWindow {
     // A route as icons and amounts: "[icon] 300 Exalted Orb → [icon] 16.7 Chaos Orb → …".
     component RouteLine: Flow {
         id: line
-        property var steps: []
+        // The route's points (`RoutePoint`: icon, text).
+        property var points: []
         property bool strong: false
         required property color arrowColor
         spacing: 6
         Repeater {
-            model: line.steps.length > 0 ? [{ icon: line.steps[0].from_icon, amount: line.steps[0].amount, name: line.steps[0].from }]
-                                           .concat(line.steps.map(s => ({ icon: s.to_icon, amount: s.got, name: s.to })))
-                                         : []
+            model: line.points
             delegate: Row {
                 required property var modelData
                 required property int index
                 spacing: 6
                 Label { visible: index > 0; text: "→"; color: line.arrowColor; anchors.verticalCenter: parent.verticalCenter }
                 ItemIcon { source: modelData.icon; visible: status === Image.Ready; anchors.verticalCenter: parent.verticalCenter }
-                Label {
-                    text: modelData.amount + " " + modelData.name
-                    font.bold: line.strong
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+                Label { text: modelData.text; font.bold: line.strong; anchors.verticalCenter: parent.verticalCenter }
             }
         }
     }
@@ -246,29 +242,25 @@ ApplicationWindow {
                 }
 
                 // The better route, made to stand out.
-                Rectangle {
+                Item {
                     visible: win.better
-                    radius: 6
-                    color: Qt.rgba(theme.positive.r, theme.positive.g, theme.positive.b, 0.12)
-                    border.color: theme.positive
                     Layout.fillWidth: true
                     Layout.topMargin: 8
                     implicitHeight: betterContent.implicitHeight + 24
+                    AccentTint { anchors.fill: parent; accent: theme.positive; bar: theme.positive; active: true }
 
                     ColumnLayout {
                         id: betterContent
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                         spacing: 6
                         Label {
-                            text: win.conversion && win.conversion.gain !== ""
-                                  ? win.conversion.gain + " more through " + win.conversion.better[0].to
-                                  : "Through " + (win.better ? win.conversion.better[0].to : "")
+                            text: win.better ? win.conversion.better_title : ""
                             color: theme.positive
                             font.bold: true
                             font.pointSize: Qt.application.font.pointSize * 1.3
                         }
                         RouteLine {
-                            steps: win.better ? win.conversion.better : []
+                            points: win.better ? win.conversion.better : []
                             strong: true
                             arrowColor: theme.secondaryText
                             Layout.fillWidth: true
@@ -284,7 +276,7 @@ ApplicationWindow {
                     Layout.topMargin: win.better ? 0 : 8
                     Label { text: win.better ? "Instead of straight across" : "Straight across"; color: theme.secondaryText }
                     RouteLine {
-                        steps: win.conversion ? win.conversion.direct : []
+                        points: win.conversion ? win.conversion.direct : []
                         strong: !win.better
                         arrowColor: theme.secondaryText
                         Layout.fillWidth: true
@@ -317,10 +309,7 @@ ApplicationWindow {
                         required property var modelData
                         Layout.fillWidth: true
                         Label {
-                            text: modelData.got !== ""
-                                  ? modelData.amount + " " + modelData.from + " → " + modelData.got + " " + modelData.to
-                                    + "  (" + modelData.offer + ", stock " + modelData.stock + ")"
-                                  : modelData.from + " → " + modelData.to + ": " + modelData.offer
+                            text: modelData.text
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
                         }
@@ -350,10 +339,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     BusyIndicator { running: Market.busy; visible: running; Layout.preferredHeight: 20; Layout.preferredWidth: 20 }
                     Label {
-                        text: win.conversion && win.conversion.hour > 0
-                              ? "Rates: trades on GGG's Currency Exchange, " + Qt.formatTime(new Date(win.conversion.hour * 1000), "HH:mm")
-                                + "–" + Qt.formatTime(new Date((win.conversion.hour + 3600) * 1000), "HH:mm")
-                              : "Rates: trades on GGG's Currency Exchange in the last hour"
+                        text: win.conversion ? win.conversion.rates : "Rates: trades on GGG's Currency Exchange in the last hour"
                         color: theme.faintText
                         wrapMode: Text.Wrap
                         Layout.fillWidth: true

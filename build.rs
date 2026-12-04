@@ -26,6 +26,7 @@ fn main() {
     .qrc("qml/icons/icons.qrc")
     .qt_module("Quick")
     .qt_module("QuickControls2")
+    .qt_module("Network")
     .qt_module("Widgets");
     // Target OS, not host OS (build scripts run on the host).
     let linux = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux");
