@@ -3,6 +3,7 @@
 //! (`/api/trade/exchange/<league>`, `/api/trade2/exchange/poe2/<league>`).
 
 use crate::config::{Game, urlencode};
+use crate::number;
 use crate::trade::{HTTP, send};
 use anyhow::{Context, Result};
 use serde::Serialize;
@@ -61,16 +62,6 @@ fn paying(game: Game, id: &str) -> &'static str {
     if id == small { "divine" } else { small }
 }
 
-fn fmt(v: f64) -> String {
-    if v >= 100.0 {
-        format!("{v:.0}")
-    } else if v >= 10.0 {
-        format!("{v:.1}")
-    } else {
-        format!("{v:.2}")
-    }
-}
-
 /// Bulk exchange offers for `name`; None if the item isn't traded on the exchange. The best unit
 /// price is also shown in divine, at poe.ninja's rate.
 pub async fn lookup(game: Game, league: &str, status: &str, name: &str, ua: &str) -> Result<Option<Exchange>> {
@@ -78,17 +69,64 @@ pub async fn lookup(game: Game, league: &str, status: &str, name: &str, ua: &str
         return Ok(None);
     };
     let pay = paying(game, id);
+    let Search { mut offers, total, url } = search(game, league, status, pay, id, ua).await?;
+    offers.truncate(SHOWN);
+    let Some(first) = offers.first() else {
+        return Ok(None);
+    };
+    let mut best = format!("{} {pay}", number::short(first.unit));
+    if pay != "divine"
+        && let Some(d) = crate::ninja::per_divine(game, league, pay, ua).await.filter(|d| *d > 0.0)
+    {
+        best.push_str(&format!(" · {} divine", number::short(first.unit / d)));
+    }
+    Ok(Some(Exchange { best, offers, total, url }))
+}
+
+/// What the bulk exchange has for one pair of items.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PairOffers {
+    /// The cheapest offer, and the search on the trade site.
+    Best { offer: Offer, url: String },
+    /// Nobody offers the pair right now.
+    NoOffers { url: String },
+    /// The trade site's exchange doesn't list one of the two.
+    NotListed(String),
+}
+
+/// The cheapest current offer of `want` paid in `have` (item names): one search.
+pub async fn best_offer(game: Game, league: &str, status: &str, have: &str, want: &str, ua: &str) -> Result<PairOffers> {
+    let ids = ids(game, ua).await?;
+    let id = |name: &str| ids.get(&name.to_lowercase()).ok_or_else(|| PairOffers::NotListed(name.to_string()));
+    let (have, want) = match (id(have), id(want)) {
+        (Ok(have), Ok(want)) => (have, want),
+        (Err(missing), _) | (_, Err(missing)) => return Ok(missing),
+    };
+    let Search { offers, url, .. } = search(game, league, status, have, want, ua).await?;
+    Ok(match offers.into_iter().next() {
+        Some(offer) => PairOffers::Best { offer, url },
+        None => PairOffers::NoOffers { url },
+    })
+}
+
+/// One bulk exchange search: offers of `want` paid in `have` (exchange ids), cheapest first.
+struct Search {
+    offers: Vec<Offer>,
+    total: u64,
+    url: String,
+}
+
+async fn search(game: Game, league: &str, status: &str, have: &str, want: &str, ua: &str) -> Result<Search> {
     // The exchange knows "online" and "any"; PoE 2's instant buyout is a search-only status.
     let status = if status == "any" { "any" } else { "online" };
     let body = json!({
-        "query": { "status": { "option": status }, "have": [pay], "want": [id] },
+        "query": { "status": { "option": status }, "have": [have], "want": [want] },
         "sort": { "have": "asc" },
         "engine": "new",
     });
     let url = format!("{}/exchange/{}{}", game.api(), game.realm_path(), urlencode(league));
     let v = send(HTTP.post(url).json(&body), ua).await?;
     let search_id = v["id"].as_str().context("exchange returned no id")?;
-
     let mut offers: Vec<Offer> = v["result"]
         .as_object()
         .into_iter()
@@ -97,22 +135,7 @@ pub async fn lookup(game: Game, league: &str, status: &str, name: &str, ua: &str
         .filter_map(offer)
         .collect();
     offers.sort_by(|a, b| a.unit.total_cmp(&b.unit));
-    offers.truncate(SHOWN);
-    let Some(first) = offers.first() else {
-        return Ok(None);
-    };
-    let mut best = format!("{} {pay}", fmt(first.unit));
-    if pay != "divine"
-        && let Some(d) = crate::ninja::per_divine(game, league, pay, ua).await.filter(|d| *d > 0.0)
-    {
-        best.push_str(&format!(" · {} divine", fmt(first.unit / d)));
-    }
-    Ok(Some(Exchange {
-        best,
-        offers,
-        total: v["total"].as_u64().unwrap_or(0),
-        url: web_url(game, league, search_id),
-    }))
+    Ok(Search { offers, total: v["total"].as_u64().unwrap_or(0), url: web_url(game, league, search_id) })
 }
 
 fn offer(o: &Value) -> Option<Offer> {
@@ -166,6 +189,20 @@ mod tests {
         // The paying currency itself is priced in divine.
         let ex = block(lookup(Game::Poe2, "Standard", "online", "Exalted Orb", "test")).unwrap().unwrap();
         assert!(ex.best.ends_with(" divine") && !ex.best.contains('·'), "{}", ex.best);
+    }
+
+    #[test]
+    fn best_offer_for_a_pair_of_items() {
+        let PairOffers::Best { offer, url } = block(best_offer(Game::Poe1, "Standard", "online", "Chaos Orb", "Divine Orb", "test")).unwrap()
+        else {
+            panic!("the mock offers every pair");
+        };
+        assert_eq!(offer.unit, 14.0, "the cheapest of the mock's offers");
+        assert_eq!(url, "https://www.pathofexile.com/trade/exchange/Standard/mockex");
+        assert_eq!(
+            block(best_offer(Game::Poe1, "Standard", "online", "Chaos Orb", "Tabula Rasa", "test")).unwrap(),
+            PairOffers::NotListed("Tabula Rasa".into())
+        );
     }
 
     #[test]

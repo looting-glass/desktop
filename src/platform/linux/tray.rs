@@ -89,6 +89,13 @@ impl ksni::Tray for Tray {
             }
             .into(),
             StandardItem {
+                label: "Currency…".into(),
+                icon_name: "view-currency-list".into(),
+                activate: Box::new(|_: &mut Self| send_event(Event::OpenCurrency)),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
                 label: "Settings…".into(),
                 icon_name: "configure".into(),
                 activate: Box::new(|_: &mut Self| send_event(Event::OpenSettings)),

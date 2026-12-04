@@ -28,7 +28,7 @@ extern "C" int lootingglass_tray_game();
 extern "C" int lootingglass_tray_update(char *buf, size_t len);
 
 // Tray actions understood by lootingglass_tray_action (TRAY_ACTIONS in windows.rs).
-enum TrayAction { NoAction = -1, OpenManual = 0, OpenSettings = 1, Quit = 2, OpenAbout = 3, CheckUpdates = 4, GamePoe1 = 10, GamePoe2 = 11 };
+enum TrayAction { NoAction = -1, OpenManual = 0, OpenSettings = 1, Quit = 2, OpenAbout = 3, CheckUpdates = 4, OpenCurrency = 5, GamePoe1 = 10, GamePoe2 = 11 };
 
 // The tray icon, touched on the Qt thread only.
 static QSystemTrayIcon *trayIcon = nullptr;
@@ -74,6 +74,8 @@ static void setupTray(QApplication &app)
     menu->addSeparator();
     QObject::connect(menu->addAction(QStringLiteral("Manual check…")), &QAction::triggered,
                      [] { lootingglass_tray_action(OpenManual); });
+    QObject::connect(menu->addAction(QStringLiteral("Currency…")), &QAction::triggered,
+                     [] { lootingglass_tray_action(OpenCurrency); });
     QObject::connect(menu->addAction(QStringLiteral("Settings…")), &QAction::triggered,
                      [] { lootingglass_tray_action(OpenSettings); });
     QObject::connect(menu->addAction(QStringLiteral("Check for updates…")), &QAction::triggered,

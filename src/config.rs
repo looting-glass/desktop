@@ -76,15 +76,27 @@ pub fn urlencode(s: &str) -> String {
 #[serde(default)]
 pub struct GameConfig {
     pub league: String,
+    /// Items pinned in the currency window, as Currency Exchange ids, in the order pinned.
+    pub pinned_currency: Vec<String>,
     /// 0.8.0 kept map check marks per game (`[poe1.map_mods]`); read once and moved to
     /// `Config::map_check` on load, never written back.
     #[serde(default, skip_serializing)]
     pub map_mods: Option<MapCheckConfig>,
 }
 
+impl GameConfig {
+    /// Pin currency `id` at the end of the pins, or unpin it. Pinning twice keeps one pin.
+    pub fn pin_currency(&mut self, id: &str, on: bool) {
+        self.pinned_currency.retain(|pin| pin != id);
+        if on {
+            self.pinned_currency.push(id.to_string());
+        }
+    }
+}
+
 impl Default for GameConfig {
     fn default() -> Self {
-        Self { league: "Standard".into(), map_mods: None }
+        Self { league: "Standard".into(), pinned_currency: Vec::new(), map_mods: None }
     }
 }
 
@@ -149,6 +161,7 @@ pub struct ShortcutsConfig {
     pub price_check: String,
     pub toggle_game: String,
     pub manual_check: String,
+    pub currency: String,
     pub settings: String,
     pub hide_overlay: String,
     pub item_info: String,
@@ -161,6 +174,7 @@ impl Default for ShortcutsConfig {
             price_check: "Ctrl+D".into(),
             toggle_game: String::new(),
             manual_check: String::new(),
+            currency: String::new(),
             settings: String::new(),
             hide_overlay: String::new(),
             item_info: String::new(),
@@ -353,6 +367,14 @@ impl Config {
         Ok(())
     }
 
+    /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
+    /// the config as it was when it opened, so a currency pinned since then would be lost.
+    pub fn keep_unedited(&mut self, live: &Config) {
+        for g in Game::ALL {
+            self.game_cfg_mut(g).pinned_currency = live.game_cfg(g).pinned_currency.clone();
+        }
+    }
+
     pub fn game_cfg(&self, g: Game) -> &GameConfig {
         match g {
             Game::Poe1 => &self.poe1,
@@ -382,6 +404,29 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn currency_pins_keep_their_order_and_never_repeat() {
+        let mut g = GameConfig::default();
+        g.pin_currency("div", true);
+        g.pin_currency("chaos", true);
+        g.pin_currency("div", true);
+        assert_eq!(g.pinned_currency, ["chaos", "div"], "pinning again moves it to the end, once");
+        g.pin_currency("chaos", false);
+        g.pin_currency("mirror", false);
+        assert_eq!(g.pinned_currency, ["div"]);
+    }
+
+    #[test]
+    fn saving_settings_keeps_currency_pinned_meanwhile() {
+        let opened = Config::default();
+        let mut live = Config::default();
+        live.poe2.pinned_currency = vec!["Metadata/Items/Currency/CurrencyModValues".into()];
+        let mut saved = Config { contact: "me".into(), ..opened };
+        saved.keep_unedited(&live);
+        assert_eq!(saved.poe2.pinned_currency, live.poe2.pinned_currency);
+        assert_eq!(saved.contact, "me", "what the window edits is saved");
+    }
 
     #[test]
     fn partial_config_fills_in_defaults() {

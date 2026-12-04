@@ -7,6 +7,9 @@ fn main() {
             "qml/OverlayDrag.qml",
             "qml/Settings.qml",
             "qml/ManualCheck.qml",
+            "qml/CurrencyWindow.qml",
+            "qml/ItemPicker.qml",
+            "qml/ItemIcon.qml",
             "qml/FormPage.qml",
             "qml/FormLabel.qml",
             "qml/AccentTint.qml",
@@ -18,7 +21,7 @@ fn main() {
             "qml/ColorField.qml",
         ]),
     )
-    .files(["src/bridge.rs"])
+    .files(["src/bridge.rs", "src/market_bridge.rs"])
     // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE.
     .qrc("qml/icons/icons.qrc")
     .qt_module("Quick")

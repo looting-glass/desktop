@@ -52,6 +52,12 @@ const SHORTCUT_DEFS: &[ShortcutDef] = &[
         preferred_trigger: None,
     },
     ShortcutDef {
+        id: "currency",
+        description: "Open currency prices and exchange routes",
+        event: Event::OpenCurrency,
+        preferred_trigger: None,
+    },
+    ShortcutDef {
         id: "settings",
         description: "Open Looting Glass settings",
         event: Event::OpenSettings,

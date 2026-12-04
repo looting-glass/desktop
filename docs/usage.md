@@ -65,6 +65,27 @@ click the tray icon (or *Manual check…* in its menu). Paste the item text and 
 
 ![Manual price check window with pasted item text](screenshots/manual-check.png)
 
+## Currency
+
+The currency window prices currency and other stackables you can't hover, and finds the best
+way to trade one into another. Open it from the tray (*Currency…*) or with its
+[shortcut](shortcuts.md).
+
+- **You have.** Type to search, or open the list and pick with the mouse or the arrow keys and
+  Enter. The list holds what was traded on the in-game Currency Exchange in the last hour, most
+  valuable first, each with its icon and poe.ninja price. The one you pick shows its price and
+  7-day trend below it.
+- **You want.** Pick a second item to see what your amount trades for: straight across, and
+  through one currency in between when that gets at least 2% more. Exalted into divine through
+  chaos can beat exalted into divine, for example. A step only counts when it traded at least
+  the amount you'd bring to it, so a thin market doesn't show a rate you couldn't get.
+- **Pins.** The pin on an entry keeps it at the top of the window, for the currencies you check
+  often. Click a pin for what you have, Shift+click for what you want. Pins are kept per game.
+- **Check on the exchange.** The rates are the average of the trades on the in-game Currency
+  Exchange in the last hour, which GGG publishes once an hour. To see what you can get right
+  now, check the route on the trade site's bulk exchange: one trade request per step, with the
+  cheapest offer and its stock, and a link to the search.
+
 ## Map check
 
 For Path of Exile 1 maps, the price check also lists the map's mods above the listings, with its

@@ -23,6 +23,7 @@ ApplicationWindow {
         ["price_check", "Price check:"],
         ["toggle_game", "Switch game:"],
         ["manual_check", "Manual check:"],
+        ["currency", "Currency:"],
         ["settings", "Open settings:"],
         ["hide_overlay", "Hide overlay:"],
         ["item_info", "Item info:"],

@@ -54,6 +54,7 @@ fn bindings() -> Vec<(String, Event)> {
         (s.price_check, Event::PriceCheck),
         (s.toggle_game, Event::ToggleGame),
         (s.manual_check, Event::OpenManual),
+        (s.currency, Event::OpenCurrency),
         (s.settings, Event::OpenSettings),
         (s.hide_overlay, Event::HideOverlay),
         (s.item_info, Event::OpenItemInfo),
@@ -290,8 +291,9 @@ extern "C" fn lootingglass_tray_update(buf: *mut u8, len: usize) -> i32 {
 }
 
 /// Tray actions by their number in cpp/main.cpp's `TrayAction`.
-static TRAY_ACTIONS: [(i32, Event); 7] = [
+static TRAY_ACTIONS: [(i32, Event); 8] = [
     (0, Event::OpenManual),
+    (5, Event::OpenCurrency),
     (1, Event::OpenSettings),
     (2, Event::Quit),
     (3, Event::OpenAbout),

@@ -2,6 +2,7 @@
 //! Same API shape for both games: `/{poe1|poe2}/api/economy/exchange/current/overview`.
 
 use crate::config::{Game, urlencode};
+use crate::number;
 use anyhow::Result;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -25,9 +26,39 @@ pub struct Price {
     values: HashMap<String, f64>,
     /// 7-day change in percent.
     pub change: f64,
+    /// The item's icon on GGG's image server, if poe.ninja has one.
+    pub icon: Option<String>,
 }
 
-type Table = HashMap<String, Price>;
+impl Price {
+    /// e.g. ("≈ 1.20 divine · 257 chaos", "▲ 5% (7d) · stack of 12: 3.1 divine"); None when the
+    /// value isn't known in the game's small currency.
+    pub fn describe(&self, game: Game, stack: Option<u32>) -> Option<(String, String)> {
+        let small = if game == Game::Poe2 && self.values.contains_key("exalted") { "exalted" } else { "chaos" };
+        let show = |mult: f64| -> Option<String> {
+            let s = self.values.get(small)? * mult;
+            Some(match self.values.get("divine").map(|d| d * mult) {
+                Some(d) if d >= 1.0 => format!("{} divine · {} {small}", number::short(d), number::short(s)),
+                _ => format!("{} {small}", number::short(s)),
+            })
+        };
+        let main = format!("≈ {}", show(1.0)?);
+        let arrow = if self.change >= 0.0 { "▲" } else { "▼" };
+        let mut detail = format!("{arrow} {:.0}% (7d)", self.change.abs());
+        if let Some(n) = stack.filter(|n| *n > 1) {
+            detail.push_str(&format!(" · stack of {n}: {}", show(n as f64)?));
+        }
+        Some((main, detail))
+    }
+
+    /// Value in divine, for ordering items by worth.
+    pub fn divine(&self) -> Option<f64> {
+        self.values.get("divine").copied()
+    }
+}
+
+/// Prices by lowercase item name.
+pub type Table = HashMap<String, Price>;
 static CACHE: LazyLock<Mutex<HashMap<(Game, String), (Instant, std::sync::Arc<Table>)>>> =
     LazyLock::new(Default::default);
 
@@ -59,27 +90,33 @@ async fn fetch_type(game: Game, league: &str, kind: &str, ua: &str) -> Result<Ve
         .collect();
     rates.insert(primary, 1.0);
 
-    let names: HashMap<&str, &str> = v["items"]
+    let items: HashMap<&str, (&str, Option<&str>)> = v["items"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|i| Some((i["id"].as_str()?, i["name"].as_str()?)))
+        .filter_map(|i| Some((i["id"].as_str()?, (i["name"].as_str()?, i["image"].as_str()))))
         .collect();
     Ok(v["lines"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|l| {
-            let name = names.get(l["id"].as_str()?)?;
+            let (name, image) = items.get(l["id"].as_str()?)?;
             let p = l["primaryValue"].as_f64()?;
             let values = rates.iter().map(|(c, r)| (c.clone(), p * r)).collect();
             let change = l["sparkline"]["totalChange"].as_f64().unwrap_or(0.0);
-            Some((name.to_lowercase(), Price { values, change }))
+            Some((name.to_lowercase(), Price { values, change, icon: image.map(icon_url) }))
         })
         .collect())
 }
 
-async fn table(game: Game, league: &str, ua: &str) -> std::sync::Arc<Table> {
+/// poe.ninja's image paths are on GGG's image server, which serves the game's item art.
+fn icon_url(path: &str) -> String {
+    format!("https://web.poecdn.com{path}")
+}
+
+/// Every price poe.ninja has for the league, fetched at most every 15 minutes.
+pub async fn table(game: Game, league: &str, ua: &str) -> std::sync::Arc<Table> {
     let key = (game, league.to_string());
     if let Some((at, t)) = CACHE.lock().unwrap().get(&key) {
         if at.elapsed() < TTL {
@@ -104,16 +141,6 @@ async fn table(game: Game, league: &str, ua: &str) -> std::sync::Arc<Table> {
     t
 }
 
-fn fmt(v: f64) -> String {
-    if v >= 100.0 {
-        format!("{v:.0}")
-    } else if v >= 10.0 {
-        format!("{v:.1}")
-    } else {
-        format!("{v:.2}")
-    }
-}
-
 /// How many of currency `cur` ("chaos", "exalted") one Divine Orb is worth.
 pub async fn per_divine(game: Game, league: &str, cur: &str, ua: &str) -> Option<f64> {
     table(game, league, ua).await.get("divine orb")?.values.get(cur).copied()
@@ -121,23 +148,7 @@ pub async fn per_divine(game: Game, league: &str, cur: &str, ua: &str) -> Option
 
 /// e.g. ("≈ 1.20 divine · 257 chaos", "▲ 5% (7d) · stack of 12: 3.1 divine"); None if unknown.
 pub async fn lookup(game: Game, league: &str, name: &str, stack: Option<u32>, ua: &str) -> Option<(String, String)> {
-    let t = table(game, league, ua).await;
-    let p = t.get(&name.to_lowercase())?;
-    let small = if game == Game::Poe2 && p.values.contains_key("exalted") { "exalted" } else { "chaos" };
-    let show = |mult: f64| -> Option<String> {
-        let s = p.values.get(small)? * mult;
-        Some(match p.values.get("divine").map(|d| d * mult) {
-            Some(d) if d >= 1.0 => format!("{} divine · {} {small}", fmt(d), fmt(s)),
-            _ => format!("{} {small}", fmt(s)),
-        })
-    };
-    let main = format!("≈ {}", show(1.0)?);
-    let arrow = if p.change >= 0.0 { "▲" } else { "▼" };
-    let mut detail = format!("{arrow} {:.0}% (7d)", p.change.abs());
-    if let Some(n) = stack.filter(|n| *n > 1) {
-        detail.push_str(&format!(" · stack of {n}: {}", show(n as f64)?));
-    }
-    Some((main, detail))
+    table(game, league, ua).await.get(&name.to_lowercase())?.describe(game, stack)
 }
 
 #[cfg(test)]
@@ -167,6 +178,14 @@ mod tests {
     fn divine_rate_in_small_currency() {
         assert_eq!(block(per_divine(Game::Poe1, "Standard", "chaos", "test")), Some(182.0));
         assert_eq!(block(per_divine(Game::Poe2, "Standard", "exalted", "test")), Some(400.0));
+    }
+
+    #[test]
+    fn icons_are_on_ggg_image_server() {
+        assert_eq!(
+            icon_url("/gen/image/WzI1/2986e220b3/CurrencyModValues.png"),
+            "https://web.poecdn.com/gen/image/WzI1/2986e220b3/CurrencyModValues.png"
+        );
     }
 
     #[test]

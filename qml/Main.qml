@@ -837,6 +837,19 @@ Window {
         transientParent: null
     }
 
+    // Created the first time it's opened: most sessions never use it.
+    Loader {
+        id: currency
+        active: false
+        sourceComponent: CurrencyWindow { transientParent: null }
+        function open() {
+            active = true
+            item.show()
+            item.raise()
+            item.requestActivate()
+        }
+    }
+
     // Dev aid (LOOTINGGLASS_SNAPSHOT): render the overlay, then the settings window, to PNGs with
     // transparency — no desktop behind them.
     Timer {
@@ -852,6 +865,8 @@ Window {
             settings.show()
             settingsSnap.start()
             manual.snapshot(Backend.snapshotDir)
+            currency.active = true
+            currency.item.snapshot(Backend.snapshotDir)
         })
     }
     Timer {
@@ -873,6 +888,7 @@ Window {
             manual.raise()
             manual.requestActivate()
         }
+        function onOpenCurrency() { currency.open() }
         function onOpenSettings() { settings.bringToFront() }
         function onOpenAbout() { settings.showAbout() }
         function onOpenUrl(url) { Qt.openUrlExternally(url) }

@@ -57,15 +57,28 @@ LOOTINGGLASS_SNAPSHOT=/tmp/shots LOOTINGGLASS_DEMO=dev/boots.txt cargo run
 | `src/item.rs` | Parser for the game's Ctrl+C item text |
 | `src/trade.rs` | Trade API client (`/api/trade` and `/api/trade2`), stat matching, filters |
 | `src/ninja.rs` | poe.ninja prices for stackables |
+| `src/market/` | Currency window: GGG's Currency Exchange history, trade routes, item names and search |
+| `src/market_bridge.rs` | cxx-qt `Market` object the currency window binds to |
 | `src/update.rs` | Update check (GitHub releases) and self-update per install type |
 | `src/platform/` | Desktop integration: hotkeys, copying the item, focus, tray |
 | `src/platform/linux/` | Linux backend: portals, data-control clipboard, virtual keyboard, KWin, Hyprland, Sway and Umbriel IPC, SNI tray |
 | `src/platform/windows.rs` | Windows backend (experimental): RegisterHotKey, SendInput, Win32 clipboard |
 | `src/theme/` | Themes: presets, palettes worked out from three colours, theme codes |
 | `src/bridge.rs` | cxx-qt `Backend` object the QML binds to |
-| `qml/` | Overlay, manual check and settings views |
+| `qml/` | Overlay, manual check, currency and settings views |
 | `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, layer-shell setup |
 | `docs/` | This documentation, also published on the website |
+
+## Currency names
+
+GGG's Currency Exchange history names items by their game data path
+(`Metadata/Items/Currency/CurrencyModValues` is a Divine Orb) and GGG publishes no names for
+them, so `src/market/names-poe1.tsv` and `names-poe2.tsv` come from RePoE's export of the game
+data. When a league adds currency, regenerate them:
+
+```bash
+python3 dev/exchange_names.py
+```
 
 ## Porting
 

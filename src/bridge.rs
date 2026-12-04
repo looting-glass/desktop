@@ -128,6 +128,8 @@ pub mod qobject {
         fn open_about(self: Pin<&mut Backend>);
         #[qsignal]
         fn open_manual(self: Pin<&mut Backend>);
+        #[qsignal]
+        fn open_currency(self: Pin<&mut Backend>);
         /// Open a link in the default browser (hotkey actions; QML calls Qt.openUrlExternally).
         #[qsignal]
         fn open_url(self: Pin<&mut Backend>, url: QString);
@@ -273,7 +275,8 @@ impl qobject::Backend {
     fn save_config(self: Pin<&mut Self>, json: &QString) -> QString {
         let res = serde_json::from_str::<Config>(&json.to_string())
             .map_err(anyhow::Error::from)
-            .and_then(|c| {
+            .and_then(|mut c| {
+                c.keep_unedited(&config());
                 c.save()?;
                 Ok(c)
             });
