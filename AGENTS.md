@@ -30,6 +30,52 @@ down anywhere else.
 - Commit and push when the maintainer asks; leave changes uncommitted otherwise. Already-pushed
   history stays as it is.
 
+## GGG's rules
+
+Grinding Gear Games set the rules for tools that use their servers or sit beside the game in
+their [developer docs](https://www.pathofexile.com/developer/docs) (policy, guidelines, errors,
+rate limits), backed by sections 7 and 22 of their
+[Terms of Use](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy). Breaking them
+can lose the app its access and can get players' accounts terminated. Check every feature against
+them before building it, and when a feature needs more than they allow, ask the maintainer
+instead of finding a way around them.
+
+- **One game action per key press.** The game gets input from us only as the copy (Ctrl+C) that
+  a shortcut sends: once per press, never started by a timer, a file or log change or what's on
+  screen, and never several game actions from one press. The clipboard is read once for that
+  press, and only for the price check the user asked for.
+- **Beside the game, not in it.** We see the game only through what it copies to the clipboard.
+  Reading or changing its memory or files is a bannable offence (Terms 7b).
+- **Documented endpoints first.** GGG supports only what their
+  [API reference](https://www.pathofexile.com/developer/docs/reference) and Data Exports list,
+  denies access to other internal website APIs, and forbids reverse-engineering (Terms 7i). The
+  trade API (`/api/trade`, `/api/trade2`) isn't in the reference: it's the trade site's own
+  backend, which GGG doesn't support and can change or close. Use it the way the trade site
+  does for one player's own searches, and add no other undocumented GGG endpoint. When a
+  documented API covers a need, use it: the public Currency Exchange history
+  (`web.poecdn.com/api/currency-exchange`, PoE 1 and PoE 2) gives hourly exchange rates and
+  volumes, so it's fetched at most once per hour.
+- **A small, fixed number of requests per user action.** A price check is one search, at most
+  two fetches and one exchange request. A new feature states its count per action in its PR,
+  sends it only when the user asks, and never fans requests out over a list, a timer or a retry
+  loop. Every trade API request goes through `ratelimit.rs`, which follows the limits in each
+  reply's headers; GGG changes the limits at will, so nothing hard-codes them. Exceeding them
+  often gets the app's access revoked.
+- **Every 4xx counts against us.** GGG restricts clients that make many invalid requests
+  (any 4xx, including 401, 403 and 429) in a short time. Build only queries the API accepts,
+  never retry a 4xx automatically, and decide on the status or error code, not the message text,
+  which can change.
+- **Say who we are.** Every request to GGG carries `Config::user_agent()`
+  (`LootingGlass/<version> (contact: …)`). GGG's `OAuth <client id>/…` form is for registered
+  OAuth clients, and we have none. If login is ever added: a desktop app may only be a public
+  client (authorization code with PKCE, a `127.0.0.1` redirect, no `service:*` scopes, no
+  secrets in the binary), and tokens stay on the user's machine. GGG isn't registering new
+  applications at the moment.
+- **Clearly not GGG.** Never present the app as made or endorsed by GGG, and use no GGG or game
+  logos. The notice that Looting Glass is fan-made and "not affiliated with or endorsed by
+  Grinding Gear Games" stays in `README.md` and Settings → About. GGG's IP may not earn money,
+  so the app stays free with no paid features or ads.
+
 ## Two games, one app
 
 PoE 1 and PoE 2 differ in item text, stat ids and trade API filter groups (`src/item.rs`,
