@@ -173,7 +173,7 @@ impl Default for ShortcutsConfig {
 pub struct TradeConfig {
     /// Listing status filter: "online", "any" (PoE 2 also supports "securable").
     pub status: String,
-    /// Stat minimums are set to rolled value minus this percentage.
+    /// Stat filters search the rolled value give or take this percentage.
     pub stat_tolerance: u32,
     /// With advanced item text (Ctrl+Alt+C), set a stat's minimum to the bottom of its tier's
     /// roll range instead of applying `stat_tolerance`.
@@ -184,7 +184,7 @@ pub struct TradeConfig {
 
 impl Default for TradeConfig {
     fn default() -> Self {
-        Self { status: "online".into(), stat_tolerance: 10, min_from_tier: false, max_results: 20 }
+        Self { status: "online".into(), stat_tolerance: 20, min_from_tier: false, max_results: 20 }
     }
 }
 
@@ -353,6 +353,13 @@ impl Config {
         Ok(())
     }
 
+    /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
+    /// the config as it was when it opened. The overlay is placed by moving it, so a move made
+    /// while Settings was open would be lost.
+    pub fn keep_unedited(&mut self, live: &Config) {
+        self.overlay = live.overlay.clone();
+    }
+
     pub fn game_cfg(&self, g: Game) -> &GameConfig {
         match g {
             Game::Poe1 => &self.poe1,
@@ -384,12 +391,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn saving_settings_keeps_the_overlay_where_it_was_moved() {
+        let mut live = Config::default();
+        live.overlay.margin_top = 300;
+        let mut saved = Config { contact: "me".into(), ..Config::default() };
+        saved.keep_unedited(&live);
+        assert_eq!(saved.overlay.margin_top, 300);
+        assert_eq!(saved.contact, "me", "what the window edits is saved");
+    }
+
+    #[test]
     fn partial_config_fills_in_defaults() {
         let c: Config = toml::from_str("game = \"poe2\"\n[poe2]\nleague = \"Dawn\"\n").unwrap();
         assert_eq!(c.game, Game::Poe2);
         assert_eq!(c.league(), "Dawn");
         assert_eq!(c.poe1.league, "Standard");
-        assert_eq!(c.trade.stat_tolerance, 10);
+        assert_eq!(c.trade.stat_tolerance, 20);
         assert!(!c.trade.min_from_tier);
         assert_eq!(c.overlay.width, 380);
         assert!(c.updates.check);

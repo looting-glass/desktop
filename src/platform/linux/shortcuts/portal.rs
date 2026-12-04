@@ -50,8 +50,8 @@ pub async fn triggers() -> Result<std::collections::HashMap<String, String>> {
     Ok(list.shortcuts().iter().map(|s| (s.id().to_string(), s.trigger_description().to_string())).collect())
 }
 
-/// Open the portal's shortcut editor; false when it has none (Hyprland binds them in
-/// hyprland.conf, older portals lack ConfigureShortcuts).
+/// Open the portal's shortcut editor; false when it has none (Hyprland binds them in its
+/// config, older portals lack ConfigureShortcuts).
 pub async fn configure() -> bool {
     match SHORTCUTS.get() {
         Some(sc) => sc.gs.configure_shortcuts(&sc.session, None, Default::default()).await.is_ok(),

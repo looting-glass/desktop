@@ -259,7 +259,7 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
             if (s && w->screen() != s)
                 w->setScreen(s);
             const QRect g = w->screen()->geometry();
-            const QRect placed(g.topLeft() + QPoint(w->property("cardX").toInt(), w->property("marginTop").toInt()),
+            const QRect placed(g.topLeft() + QPoint(w->property("cardX").toInt(), w->property("cardY").toInt()),
                                overlaySize(w));
             if (w->geometry() != placed)
                 w->setGeometry(placed);
