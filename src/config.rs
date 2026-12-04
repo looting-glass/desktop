@@ -76,15 +76,35 @@ pub fn urlencode(s: &str) -> String {
 #[serde(default)]
 pub struct GameConfig {
     pub league: String,
+    /// Trades pinned in the currency window, in the order pinned.
+    pub currency_pins: Vec<CurrencyPin>,
     /// 0.8.0 kept map check marks per game (`[poe1.map_mods]`); read once and moved to
     /// `Config::map_check` on load, never written back.
     #[serde(default, skip_serializing)]
     pub map_mods: Option<MapCheckConfig>,
 }
 
+/// A trade pinned in the currency window: what you have and what you want, as Currency
+/// Exchange ids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CurrencyPin {
+    pub have: String,
+    pub want: String,
+}
+
+impl GameConfig {
+    /// Pin `pin` at the end of the pins, or unpin it. Pinning twice keeps one pin.
+    pub fn pin_currency(&mut self, pin: CurrencyPin, on: bool) {
+        self.currency_pins.retain(|p| *p != pin);
+        if on {
+            self.currency_pins.push(pin);
+        }
+    }
+}
+
 impl Default for GameConfig {
     fn default() -> Self {
-        Self { league: "Standard".into(), map_mods: None }
+        Self { league: "Standard".into(), currency_pins: Vec::new(), map_mods: None }
     }
 }
 
@@ -149,6 +169,7 @@ pub struct ShortcutsConfig {
     pub price_check: String,
     pub toggle_game: String,
     pub manual_check: String,
+    pub currency: String,
     pub settings: String,
     pub hide_overlay: String,
     pub item_info: String,
@@ -161,6 +182,7 @@ impl Default for ShortcutsConfig {
             price_check: "Ctrl+D".into(),
             toggle_game: String::new(),
             manual_check: String::new(),
+            currency: "Ctrl+Shift+D".into(),
             settings: String::new(),
             hide_overlay: String::new(),
             item_info: String::new(),
@@ -348,16 +370,31 @@ impl Config {
     }
 
     pub fn save(&self) -> anyhow::Result<()> {
+        Self::save_current(|| self.clone())
+    }
+
+    /// Saves the config `current` returns once it's this save's turn. Saves run one at a time,
+    /// so a save started later can't be overwritten by an earlier one that wrote an older config,
+    /// and each writes a temporary file renamed into place, so a crash never leaves half a file.
+    pub fn save_current(current: impl FnOnce() -> Config) -> anyhow::Result<()> {
+        static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = SAVING.lock().unwrap();
+        let text = toml::to_string_pretty(&current())?;
         std::fs::create_dir_all(Self::dir())?;
-        std::fs::write(Self::path(), toml::to_string_pretty(self)?)?;
+        let (path, written) = (Self::path(), Self::path().with_extension("toml.new"));
+        std::fs::write(&written, text)?;
+        std::fs::rename(&written, &path)?;
         Ok(())
     }
 
     /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
-    /// the config as it was when it opened. The overlay is placed by moving it, so a move made
-    /// while Settings was open would be lost.
+    /// the config as it was when it opened. The overlay is placed by moving it and currency is
+    /// pinned in its own window, so a move or a pin made while Settings was open would be lost.
     pub fn keep_unedited(&mut self, live: &Config) {
         self.overlay = live.overlay.clone();
+        for g in Game::ALL {
+            self.game_cfg_mut(g).currency_pins = live.game_cfg(g).currency_pins.clone();
+        }
     }
 
     pub fn game_cfg(&self, g: Game) -> &GameConfig {
@@ -391,11 +428,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn saving_settings_keeps_the_overlay_where_it_was_moved() {
+    fn currency_pins_keep_their_order_and_never_repeat() {
+        let mut g = GameConfig::default();
+        let pin = |have: &str, want: &str| CurrencyPin { have: have.into(), want: want.into() };
+        g.pin_currency(pin("ex", "div"), true);
+        g.pin_currency(pin("chaos", "div"), true);
+        g.pin_currency(pin("ex", "div"), true);
+        assert_eq!(g.currency_pins, [pin("chaos", "div"), pin("ex", "div")], "pinning again moves it to the end, once");
+        g.pin_currency(pin("div", "ex"), true);
+        assert_eq!(g.currency_pins.len(), 3, "the other way round is another trade");
+        g.pin_currency(pin("chaos", "div"), false);
+        g.pin_currency(pin("mirror", "div"), false);
+        assert_eq!(g.currency_pins, [pin("ex", "div"), pin("div", "ex")]);
+    }
+
+    #[test]
+    fn saving_settings_keeps_pins_and_the_overlay_made_meanwhile() {
+        let opened = Config::default();
         let mut live = Config::default();
+        live.poe2.currency_pins = vec![CurrencyPin { have: "ex".into(), want: "div".into() }];
         live.overlay.margin_top = 300;
-        let mut saved = Config { contact: "me".into(), ..Config::default() };
+        let mut saved = Config { contact: "me".into(), ..opened };
         saved.keep_unedited(&live);
+        assert_eq!(saved.poe2.currency_pins, live.poe2.currency_pins);
         assert_eq!(saved.overlay.margin_top, 300);
         assert_eq!(saved.contact, "me", "what the window edits is saved");
     }

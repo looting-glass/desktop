@@ -7,6 +7,9 @@ fn main() {
             "qml/OverlayDrag.qml",
             "qml/Settings.qml",
             "qml/ManualCheck.qml",
+            "qml/CurrencyWindow.qml",
+            "qml/ItemPicker.qml",
+            "qml/ItemIcon.qml",
             "qml/LazyWindow.qml",
             "qml/FirstFrameMark.qml",
             "qml/FormPage.qml",
@@ -21,11 +24,12 @@ fn main() {
             "qml/ColorField.qml",
         ]),
     )
-    .files(["src/bridge.rs"])
+    .files(["src/bridge.rs", "src/market_bridge.rs"])
     // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE.
     .qrc("qml/icons/icons.qrc")
     .qt_module("Quick")
     .qt_module("QuickControls2")
+    .qt_module("Network")
     .qt_module("Widgets");
     // Target OS, not host OS (build scripts run on the host).
     let linux = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux");

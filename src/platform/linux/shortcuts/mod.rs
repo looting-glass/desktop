@@ -53,6 +53,12 @@ const SHORTCUT_DEFS: &[ShortcutDef] = &[
         preferred_trigger: None,
     },
     ShortcutDef {
+        id: "currency",
+        description: "Show currency exchange prices",
+        event: Event::OpenCurrency,
+        preferred_trigger: Some("CTRL+SHIFT+D"),
+    },
+    ShortcutDef {
         id: "settings",
         description: "Open Looting Glass settings",
         event: Event::OpenSettings,

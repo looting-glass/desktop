@@ -11,8 +11,11 @@ mod item;
 mod links;
 mod exchange;
 mod mapcheck;
+mod market;
+mod market_bridge;
 mod measure;
 mod ninja;
+mod number;
 mod placement;
 mod platform;
 mod pseudo;
@@ -41,6 +44,8 @@ pub enum Event {
     /// Tray "Check for updates…": About page plus a check.
     CheckUpdates,
     OpenManual,
+    /// The currency window: prices, and the best way to trade one currency into another.
+    OpenCurrency,
     /// Price check pasted item text (manual check window).
     CheckText(String),
     HideOverlay,
@@ -207,6 +212,7 @@ async fn handle(ev: Event) {
             }
         }
         Event::OpenManual => ui(|b| b.open_manual()),
+        Event::OpenCurrency => ui(|b| b.open_currency()),
         Event::CheckText(text) => check_text(text).await,
         Event::HideOverlay => {
             ui(|b| b.set_overlay_visible(false));

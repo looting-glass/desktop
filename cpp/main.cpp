@@ -15,7 +15,10 @@
 #include <QSystemTrayIcon>
 #endif
 #include <QIcon>
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
 #include <QQmlApplicationEngine>
+#include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegion>
@@ -30,7 +33,7 @@ extern "C" int lootingglass_tray_game();
 extern "C" int lootingglass_tray_update(char *buf, size_t len);
 
 // Tray actions understood by lootingglass_tray_action (TRAY_ACTIONS in windows.rs).
-enum TrayAction { NoAction = -1, OpenManual = 0, OpenSettings = 1, Quit = 2, OpenAbout = 3, CheckUpdates = 4, GamePoe1 = 10, GamePoe2 = 11 };
+enum TrayAction { NoAction = -1, OpenManual = 0, OpenSettings = 1, Quit = 2, OpenAbout = 3, CheckUpdates = 4, OpenCurrency = 5, GamePoe1 = 10, GamePoe2 = 11 };
 
 // The tray icon, touched on the Qt thread only.
 static QSystemTrayIcon *trayIcon = nullptr;
@@ -76,6 +79,8 @@ static void setupTray(QApplication &app)
     menu->addSeparator();
     QObject::connect(menu->addAction(QStringLiteral("Manual check…")), &QAction::triggered,
                      [] { lootingglass_tray_action(OpenManual); });
+    QObject::connect(menu->addAction(QStringLiteral("Currency…")), &QAction::triggered,
+                     [] { lootingglass_tray_action(OpenCurrency); });
     QObject::connect(menu->addAction(QStringLiteral("Settings…")), &QAction::triggered,
                      [] { lootingglass_tray_action(OpenSettings); });
     QObject::connect(menu->addAction(QStringLiteral("Check for updates…")), &QAction::triggered,
@@ -96,7 +101,7 @@ static void setupTray(QApplication &app)
     tray->setContextMenu(menu);
     QObject::connect(tray, &QSystemTrayIcon::activated, [](QSystemTrayIcon::ActivationReason r) {
         if (r == QSystemTrayIcon::Trigger)
-            lootingglass_tray_action(OpenManual);
+            lootingglass_tray_action(OpenCurrency);
     });
     QObject::connect(tray, &QSystemTrayIcon::messageClicked, [] {
         if (messageAction != NoAction)
@@ -129,6 +134,39 @@ static QSize overlaySize(const QWindow *w)
     return QSize(w->property("overlayWidth").toInt(), w->property("overlayHeight").toInt());
 }
 #endif
+
+// Implemented in Rust (src/bridge.rs): Looting Glass's User-Agent as NUL-terminated UTF-8 in
+// buf, returning the size it needs with the NUL.
+extern "C" size_t lootingglass_user_agent(char *buf, size_t len);
+
+// What QML loads from the network (item icons, from GGG's image server) says who it is, like
+// every other request to GGG.
+class UserAgentNetwork : public QNetworkAccessManager
+{
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+
+protected:
+    QNetworkReply *createRequest(Operation op, const QNetworkRequest &request, QIODevice *data) override
+    {
+        QByteArray agent(128, '\0');
+        const size_t needed = lootingglass_user_agent(agent.data(), agent.size());
+        if (needed > size_t(agent.size())) {
+            agent.resize(needed);
+            lootingglass_user_agent(agent.data(), agent.size());
+        }
+        agent.truncate(needed - 1);
+        QNetworkRequest tagged(request);
+        tagged.setHeader(QNetworkRequest::UserAgentHeader, agent);
+        return QNetworkAccessManager::createRequest(op, tagged, data);
+    }
+};
+
+class UserAgentNetworkFactory : public QQmlNetworkAccessManagerFactory
+{
+public:
+    QNetworkAccessManager *create(QObject *parent) override { return new UserAgentNetwork(parent); }
+};
 
 // Called from Rust (any thread): end the event loop with exit code `code`, so
 // lootingglass_qt_main returns it.
@@ -189,6 +227,8 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
 #endif
 
     QQmlApplicationEngine engine;
+    static UserAgentNetworkFactory network;
+    engine.setNetworkAccessManagerFactory(&network);
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/dev/lootingglass/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

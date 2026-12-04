@@ -1,10 +1,10 @@
 # Configuration
 
-Click the tray icon and open *Settings* to change how Looting Glass searches and how it looks. The
-overlay is placed by moving it (see [Price check](usage.md#price-check)). The settings are stored
-as TOML in `~/.config/lootingglass/config.toml` (`%APPDATA%\lootingglass\config.toml` on Windows),
-which you can also edit by hand while Looting Glass isn't running. *Settings → About* shows the
-file's path.
+Choose *Settings…* in the tray icon's menu to change how Looting Glass searches and how it looks.
+The overlay is placed by moving it (see [Price check](usage.md#price-check)). The settings are
+stored as TOML in `~/.config/lootingglass/config.toml` (`%APPDATA%\lootingglass\config.toml` on
+Windows), which you can also edit by hand while Looting Glass isn't running. *Settings → About*
+shows the file's path.
 
 <p>
   <img src="screenshots/settings-game.png" alt="Settings: game and league per game" width="420">

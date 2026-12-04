@@ -66,10 +66,35 @@ and any seller, or jump to the full search on pathofexile.com with one click.
 ## Manual check
 
 To check an item without the hotkey, for example one a friend sent you or one from a forum post,
-click the tray icon (or *Manual check…* in its menu). Paste the item text and press
-**Check price** or Ctrl+Enter. The results open in the overlay as usual.
+choose *Manual check…* in the tray icon's menu. Paste the item text and press **Check price** or
+Ctrl+Enter. The results open in the overlay as usual.
 
 ![Manual price check window with pasted item text](screenshots/manual-check.png)
+
+## Currency
+
+The currency window prices currency and other stackables you can't hover, and finds the best
+way to trade one into another. Click the tray icon or press Ctrl+Shift+D (see
+[Shortcuts](shortcuts.md)).
+
+![Currency window: 300 exalted into divine, with a better route through an uncut support gem](screenshots/currency-window.png)
+
+- **You have.** Type to search, or open the list and pick with the mouse or the arrow keys and
+  Enter. The list holds what was traded on the in-game Currency Exchange in the last hour, each
+  with its icon and poe.ninja price: the name you type first, then the most valuable. The one
+  you pick shows its price and 7-day trend below it.
+- **You want.** Pick a second item to see what your amount trades for. When going through one
+  currency in between gets at least 2% more, that route is shown on top, highlighted with how
+  much more it gets (exalted into divine through chaos can beat exalted into divine, for
+  example), and the direct trade below it. A step only counts when your amount is a small
+  share of what traded in that hour, and when its rate is close to the items' going price on
+  poe.ninja, so a few odd trades in a thin market don't show a rate you couldn't get.
+- **Pinned trades.** *Pin trade* keeps the pair in the sidebar, for the trades you check often:
+  click one to fill both fields, or its × (or *Unpin*) to remove it. Pins are kept per game.
+- **Check on the exchange.** The rates are the average of the trades on the in-game Currency
+  Exchange in the last hour, which GGG publishes once an hour. To see what you can get right
+  now, check the route on the trade site's bulk exchange: one trade request per step, with the
+  cheapest offer and its stock, and a link to the search.
 
 ## Map check
 

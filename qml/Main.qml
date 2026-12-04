@@ -909,6 +909,11 @@ Window {
         sourceComponent: ManualCheck { transientParent: null }
     }
 
+    LazyWindow {
+        id: currency
+        sourceComponent: CurrencyWindow { transientParent: null }
+    }
+
     // Dev aid (LOOTINGGLASS_SNAPSHOT): render the overlay, then the settings window, to PNGs with
     // transparency — no desktop behind them.
     Timer {
@@ -924,6 +929,7 @@ Window {
             settings.window().show()
             settingsSnap.start()
             manual.window().snapshot(Backend.snapshotDir)
+            currency.window().snapshot(Backend.snapshotDir)
         })
     }
     Timer {
@@ -941,6 +947,7 @@ Window {
     Connections {
         target: Backend
         function onOpenManual() { manual.open() }
+        function onOpenCurrency() { currency.open() }
         function onOpenSettings() { settings.window().bringToFront() }
         function onOpenAbout() { settings.window().showAbout() }
         function onOpenUrl(url) { Qt.openUrlExternally(url) }

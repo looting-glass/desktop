@@ -90,6 +90,9 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
     if url.contains("poe.ninja") {
         return Some(ninja(url));
     }
+    if url.contains("/api/currency-exchange") {
+        return Some(exchange_history(path));
+    }
     if path.ends_with("/data/leagues") {
         return Some(json!({ "result": [
             { "id": "Standard", "realm": "pc" },
@@ -196,6 +199,25 @@ fn release() -> Value {
     })
 }
 
+/// GGG's Currency Exchange history for the hour the URL ends with, the same in both games and
+/// every league. A divine trades for 400 exalted or 20 chaos, and a chaos for 18 exalted, so
+/// exalted into divine gets about 11% more through chaos (400 / 18 / 20).
+fn exchange_history(path: &str) -> Value {
+    const DIVINE: &str = "Metadata/Items/Currency/CurrencyModValues";
+    const EXALTED: &str = "Metadata/Items/Currency/CurrencyAddModToRare";
+    const CHAOS: &str = "Metadata/Items/Currency/CurrencyRerollRare";
+    let hour: u64 = path.rsplit('/').next().and_then(|h| h.parse().ok()).unwrap_or(0);
+    let pairs = [(DIVINE, 1000.0, EXALTED, 400000.0), (EXALTED, 180000.0, CHAOS, 10000.0), (CHAOS, 20000.0, DIVINE, 1000.0)];
+    let markets: Vec<Value> = ["Standard", "Mock League"]
+        .iter()
+        .flat_map(|league| pairs.iter().map(move |(a, va, b, vb)| {
+            json!({ "league": league, "market_id": format!("{a}|{b}"), "market_pair": [a, b],
+                    "volume_traded": { *a: va, *b: vb } })
+        }))
+        .collect();
+    json!({ "next_change_id": hour + 3600, "markets": markets })
+}
+
 /// poe.ninja exchange overview: a few currencies, priced in chaos (PoE 1) or exalted (PoE 2).
 fn ninja(url: &str) -> Value {
     if !url.contains("type=Currency") {
@@ -209,6 +231,7 @@ fn ninja(url: &str) -> Value {
         ("chaos", json!({ "divine": 0.0055 }),
          [("divine-orb", "Divine Orb", 182.0, 2.4), ("chaos-orb", "Chaos Orb", 1.0, 0.0), ("exalted-orb", "Exalted Orb", 15.0, -4.0)])
     };
+    // No images: their paths are on GGG's image server, and mock runs stay off the network.
     let items: Vec<Value> = lines.iter().map(|(id, name, ..)| json!({ "id": id, "name": name })).collect();
     let lines: Vec<Value> = lines
         .iter()

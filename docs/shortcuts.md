@@ -1,11 +1,16 @@
 # Shortcuts
 
+The global shortcuts work anywhere, in the game too. How to set them depends on the desktop
+(below); the keys that work inside Looting Glass's own windows are
+[at the end](#keys-inside-the-windows).
+
 | Action | Default | Id |
 |---|---|---|
 | Price check hovered item | Ctrl+D | `price-check` |
 | Switch between PoE 1 and PoE 2 | unassigned | `toggle-game` |
 | Open settings | unassigned | `settings` |
 | Open manual price check | unassigned | `manual-check` |
+| Show currency exchange prices | Ctrl+Shift+D | `currency` |
 | Hide overlay | unassigned | `hide-overlay` |
 | Open hovered item on poedb or the wiki | unassigned | `item-info` |
 
@@ -112,3 +117,18 @@ the [`[shortcuts]` section](configuration.md#shortcuts-windows) of `config.toml`
 Any other window manager without the GlobalShortcuts portal works the same way as Sway: bind a
 key to run `lootingglass trigger <id>`. GNOME isn't supported;
 [Desktops](desktops.md#why-gnome-isnt-supported) says why.
+
+## Keys inside the windows
+
+These work while a Looting Glass window has the focus, and can't be changed.
+
+| Where | Key | What it does |
+|---|---|---|
+| Overlay | Esc or Space | Closes it (only Esc while it's pinned) |
+| Overlay, with its handle (⠿) focused | Arrow keys | Moves it 10 pixels, 50 with Shift |
+| Manual check | Ctrl+Enter | Price checks the pasted text |
+| Currency window, in *You have* or *You want* | Down, Up | Opens the list, moves through it |
+| | Enter | Picks the highlighted item |
+| | Esc | Closes the list and keeps the item picked before |
+| *Settings → Shortcuts*, while recording a key (KDE) | Esc | Cancels |
+| | Backspace or Delete | Clears the shortcut |

@@ -54,7 +54,7 @@ impl ksni::Tray for Tray {
         ICONS.iter().filter_map(|png| decode(png)).collect()
     }
     fn activate(&mut self, _x: i32, _y: i32) {
-        send_event(Event::OpenManual);
+        send_event(Event::OpenCurrency);
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let mut items = Vec::new();
@@ -85,6 +85,13 @@ impl ksni::Tray for Tray {
                 label: "Manual check…".into(),
                 icon_name: "edit-paste".into(),
                 activate: Box::new(|_: &mut Self| send_event(Event::OpenManual)),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
+                label: "Currency…".into(),
+                icon_name: "view-currency-list".into(),
+                activate: Box::new(|_: &mut Self| send_event(Event::OpenCurrency)),
                 ..Default::default()
             }
             .into(),
