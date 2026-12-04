@@ -82,7 +82,8 @@ changed code meets these; existing code is brought up to them when you touch it.
   end (a timeout or a closed channel), and queues stay bounded. Share large data with `Arc` or
   references instead of cloning it. `Box::leak`/`mem::forget` only for true app-lifetime statics.
   Keep blocking work (file I/O, process waits, heavy parsing) off the async runtime and the Qt
-  thread (`spawn_blocking`).
+  thread (`spawn_blocking`). Memory held on the Qt side (QML objects, the style's caches) is
+  invisible to Rust and its tests, so measure it (*Verifying changes*).
 - **Stable Rust only**: no nightly features, `unsafe` only for platform FFI (the Windows API),
   each block with a `// SAFETY:` comment saying why it's sound. New dependencies only when they
   save real work, and well maintained.
@@ -95,6 +96,11 @@ changed code meets these; existing code is brought up to them when you touch it.
   `dev/` sample for any new item type you handle.
 - UI changes: compare before/after with `LOOTINGGLASS_SNAPSHOT=<dir>` (writes the
   `docs/screenshots`).
+- Changes to anything a price check runs or shows (the check itself, the overlay, the bridge):
+  run `python3 dev/measure.py --runs 1 --repeat 200 --offscreen` on `main` and on the branch,
+  and put both "per extra check" lines in the PR. Growth that holds its rate in the second half
+  is a leak; find and fix it before merging (heaptrack with `--record-only` shows where). Off
+  screen, so no windows open on the maintainer's desktop.
 - Repeated runs: the trade API rate-limits quickly. For UI work use `LOOTINGGLASS_MOCK=1` (canned
   responses, no network; extend `src/mock.rs` for new items); to replay real data, set
   `LOOTINGGLASS_HTTP_CACHE=<dir>` so replies are recorded once.

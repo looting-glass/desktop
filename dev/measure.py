@@ -101,11 +101,12 @@ def main() -> None:
     for label, key, field in ROWS:
         values = [v for r in reports if (v := value(r, key, field)) is not None]
         print(f"| {label} | {shown(statistics.median(values), field) if values else 'n/a'} |")
-    trends = [r["trend"] for r in reports if r.get("trend")]
-    if trends:
-        growth = statistics.median(t["kb_per_check"] for t in trends)
-        fit = statistics.median(t["fit"] for t in trends)
-        print(f"| Private memory per extra check (fit R²) | {growth:+.1f} KB ({fit:.2f}) |")
+    for label, key in [("Private memory per extra check", "trend"), ("… in the second half of them", "trend_late")]:
+        trends = [r[key] for r in reports if r.get(key)]
+        if trends:
+            growth = statistics.median(t["kb_per_check"] for t in trends)
+            fit = statistics.median(t["fit"] for t in trends)
+            print(f"| {label} (fit R²) | {growth:+.1f} KB ({fit:.2f}) |")
 
 
 if __name__ == "__main__":

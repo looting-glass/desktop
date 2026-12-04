@@ -161,6 +161,9 @@ struct Report {
     after_repeats: Option<Memory>,
     /// How private memory moved per repeated check, after the warm-up.
     trend: Option<Trend>,
+    /// The same for the second half of those checks alone: a leak climbs as fast as before, a
+    /// cache that fills up slows down.
+    trend_late: Option<Trend>,
 }
 
 /// A straight line fitted through memory samples, one per check.
@@ -267,7 +270,9 @@ pub async fn run(item: String, repeats: usize) {
             tokio::time::sleep(BRIEF_SETTLE).await;
             samples.extend(sample().map(|m| m.private_kb));
         }
-        let trend = trend(samples.get(WARM_UP_CHECKS..).unwrap_or_default());
+        let after_warm_up = samples.get(WARM_UP_CHECKS..).unwrap_or_default();
+        let trend_late = trend(&after_warm_up[after_warm_up.len() / 2..]);
+        let trend = trend(after_warm_up);
         let after_repeats = if repeats > 0 {
             tokio::time::sleep(SETTLE).await;
             sample()
@@ -276,7 +281,7 @@ pub async fn run(item: String, repeats: usize) {
         };
         let settings_ms = time_opening(Event::OpenSettings, Mark::Settings).await?;
         let manual_ms = time_opening(Event::OpenManual, Mark::Manual).await?;
-        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats, trend })
+        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats, trend, trend_late })
     };
     let code = match report.await {
         Ok(report) => {

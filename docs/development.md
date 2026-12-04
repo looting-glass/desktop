@@ -76,11 +76,14 @@ manual check, and reports:
 `--repeat 200` price checks the item 200 more times per run, sampling private memory after each,
 and fits a straight line through the samples (leaving out the first five checks, which still
 fill caches): the growth per check and how well the line fits (R², 1 is a perfect line). A steady
-climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise. `--real <dir>` uses real trade API and poe.ninja
-replies instead of mock ones: the first run records them in `<dir>` (a search, a fetch or two,
-the trade site's stat and base lists, and the league lists Settings loads), and later runs replay
-them, so measuring again costs no requests; when it has to record, that first run is extra and
-left out of the medians.
+climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise.
+A second line fits the later half of the checks alone: a leak climbs there as fast as before,
+while a cache that fills up slows down.
+
+`--real <dir>` uses real trade API and poe.ninja replies instead of mock ones: the first run
+records them in `<dir>` (a search, a fetch or two, the trade site's stat and base lists, and the
+league lists Settings loads), and later runs replay them, so measuring again costs no requests;
+when it has to record, that first run is extra and left out of the medians.
 
 `--offscreen` draws into memory instead of on the screen (Linux): no windows appear, so it can
 run while you work, but memory leaves out what the compositor holds for the windows. It suits
