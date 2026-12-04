@@ -55,8 +55,11 @@ jobs:
           NAME: ${{ github.event.milestone.title || inputs.version }}
 
       # main only takes pull requests, so the bump goes in as one that this job merges itself.
-      # Pull requests and tags made with the workflow token start no other workflows. A branch or
-      # PR left by a failed run is reused, and GitHub may need a moment to see the PR as mergeable.
+      # Its commit says [skip ci], and the squash on main gets the plain title: GitHub still
+      # starts CI for a pull request made with the workflow token, and this job merges it and
+      # deletes its branch before that run can check it out, which leaves a failed run. The bump
+      # needs no CI: it only changes the version and the changelog. A branch or PR left by a
+      # failed run is reused, and GitHub may need a moment to see the PR as mergeable.
       - name: Merge the bump into main
         if: steps.release.outputs.bump == 'true'
         env:
@@ -67,14 +70,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git commit -am "chore: release $VERSION"
+          git commit -am "chore: release $VERSION [skip ci]"
           git push --force origin "$BRANCH"
           if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" != OPEN ]; then
             gh pr create --base main --title "chore: release $VERSION" \
               --body "Version bump and changelog for $VERSION, made by the Release workflow."
           fi
           for attempt in 1 2 3 4 5; do
-            gh pr merge "$BRANCH" --squash --delete-branch && exit 0
+            gh pr merge "$BRANCH" --squash --delete-branch --subject "chore: release $VERSION" && exit 0
             sleep 5
           done
           exit 1
