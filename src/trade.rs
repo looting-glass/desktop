@@ -74,6 +74,8 @@ pub enum CorruptedSearch {
 }
 
 impl CorruptedSearch {
+    const ALL: [Self; 3] = [Self::Any, Self::No, Self::Yes];
+
     /// Only items in the same state as `corrupted`.
     pub fn matching(corrupted: bool) -> Self {
         if corrupted { Self::Yes } else { Self::No }
@@ -96,8 +98,6 @@ impl CorruptedSearch {
             Self::Yes => Some("true"),
         }
     }
-
-    const ALL: [Self; 3] = [Self::Any, Self::No, Self::Yes];
 
     /// How the overlay shows it and the spec JSON stores it.
     pub fn name(self) -> &'static str {
@@ -301,15 +301,38 @@ fn category(class: &str) -> Option<&'static str> {
     })
 }
 
-/// The min and max a stat filter searches around a rolled `value`: `tolerance` percent either
-/// side, widened to whole numbers (74 at 10% is 66–82). None for a value of zero or less, which
-/// has nothing to bound.
-fn span(value: f64, tolerance: u32) -> Option<(f64, f64)> {
+/// The range a filter searches, either end open.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Bounds {
+    min: Option<f64>,
+    max: Option<f64>,
+}
+
+impl Bounds {
+    /// Open at both ends: a yes/no filter.
+    const ANY: Bounds = Bounds { min: None, max: None };
+
+    fn at_least(min: f64) -> Bounds {
+        Bounds { min: Some(min), max: None }
+    }
+
+    fn exactly(value: f64) -> Bounds {
+        Bounds { min: Some(value), max: Some(value) }
+    }
+}
+
+/// The range a stat filter searches around a rolled `value`: `tolerance` percent either side,
+/// widened to whole numbers (74 at 10% is 66–82), and never below zero. Open for a value of zero
+/// or less, which has nothing to bound.
+fn span(value: f64, tolerance: u32) -> Bounds {
+    if value <= 0.0 {
+        return Bounds::ANY;
+    }
     // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
     // 55.000000000000007 and would round up to 56.
     let percent = |p: f64| value * p / 100.0;
     let t = tolerance as f64;
-    (value > 0.0).then(|| (percent(100.0 - t).floor(), percent(100.0 + t).ceil()))
+    Bounds { min: Some(percent(100.0 - t).floor().max(0.0)), max: Some(percent(100.0 + t).ceil()) }
 }
 
 /// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
@@ -354,8 +377,8 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
     let d = data(cfg.game, &cfg.user_agent()).await.context("Failed to load trade data")?;
     let base = resolve_base(item, d);
     let mut filters = Vec::new();
-    let f = |id: String, label: String, tag: &str, enabled: bool, min: Option<f64>| Filter {
-        id, label, tag: tag.into(), enabled, min, max: None, tier: None, range: None,
+    let f = |id: String, label: String, tag: &str, enabled: bool, bounds: Bounds| Filter {
+        id, label, tag: tag.into(), enabled, min: bounds.min, max: bounds.max, tier: None, range: None,
     };
 
     // The trade site compares armour/evasion/ES and physical DPS at 20% quality.
@@ -384,7 +407,7 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
             "es" => q20(*v, local_inc("Energy Shield")),
             _ => *v,
         };
-        filters.push(f(format!("prop:{key}"), qlabel(name, *v, adj), "property", false, Some(adj)));
+        filters.push(f(format!("prop:{key}"), qlabel(name, *v, adj), "property", false, Bounds::at_least(adj)));
     }
 
     if let Some(w) = item.weapon.as_ref().filter(|w| w.aps > 0.0) {
@@ -395,25 +418,25 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         let cdps = (w.chaos * w.aps).round();
         let dps = pdps + edps + cdps;
         if w.phys > 0.0 {
-            filters.push(f("prop:pdps".into(), qlabel("Physical DPS", pdps_raw, pdps), "weapon", true, Some(pdps)));
+            filters.push(f("prop:pdps".into(), qlabel("Physical DPS", pdps_raw, pdps), "weapon", true, Bounds::at_least(pdps)));
         }
         if w.ele > 0.0 {
-            filters.push(f("prop:edps".into(), format!("Elemental DPS: {edps}"), "weapon", edps > pdps, Some(edps)));
+            filters.push(f("prop:edps".into(), format!("Elemental DPS: {edps}"), "weapon", edps > pdps, Bounds::at_least(edps)));
         }
-        filters.push(f("prop:dps".into(), format!("Total DPS: {dps}"), "weapon", false, Some(dps)));
-        filters.push(f("prop:aps".into(), format!("Attacks per Second: {:.2}", w.aps), "weapon", false, Some(w.aps)));
+        filters.push(f("prop:dps".into(), format!("Total DPS: {dps}"), "weapon", false, Bounds::at_least(dps)));
+        filters.push(f("prop:aps".into(), format!("Attacks per Second: {:.2}", w.aps), "weapon", false, Bounds::at_least(w.aps)));
         if w.crit > 0.0 {
-            filters.push(f("prop:crit".into(), format!("Critical Chance: {:.2}%", w.crit), "weapon", false, Some(w.crit)));
+            filters.push(f("prop:crit".into(), format!("Critical Chance: {:.2}%", w.crit), "weapon", false, Bounds::at_least(w.crit)));
         }
     }
     if let Some(l) = item.gem_level {
-        filters.push(f("misc:gem_level".into(), format!("Gem Level: {l}"), "property", true, Some(l as f64)));
+        filters.push(f("misc:gem_level".into(), format!("Gem Level: {l}"), "property", true, Bounds::at_least(l as f64)));
     }
     if let (Some(q), true) = (item.quality, item.rarity == Rarity::Gem) {
-        filters.push(f("misc:quality".into(), format!("Quality: {q}%"), "property", false, Some(q as f64)));
+        filters.push(f("misc:quality".into(), format!("Quality: {q}%"), "property", false, Bounds::at_least(q as f64)));
     }
     if let (Some(l), false) = (item.item_level, matches!(item.rarity, Rarity::Gem | Rarity::Currency)) {
-        filters.push(f("misc:ilvl".into(), format!("Item Level: {l}"), "property", false, Some(l as f64)));
+        filters.push(f("misc:ilvl".into(), format!("Item Level: {l}"), "property", false, Bounds::at_least(l as f64)));
     }
 
     // Sockets: links set a PoE 1 item's price (5- and 6-links); PoE 2 has rune sockets instead.
@@ -423,12 +446,12 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         (Game::Poe1, n) => {
             let links = item.max_links();
             if links >= 2 {
-                filters.push(f("socket:links".into(), format!("Links: {links}"), "socket", links >= 5, Some(links as f64)));
+                filters.push(f("socket:links".into(), format!("Links: {links}"), "socket", links >= 5, Bounds::at_least(links as f64)));
             }
-            filters.push(f("socket:sockets".into(), format!("Sockets: {n}"), "socket", false, Some(n as f64)));
+            filters.push(f("socket:sockets".into(), format!("Sockets: {n}"), "socket", false, Bounds::at_least(n as f64)));
         }
         (Game::Poe2, n) => {
-            filters.push(f("prop:rune_sockets".into(), format!("Rune Sockets: {n}"), "socket", false, Some(n as f64)));
+            filters.push(f("prop:rune_sockets".into(), format!("Rune Sockets: {n}"), "socket", false, Bounds::at_least(n as f64)));
         }
     }
     // PoE 1 influences are pseudo stats on the trade site.
@@ -441,19 +464,17 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
             }
             let mut name = inf.to_string();
             name[..1].make_ascii_uppercase();
-            filters.push(f(id, format!("{name} influence"), "influence", !unique, None));
+            filters.push(f(id, format!("{name} influence"), "influence", !unique, Bounds::ANY));
         }
     }
     // Maps and waystones are priced by tier: their base ("Map (Tier 12)") names nothing else.
     if let Some(t) = item.map.as_ref().and_then(|m| m.tier) {
         let what = if item.class == "Waystones" { "Waystone" } else { "Map" };
-        let mut tier = f("map:map_tier".into(), format!("{what} Tier: {t}"), "property", true, Some(t as f64));
-        tier.max = Some(t as f64);
-        filters.push(tier);
+        filters.push(f("map:map_tier".into(), format!("{what} Tier: {t}"), "property", true, Bounds::exactly(t as f64)));
     }
     for flag in item.flags.iter().filter(|k| flag_supported(cfg.game, k)) {
         let label = FLAG_LABELS.iter().find(|(k, _)| k == flag).map_or(*flag, |(_, l)| *l);
-        filters.push(f(format!("flag:{flag}"), label.into(), "property", !unique && *flag != "veiled", None));
+        filters.push(f(format!("flag:{flag}"), label.into(), "property", !unique && *flag != "veiled", Bounds::ANY));
     }
 
     let tolerance = cfg.trade.stat_tolerance;
@@ -483,12 +504,12 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
         let tier_min = (cfg.trade.min_from_tier && !by_text && m.ranges.len() == m.values.len() && !m.ranges.is_empty())
             .then(|| avg(&mut m.ranges.iter().map(|r| r.0), m.ranges.len()).floor());
-        let bounds = (!m.values.is_empty() && !by_text)
-            .then(|| avg(&mut m.values.iter().copied(), m.values.len()))
-            .and_then(|avg| span(avg, tolerance));
+        let rolled = (!m.values.is_empty() && !by_text)
+            .then(|| span(avg(&mut m.values.iter().copied(), m.values.len()), tolerance))
+            .unwrap_or_default();
+        let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
         let important = IMPORTANT.iter().any(|k| m.template.contains(k));
-        let mut filter = f(id, m.text.clone(), m.kind.trade_type(), important, tier_min.or(bounds.map(|b| b.0)));
-        filter.max = bounds.map(|b| b.1);
+        let mut filter = f(id, m.text.clone(), m.kind.trade_type(), important, bounds);
         filter.tier = m.tier;
         filter.range = (!m.ranges.is_empty()).then(|| {
             m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", ")
@@ -532,10 +553,7 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
                 }
             }
         }
-        let bounds = span(t.value, tolerance);
-        let mut total = f(t.pseudo.id.to_string(), t.label(), "pseudo", on, bounds.map(|b| b.0));
-        total.max = bounds.map(|b| b.1);
-        filters.push(total);
+        filters.push(f(t.pseudo.id.to_string(), t.label(), "pseudo", on, span(t.value, tolerance)));
     }
     filters.extend(stats);
 
@@ -731,20 +749,23 @@ mod tests {
 
     #[test]
     fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
-        assert_eq!(span(74.0, 10), Some((66.0, 82.0)));
-        assert_eq!(span(5.0, 10), Some((4.0, 6.0)), "small rolls still get a span");
-        assert_eq!(span(50.0, 10), Some((45.0, 55.0)), "exact products stay exact");
-        assert_eq!(span(100.0, 10), Some((90.0, 110.0)));
-        assert_eq!(span(90.0, 30), Some((63.0, 117.0)));
-        assert_eq!(span(52.0, 0), Some((52.0, 52.0)), "no tolerance: the exact roll");
-        assert_eq!(span(0.0, 10), None);
-        assert_eq!(span(-12.0, 10), None, "nothing to bound");
+        assert_eq!(span(74.0, 10), Bounds { min: Some(66.0), max: Some(82.0) });
+        assert_eq!(span(5.0, 10), Bounds { min: Some(4.0), max: Some(6.0) }, "small rolls still get a span");
+        assert_eq!(span(50.0, 10), Bounds { min: Some(45.0), max: Some(55.0) }, "exact products stay exact");
+        assert_eq!(span(100.0, 10), Bounds { min: Some(90.0), max: Some(110.0) });
+        assert_eq!(span(90.0, 30), Bounds { min: Some(63.0), max: Some(117.0) });
+        assert_eq!(span(52.0, 0), Bounds { min: Some(52.0), max: Some(52.0) }, "no tolerance: the exact roll");
+        assert_eq!(span(0.0, 10), Bounds::ANY);
+        assert_eq!(span(-12.0, 10), Bounds::ANY, "nothing to bound");
+        assert_eq!(span(10.0, 150), Bounds { min: Some(0.0), max: Some(25.0) }, "a tolerance over 100% stops at zero");
     }
 
     #[test]
     fn corrupted_is_searched_as_any_no_or_yes() {
         let unique = spec_for(include_str!("../dev/unique.txt"), Game::Poe1);
-        assert_eq!(unique.search_corrupted, CorruptedSearch::matching(unique.corrupted), "uniques: the item's own state");
+        assert_eq!(unique.search_corrupted, CorruptedSearch::No, "a clean unique: clean ones only");
+        let corrupted = include_str!("../dev/unique.txt").trim_end().to_string() + "\n--------\nCorrupted\n";
+        assert_eq!(spec_for(&corrupted, Game::Poe1).search_corrupted, CorruptedSearch::Yes, "a corrupted unique: corrupted ones only");
         let mut rare = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
         assert_eq!(rare.search_corrupted, CorruptedSearch::Any, "rares: either");
 

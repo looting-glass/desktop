@@ -277,9 +277,7 @@ impl qobject::Backend {
         let res = serde_json::from_str::<Config>(&json.to_string())
             .map_err(anyhow::Error::from)
             .and_then(|mut c| {
-                // The overlay is placed by moving it (`save_overlay`), not in the settings
-                // window, whose copy is from when it opened and may predate the last move.
-                c.overlay = crate::CONFIG.lock().unwrap().overlay.clone();
+                c.keep_unedited(&config());
                 c.save()?;
                 Ok(c)
             });

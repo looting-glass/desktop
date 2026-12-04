@@ -353,6 +353,13 @@ impl Config {
         Ok(())
     }
 
+    /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
+    /// the config as it was when it opened. The overlay is placed by moving it, so a move made
+    /// while Settings was open would be lost.
+    pub fn keep_unedited(&mut self, live: &Config) {
+        self.overlay = live.overlay.clone();
+    }
+
     pub fn game_cfg(&self, g: Game) -> &GameConfig {
         match g {
             Game::Poe1 => &self.poe1,
@@ -382,6 +389,16 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_settings_keeps_the_overlay_where_it_was_moved() {
+        let mut live = Config::default();
+        live.overlay.margin_top = 300;
+        let mut saved = Config { contact: "me".into(), ..Config::default() };
+        saved.keep_unedited(&live);
+        assert_eq!(saved.overlay.margin_top, 300);
+        assert_eq!(saved.contact, "me", "what the window edits is saved");
+    }
 
     #[test]
     fn partial_config_fills_in_defaults() {

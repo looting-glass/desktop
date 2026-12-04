@@ -128,18 +128,39 @@ Window {
     // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
     Shortcut { sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
 
-    // A whole-search option (base type, corrupted), toggled like the filter rows below it.
+    // A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn
+    // as a chip, outlined so it reads as something to click, with a mark before its text: a
+    // check when an on/off option is on, circling arrows on one that steps through states.
     component SearchOption: ToggleRow {
+        id: option
         property alias text: optionLabel.text
+        property bool cycles: false
         accent: win.accent
         bar: theme.selectionBar
         label: text
-        implicitWidth: optionLabel.implicitWidth + 22
-        implicitHeight: optionLabel.implicitHeight + 8
-        Label {
-            id: optionLabel
-            x: 14
+        implicitWidth: chip.implicitWidth + 16
+        implicitHeight: chip.implicitHeight + 10
+        Rectangle {
+            anchors.fill: parent
+            radius: 4
+            color: "transparent"
+            border.width: 1
+            border.color: option.on ? win.accent : theme.faintText
+        }
+        Row {
+            id: chip
+            x: 10
             anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            IconImage {
+                // A check only when on: a faint one would still read as checked.
+                visible: option.cycles || option.on
+                anchors.verticalCenter: parent.verticalCenter
+                source: option.cycles ? "qrc:/lootingglass/icons/refresh.svg" : "qrc:/lootingglass/icons/check.svg"
+                sourceSize: Qt.size(12, 12)
+                color: option.on ? win.accent : theme.faintText
+            }
+            Label { id: optionLabel; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
@@ -528,6 +549,7 @@ Window {
                     }
                     SearchOption {
                         visible: win.hasSpec
+                        cycles: true
                         // Any, no or yes: each click moves on to the next (`CorruptedSearch`).
                         readonly property string searched: { win.rev; return win.hasSpec ? win.spec.search_corrupted : "any" }
                         on: searched !== "any"

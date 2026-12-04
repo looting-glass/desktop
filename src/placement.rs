@@ -27,7 +27,7 @@ pub struct ScreenSize {
 }
 
 /// The left edge of an overlay `width` pixels wide whose side margin is `margin`.
-pub fn left_edge(margin: i32, side: Side, screen: ScreenSize, width: i32) -> i32 {
+fn left_edge(margin: i32, side: Side, screen: ScreenSize, width: i32) -> i32 {
     match side {
         Side::Left => margin,
         Side::Right => screen.width - width - margin,

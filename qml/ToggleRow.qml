@@ -12,6 +12,13 @@ Item {
     property string label
     signal toggled()
 
+    // Whether one of the row's controls has the keyboard focus.
+    function holdsFocus() {
+        for (let item = Window.activeFocusItem; item; item = item.parent)
+            if (item === row) return true
+        return false
+    }
+
     Accessible.role: Accessible.CheckBox
     Accessible.name: label
     Accessible.checkable: true
@@ -23,11 +30,12 @@ Item {
     MouseArea {
         anchors.fill: parent
         onClicked: {
-            // Taking focus applies a min or max still being typed in this row. When that turns
-            // the row on, the click has done its job: toggling too would switch it straight off.
-            const wasOn = row.on
+            // A click while a min or max in this row is being typed applies it (taking the focus
+            // ends the edit, and a new bound turns the row on) and does nothing more: toggling
+            // as well would switch off the row the new bound is for.
+            const typing = row.holdsFocus()
             row.forceActiveFocus()
-            if (row.on === wasOn) row.toggled()
+            if (!typing) row.toggled()
         }
     }
     // A handler rather than the MouseArea's own hover, so the row stays lit while the pointer is
