@@ -17,7 +17,9 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QRegion>
+#include <QSGRendererInterface>
 #include <QTimer>
 #include <QWindow>
 
@@ -140,7 +142,8 @@ static void useFusion()
 
 // breeze: use KDE's Breeze style rather than Fusion (theme::Style, chosen in Rust). A
 // QT_QUICK_CONTROLS_STYLE set by the user is left in place either way.
-extern "C" int lootingglass_qt_main(bool breeze)
+// software: draw with Qt Quick's software renderer rather than the GPU (renderer::Renderer).
+extern "C" int lootingglass_qt_main(bool breeze, bool software)
 {
     static int argc = 1;
     static char arg0[] = "lootingglass";
@@ -175,6 +178,8 @@ extern "C" int lootingglass_qt_main(bool breeze)
         useFusion();
     else if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+    if (software)
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 #ifdef LOOTINGGLASS_QT_TRAY
     setupTray(app);
 #endif

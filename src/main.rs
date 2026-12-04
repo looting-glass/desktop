@@ -16,6 +16,7 @@ mod placement;
 mod platform;
 mod pseudo;
 mod ratelimit;
+mod renderer;
 mod theme;
 mod trade;
 mod update;
@@ -399,7 +400,7 @@ async fn run_search(spec: trade::Spec) {
 }
 
 unsafe extern "C" {
-    fn lootingglass_qt_main(breeze: bool) -> i32;
+    fn lootingglass_qt_main(breeze: bool, software: bool) -> i32;
 }
 
 /// Where the running instance keeps its lock and, on Linux, the socket `lootingglass trigger`
@@ -472,6 +473,11 @@ fn main() {
         .filter(|s| !s.is_empty())
         .or_else(|| std::env::var_os("LOOTINGGLASS_FUSION").map(|_| "Fusion".to_string()));
     let style = *STYLE.get_or_init(|| theme::Style::choose(cfg!(target_os = "linux"), desktop_colors, forced.as_deref()));
-    let code = unsafe { lootingglass_qt_main(style == theme::Style::Breeze) };
+    let snapshot = std::env::var_os("LOOTINGGLASS_SNAPSHOT").is_some();
+    let renderer = renderer::Renderer::choose(cfg!(target_os = "linux"), snapshot, renderer::Renderer::user_choice());
+    log::info!("drawing with {renderer:?}");
+    // SAFETY: `lootingglass_qt_main` (cpp/main.cpp) takes two plain bools and is called once,
+    // from the main thread, before any Qt object exists, as QApplication requires.
+    let code = unsafe { lootingglass_qt_main(style == theme::Style::Breeze, renderer == renderer::Renderer::Software) };
     std::process::exit(code);
 }
