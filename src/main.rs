@@ -143,6 +143,12 @@ pub fn start_background() {
     });
 }
 
+/// A dev run (`LOOTINGGLASS_DEMO`, `_SNAPSHOT` or `_MEASURE`): it price checks a file, not the
+/// game, and runs next to the copy in the tray.
+pub fn dev_run() -> bool {
+    ["LOOTINGGLASS_DEMO", "LOOTINGGLASS_SNAPSHOT", "LOOTINGGLASS_MEASURE"].iter().any(|v| std::env::var_os(v).is_some())
+}
+
 /// The item text in the file a dev aid's variable names, if it's set and readable.
 fn dev_item_text(var: &str) -> Option<String> {
     let path = std::env::var_os(var)?;
@@ -405,9 +411,9 @@ pub fn instance_dir() -> Option<std::path::PathBuf> {
 /// Holds an exclusive lock on `instance.lock` for the life of the process, so a second copy
 /// (autostart plus a manual start, say) exits instead of fighting the first for the hotkey.
 /// The OS drops the lock when the process ends, crashes included. Returns false if another
-/// copy holds it. Dev runs (`LOOTINGGLASS_DEMO`/`_SNAPSHOT`/`_MEASURE`) skip the check.
+/// copy holds it. Dev runs skip the check.
 fn single_instance() -> bool {
-    if ["LOOTINGGLASS_DEMO", "LOOTINGGLASS_SNAPSHOT", "LOOTINGGLASS_MEASURE"].iter().any(|v| std::env::var_os(v).is_some()) {
+    if dev_run() {
         return true;
     }
     let Some(dir) = instance_dir() else {
