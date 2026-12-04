@@ -53,7 +53,7 @@ const SHORTCUT_DEFS: &[ShortcutDef] = &[
     },
     ShortcutDef {
         id: "currency",
-        description: "Open currency prices and exchange routes",
+        description: "Show currency exchange prices",
         event: Event::OpenCurrency,
         preferred_trigger: Some("CTRL+SHIFT+D"),
     },

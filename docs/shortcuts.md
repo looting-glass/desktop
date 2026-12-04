@@ -6,7 +6,7 @@
 | Switch between PoE 1 and PoE 2 | unassigned | `toggle-game` |
 | Open settings | unassigned | `settings` |
 | Open manual price check | unassigned | `manual-check` |
-| Open currency prices and exchange routes | Ctrl+Shift+D | `currency` |
+| Show currency exchange prices | Ctrl+Shift+D | `currency` |
 | Hide overlay | unassigned | `hide-overlay` |
 | Open hovered item on poedb or the wiki | unassigned | `item-info` |
 
