@@ -42,7 +42,15 @@ impl Price {
                 _ => format!("{} {small}", number::short(s)),
             })
         };
-        let main = format!("≈ {}", show(1.0)?);
+        // The currency prices are counted in says what a divine costs in it instead: an exalted
+        // orb "≈ 1.00 exalted" says nothing.
+        let main = match self.values.get("divine").filter(|d| **d > 0.0) {
+            // Worth one of itself, give or take rounding when poe.ninja counts in another currency.
+            Some(d) if self.values.get(small).is_some_and(|v| (v - 1.0).abs() < 0.01) => {
+                format!("{} {small} per divine", number::short(1.0 / d))
+            }
+            _ => format!("≈ {}", show(1.0)?),
+        };
         let arrow = if self.change >= 0.0 { "▲" } else { "▼" };
         let mut detail = format!("{arrow} {:.0}% (7d)", self.change.abs());
         if let Some(n) = stack.filter(|n| *n > 1) {
@@ -165,6 +173,14 @@ mod tests {
         let (main, detail) = block(lookup(Game::Poe1, "Standard", "Divine Orb", Some(10), "test")).unwrap();
         assert_eq!(main, "≈ 1.00 divine · 182 chaos");
         assert_eq!(detail, "▲ 2% (7d) · stack of 10: 10.0 divine · 1820 chaos");
+    }
+
+    #[test]
+    fn the_counting_currency_says_what_a_divine_costs() {
+        let (main, _) = block(lookup(Game::Poe2, "Standard", "Exalted Orb", None, "test")).unwrap();
+        assert_eq!(main, "400 exalted per divine");
+        let (main, _) = block(lookup(Game::Poe1, "Standard", "Chaos Orb", None, "test")).unwrap();
+        assert_eq!(main, "182 chaos per divine");
     }
 
     #[test]

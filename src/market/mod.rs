@@ -18,7 +18,7 @@ use crate::exchange::{self, PairOffers};
 use crate::number;
 use anyhow::Result;
 use history::TradeHour;
-use route::NoRoute;
+use route::{NoRoute, Rates, Worth};
 use serde::Serialize;
 
 /// Where the window looks: the game and league it prices for, the listing status to check
@@ -43,7 +43,7 @@ impl Scope {
 }
 
 /// An item the window offers to pick.
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
 pub struct Item {
     /// The exchange history's id.
     pub id: String,
@@ -53,6 +53,9 @@ pub struct Item {
     /// poe.ninja's price ("≈ 1.20 divine · 257 chaos") and 7-day change, or "" when unknown.
     pub price: String,
     pub change: String,
+    /// Its going price in divine (poe.ninja), for telling a misleading hour from a real rate.
+    #[serde(skip)]
+    pub worth: Option<f64>,
 }
 
 /// The items traded in the league's latest hour on the exchange that have a name, most traded
@@ -70,9 +73,10 @@ fn listed(trades: &TradeHour, game: Game, prices: &crate::ninja::Table) -> Vec<I
             let name = names::name(game, id)?;
             let price = prices.get(&name.to_lowercase());
             let (shown, change) = price.and_then(|p| p.describe(game, None)).unwrap_or_default();
-            let worth = trades.volume(id) * price.and_then(|p| p.divine()).unwrap_or(0.0);
+            let worth = price.and_then(|p| p.divine());
+            let traded = trades.volume(id) * worth.unwrap_or(0.0);
             let icon = price.and_then(|p| p.icon.clone()).unwrap_or_default();
-            Some((worth, Item { id: id.to_string(), name: name.to_string(), icon, price: shown, change }))
+            Some((traded, Item { id: id.to_string(), name: name.to_string(), icon, price: shown, change, worth }))
         })
         .collect();
     items.sort_by(|(a, x), (b, y)| b.total_cmp(a).then_with(|| x.name.cmp(&y.name)));
@@ -120,7 +124,8 @@ pub async fn convert(scope: &Scope, items: &[Item], have: &str, want: &str, amou
 
 fn converted(scope: &Scope, trades: &TradeHour, items: &[Item], have: &str, want: &str, amount: f64) -> Converted {
     let rates = rates(trades.hour, &chrono::Local);
-    match route::convert(trades, have, want, amount) {
+    let worth: Worth = items.iter().filter_map(|i| Some((i.id.clone(), i.worth?))).collect();
+    match route::convert(Rates { trades, worth: &worth }, have, want, amount) {
         Ok(conversion) => {
             let points = |route: Option<&Route>| route.map_or_else(Vec::new, |r| route_points(scope, items, r));
             let better_title = conversion.better().map_or_else(String::new, |better| {
@@ -175,6 +180,7 @@ fn note(why: NoRoute) -> &'static str {
         NoRoute::SameItem => "Pick two different items.",
         NoRoute::NoAmount => "Enter how many you have.",
         NoRoute::NotEnoughTraded => "Not enough of these traded in the last hour for that amount.",
+        NoRoute::OffPrice => "The last hour's trades of these were far off their going price, so they don't tell what you'd get.",
         NoRoute::NeverTraded => "Nobody traded these two in the last hour, directly or through one other currency.",
     }
 }
@@ -268,13 +274,7 @@ mod tests {
 
     #[test]
     fn route_points_take_their_icons_from_the_listed_items() {
-        let listed = |id: &str, icon: &str| Item {
-            id: id.into(),
-            name: String::new(),
-            icon: icon.into(),
-            price: String::new(),
-            change: String::new(),
-        };
+        let listed = |id: &str, icon: &str| Item { id: id.into(), icon: icon.into(), ..Item::default() };
         let items = [listed(EXALTED, "ex.png"), listed(CHAOS, "chaos.png")];
         let c = block(convert(&scope(Game::Poe2), &items, EXALTED, DIVINE, 300.0)).unwrap();
         let icons: Vec<_> = c.view.better.iter().map(|p| p.icon.as_str()).collect();

@@ -23,7 +23,7 @@ mod tests {
     use super::*;
 
     fn item(id: &str, name: &str) -> Item {
-        Item { id: id.into(), name: name.into(), icon: String::new(), price: String::new(), change: String::new() }
+        Item { id: id.into(), name: name.into(), ..Item::default() }
     }
 
     #[test]

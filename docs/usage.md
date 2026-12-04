@@ -78,8 +78,9 @@ way to trade one into another. Click the tray icon or press Ctrl+Shift+D (see
 - **You want.** Pick a second item to see what your amount trades for. When going through one
   currency in between gets at least 2% more, that route is shown on top, highlighted with how
   much more it gets (exalted into divine through chaos can beat exalted into divine, for
-  example), and the direct trade below it. A step only counts when it traded at least the
-  amount you'd bring to it, so a thin market doesn't show a rate you couldn't get.
+  example), and the direct trade below it. A step only counts when your amount is a small
+  share of what traded in that hour, and when its rate is close to the items' going price on
+  poe.ninja, so a few odd trades in a thin market don't show a rate you couldn't get.
 - **Pinned trades.** *Pin trade* keeps the pair in the sidebar, for the trades you check often:
   click one to fill both fields, or its × (or *Unpin*) to remove it. Pins are kept per game.
 - **Check on the exchange.** The rates are the average of the trades on the in-game Currency
