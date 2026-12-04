@@ -80,20 +80,22 @@ pub fn mark(mark: Mark) {
 /// Memory of this process, in kilobytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 struct Memory {
-    /// Proportional set size: private memory plus a fair share of shared libraries.
-    pss_kb: u64,
-    /// Memory no other process shares.
+    /// All the memory it uses: on Linux the proportional set size (private memory plus a fair
+    /// share of shared libraries), on Windows the working set.
+    total_kb: u64,
+    /// Memory no other process shares (on Windows, its private bytes).
     private_kb: u64,
 }
 
 /// Reads `/proc/<pid>/smaps_rollup` (Linux). None if a field is missing.
+#[cfg(any(target_os = "linux", test))]
 fn parse_smaps_rollup(text: &str) -> Option<Memory> {
     let field = |name: &str| -> Option<u64> {
         text.lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
             .and_then(|rest| rest.split_whitespace().next()?.parse().ok())
     };
-    Some(Memory { pss_kb: field("Pss")?, private_kb: field("Private_Clean")? + field("Private_Dirty")? })
+    Some(Memory { total_kb: field("Pss")?, private_kb: field("Private_Clean")? + field("Private_Dirty")? })
 }
 
 /// This process's memory now.
@@ -102,10 +104,24 @@ fn sample() -> Option<Memory> {
     std::fs::read_to_string("/proc/self/smaps_rollup").ok().as_deref().and_then(parse_smaps_rollup)
 }
 
-/// Only Linux's memory is read so far; elsewhere only the timings are measured.
-#[cfg(not(target_os = "linux"))]
+/// This process's memory now.
+#[cfg(windows)]
 fn sample() -> Option<Memory> {
-    None
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+    // SAFETY: PROCESS_MEMORY_COUNTERS_EX is plain integers, for which all zeroes is valid.
+    let mut counters: PROCESS_MEMORY_COUNTERS_EX = unsafe { std::mem::zeroed() };
+    counters.cb = size;
+    // SAFETY: `counters` is a writable PROCESS_MEMORY_COUNTERS_EX of the `size` we pass, which
+    // the API accepts in place of the plain struct; GetCurrentProcess returns a pseudo handle
+    // that needs no closing.
+    let read = unsafe {
+        K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut counters).cast::<PROCESS_MEMORY_COUNTERS>(), size)
+    };
+    (read != 0).then(|| Memory { total_kb: counters.WorkingSetSize as u64 / 1024, private_kb: counters.PrivateUsage as u64 / 1024 })
 }
 
 /// One run's results.
@@ -193,7 +209,7 @@ Referenced:       141220 kB
 
     #[test]
     fn reads_pss_and_private_memory() {
-        assert_eq!(parse_smaps_rollup(ROLLUP), Some(Memory { pss_kb: 70144, private_kb: 44488 }));
+        assert_eq!(parse_smaps_rollup(ROLLUP), Some(Memory { total_kb: 70144, private_kb: 44488 }));
     }
 
     #[test]

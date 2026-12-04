@@ -67,7 +67,13 @@ Each run settles, price checks `dev/boots.txt`, hides the overlay again, and rep
 - the time from the price check to the overlay's first frame, and to its first frame with the
   result. It starts with the item text in hand, as after the game copied it: copying from the
   game takes as long as the game does, and a measuring run has no game;
-- memory (PSS and private) idle, with the overlay open, and after it's hidden. Linux only.
+- memory idle, with the overlay open, and after it's hidden: total (PSS on Linux, the working set
+  on Windows) and private.
+
+`--offscreen` draws into memory instead of on the screen (Linux): no windows appear, so it can
+run while you work, but memory leaves out what the compositor holds for the windows. It suits
+comparing two builds; the numbers for the docs come from runs on the screen. CI's Windows job
+runs the script on every pull request and puts the table in the run's summary.
 
 The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints

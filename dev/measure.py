@@ -1,7 +1,7 @@
 """Measures Looting Glass's memory and speed: builds the release binary, runs its measuring
 sequence (LOOTINGGLASS_MEASURE, see src/measure.rs) a few times with mock replies, and prints
-the medians as a Markdown table for a PR or the docs. Memory is measured on Linux only; the
-timings everywhere.
+the medians as a Markdown table for a PR or the docs. "Total" memory is PSS on Linux and the
+working set on Windows.
 
     python3 dev/measure.py [--runs 5] [--item dev/boots.txt]
 
@@ -27,16 +27,16 @@ ROWS = [
     ("Start-up", "startup_ms", None),
     ("Price check to overlay drawn", "shown_ms", None),
     ("Price check to result drawn", "result_ms", None),
-    ("Idle in the tray: PSS", "idle", "pss_kb"),
+    ("Idle in the tray: total", "idle", "total_kb"),
     ("Idle in the tray: private", "idle", "private_kb"),
-    ("Overlay open: PSS", "overlay_open", "pss_kb"),
+    ("Overlay open: total", "overlay_open", "total_kb"),
     ("Overlay open: private", "overlay_open", "private_kb"),
-    ("Overlay hidden again: PSS", "hidden", "pss_kb"),
+    ("Overlay hidden again: total", "hidden", "total_kb"),
     ("Overlay hidden again: private", "hidden", "private_kb"),
 ]
 
 
-def run_once(item: str) -> dict:
+def run_once(item: str, offscreen: bool) -> dict:
     with tempfile.TemporaryDirectory() as home:
         env = dict(
             os.environ,
@@ -45,6 +45,9 @@ def run_once(item: str) -> dict:
             XDG_CONFIG_HOME=os.path.join(home, "config"),
             XDG_STATE_HOME=os.path.join(home, "state"),
         )
+        if offscreen:
+            # Qt draws into memory, with no windows on the screen and no compositor buffers.
+            env.update(QT_QPA_PLATFORM="offscreen", LOOTINGGLASS_ALLOW_X11="1")
         try:
             out = subprocess.run([BINARY], env=env, cwd=REPO, capture_output=True, text=True, timeout=120)
         except subprocess.TimeoutExpired as e:
@@ -71,13 +74,14 @@ def main() -> None:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("--runs", type=int, default=5)
     args.add_argument("--item", default="dev/boots.txt")
+    args.add_argument("--offscreen", action="store_true", help="no windows on the screen (Linux)")
     opts = args.parse_args()
 
     subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=REPO, check=True)
-    reports = [run_once(opts.item) for _ in range(opts.runs)]
+    reports = [run_once(opts.item, opts.offscreen) for _ in range(opts.runs)]
 
     print(f"{platform.system()} {platform.release()}, {os.environ.get('XDG_CURRENT_DESKTOP', '?')}, "
-          f"release build, mock replies, median of {opts.runs} runs\n")
+          f"release build, mock replies{', off-screen' if opts.offscreen else ''}, median of {opts.runs} runs\n")
     print("| Measure | Value |\n|---|---|")
     for label, key, field in ROWS:
         values = [v for r in reports if (v := value(r, key, field)) is not None]
