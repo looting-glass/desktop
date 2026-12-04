@@ -61,13 +61,16 @@ python3 dev/measure.py
 ```
 
 It builds the release binary and runs it a few times with mock replies and default settings.
-Each run settles, price checks `dev/boots.txt`, hides the overlay again, and reports:
+Each run settles, price checks `dev/boots.txt`, hides the overlay again, opens Settings, and
+reports:
 
-- start-up time, until the windows, tray and desktop integration are ready;
+- start-up time, until the overlay, tray and desktop integration are ready;
 - the time from the price check to the overlay's first frame, and to its first frame with the
   result. It starts with the item text in hand, as after the game copied it: copying from the
   game takes as long as the game does, and a measuring run has no game;
-- memory (PSS and private) idle, with the overlay open, and after it's hidden. Linux only.
+- memory (PSS and private) idle, with the overlay open, and after it's hidden (Linux only);
+- the time from opening Settings to its first frame. Settings and the manual check are created
+  the first time they're opened, so this is the first open's time.
 
 The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints

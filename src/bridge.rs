@@ -100,7 +100,8 @@ pub mod qobject {
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         fn mark_map_mod(self: &Backend, mod_template: &QString, level: &QString);
-        /// The overlay reached a point a measuring run waits for: "shown", "result" or "hidden".
+        /// A window reached a point a measuring run waits for: "shown", "result", "hidden" or
+        /// "settings".
         #[qinvokable]
         fn measure_mark(self: &Backend, mark: &QString);
 

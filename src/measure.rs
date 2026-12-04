@@ -1,12 +1,9 @@
 //! Dev aid: `LOOTINGGLASS_MEASURE=<item.txt>` measures memory and speed, for #85 and the numbers
 //! in the docs. The app runs one fixed sequence on itself: settle, sample memory idle, price
 //! check the item, time the overlay's first frame and its first frame with the result, sample
-//! with the overlay open, hide it, wait until QML says it's hidden, sample again. It prints the
-//! results as one `measure: {json}` line and exits. `dev/measure.py` runs it and sums it up.
-//!
-//! Measuring from inside is what makes "hidden" certain: the overlay reports its own frames and
-//! its own hiding, rather than a script guessing from outside. A frame is reported when Qt has
-//! handed it to the compositor, which shows it on its next refresh.
+//! with the overlay open, hide it, wait until QML says it's hidden, sample again, then time
+//! opening Settings until its first frame. It prints the results as one `measure: {json}` line
+//! and exits. `dev/measure.py` runs it and sums it up.
 
 use crate::{Event, send_event};
 use serde::Serialize;
@@ -31,6 +28,8 @@ pub enum Mark {
     Result,
     /// It's no longer visible.
     Hidden,
+    /// The Settings window's first frame after it was opened.
+    Settings,
 }
 
 impl Mark {
@@ -39,6 +38,7 @@ impl Mark {
             "shown" => Some(Mark::Shown),
             "result" => Some(Mark::Result),
             "hidden" => Some(Mark::Hidden),
+            "settings" => Some(Mark::Settings),
             _ => None,
         }
     }
@@ -51,6 +51,7 @@ pub struct Seen {
     shown: bool,
     result: bool,
     hidden: bool,
+    settings: bool,
 }
 
 impl Seen {
@@ -59,6 +60,7 @@ impl Seen {
             Mark::Shown => self.shown = true,
             Mark::Result => self.result = true,
             Mark::Hidden => self.hidden = true,
+            Mark::Settings => self.settings = true,
         }
         self
     }
@@ -68,6 +70,7 @@ impl Seen {
             Mark::Shown => self.shown,
             Mark::Result => self.result,
             Mark::Hidden => self.hidden,
+            Mark::Settings => self.settings,
         }
     }
 }
@@ -133,6 +136,8 @@ pub struct Report {
     pub result_ms: u128,
     pub overlay_open: Option<Memory>,
     pub hidden: Option<Memory>,
+    /// From asking for Settings to its first frame.
+    pub settings_ms: u128,
 }
 
 /// Forget the marks seen so far, before an action whose marks the sequence waits for.
@@ -144,7 +149,7 @@ async fn reached(mark: Mark) -> Result<(), String> {
     let mut seen = SEEN.subscribe();
     match tokio::time::timeout(REPORT_TIMEOUT, seen.wait_for(|s| s.has(mark))).await {
         Ok(Ok(_)) => Ok(()),
-        _ => Err(format!("the overlay never reported {mark:?} (did the price check fail?)")),
+        _ => Err(format!("no window reported {mark:?} within {REPORT_TIMEOUT:?}")),
     }
 }
 
@@ -171,18 +176,26 @@ pub async fn run(item: String) {
         reached(Mark::Hidden).await?;
         tokio::time::sleep(SETTLE).await;
         let hidden = sample();
-        Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden })
+        clear_marks();
+        let opened = Instant::now();
+        send_event(Event::OpenSettings);
+        reached(Mark::Settings).await?;
+        let settings_ms = opened.elapsed().as_millis();
+        Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms })
     };
-    match report.await {
+    let code = match report.await {
         Ok(report) => {
             println!("measure: {}", serde_json::to_string(&report).expect("a report serializes"));
-            std::process::exit(0);
+            0
         }
         Err(e) => {
             eprintln!("measure failed: {e}");
-            std::process::exit(1);
+            1
         }
-    }
+    };
+    // Exit on the Qt thread: from this one, Qt's timers and windows are torn down from the wrong
+    // thread, which can crash on the way out.
+    crate::bridge::ui(move |_| std::process::exit(code));
 }
 
 #[cfg(test)]
@@ -216,6 +229,7 @@ Referenced:       141220 kB
     fn marks_by_name() {
         assert_eq!(Mark::from_name("shown"), Some(Mark::Shown));
         assert_eq!(Mark::from_name("hidden"), Some(Mark::Hidden));
+        assert_eq!(Mark::from_name("settings"), Some(Mark::Settings));
         assert_eq!(Mark::from_name("open"), None);
     }
 

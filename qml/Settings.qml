@@ -16,6 +16,15 @@ ApplicationWindow {
 
     property var cfg: ({})
     AppTheme { id: theme; target: win.palette }
+
+    // LOOTINGGLASS_MEASURE: report the first frame after the window opens (`measure.rs`).
+    property bool measuredShown: false
+    onFrameSwapped: {
+        if (Backend.measuring && visible && !measuredShown) {
+            measuredShown = true
+            Backend.measureMark("settings")
+        }
+    }
     readonly property var statuses: ["online", "any", "securable"]
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined
@@ -133,6 +142,7 @@ ApplicationWindow {
         if (reopening) return
         if (visible) {
             Backend.shortcutError = ""
+            measuredShown = false
             load()
         } else {
             Backend.blockShortcuts(false)

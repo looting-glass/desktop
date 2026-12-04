@@ -33,6 +33,7 @@ ROWS = [
     ("Overlay open: private", "overlay_open", "private_kb"),
     ("Overlay hidden again: PSS", "hidden", "pss_kb"),
     ("Overlay hidden again: private", "hidden", "private_kb"),
+    ("Opening Settings", "settings_ms", None),
 ]
 
 

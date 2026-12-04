@@ -811,7 +811,7 @@ Window {
                         font.underline: updateHover.hovered
                         color: win.accent
                         HoverHandler { id: updateHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: settings.showAbout() }
+                        TapHandler { onTapped: settings.window().showAbout() }
                     }
                 }
             }
@@ -844,14 +844,14 @@ Window {
         }
     }
 
-    Settings {
+    LazyWindow {
         id: settings
-        transientParent: null
+        sourceComponent: Settings { transientParent: null }
     }
 
-    ManualCheck {
+    LazyWindow {
         id: manual
-        transientParent: null
+        sourceComponent: ManualCheck { transientParent: null }
     }
 
     // Dev aid (LOOTINGGLASS_SNAPSHOT): render the overlay, then the settings window, to PNGs with
@@ -866,15 +866,15 @@ Window {
             console.warn("snapshot: palette", ["window", "windowText", "base", "alternateBase", "text",
                 "button", "buttonText", "highlight", "highlightedText", "mid", "light", "dark",
                 "midlight", "shadow", "placeholderText"].map(r => r + "=" + pal[r]).join(" "))
-            settings.show()
+            settings.window().show()
             settingsSnap.start()
-            manual.snapshot(Backend.snapshotDir)
+            manual.window().snapshot(Backend.snapshotDir)
         })
     }
     Timer {
         id: settingsSnap
         interval: 2500
-        onTriggered: settings.snapshot(Backend.snapshotDir)
+        onTriggered: settings.window().snapshot(Backend.snapshotDir)
     }
     Connections {
         target: Backend
@@ -886,12 +886,13 @@ Window {
     Connections {
         target: Backend
         function onOpenManual() {
-            manual.show()
-            manual.raise()
-            manual.requestActivate()
+            const w = manual.window()
+            w.show()
+            w.raise()
+            w.requestActivate()
         }
-        function onOpenSettings() { settings.bringToFront() }
-        function onOpenAbout() { settings.showAbout() }
+        function onOpenSettings() { settings.window().bringToFront() }
+        function onOpenAbout() { settings.window().showAbout() }
         function onOpenUrl(url) { Qt.openUrlExternally(url) }
     }
 }
