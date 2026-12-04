@@ -718,14 +718,14 @@ mod tests {
         let s = spec_for(sample, Game::Poe2);
         let dmg = filter(&s, "increased Damage");
         assert_eq!((dmg.tier, dmg.range.as_deref()), (Some(4), Some("65–74")));
-        assert_eq!((dmg.min, dmg.max), (Some(66.0), Some(82.0)), "tolerance by default: 74 give or take 10%");
+        assert_eq!((dmg.min, dmg.max), (Some(59.0), Some(89.0)), "tolerance by default: 74 give or take 20%");
         assert_eq!(filter(&s, "Minion Skills").range, None, "fixed value");
 
         let mut c = cfg(Game::Poe2);
         c.trade.min_from_tier = true;
         let s = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
         let dmg = filter(&s, "increased Damage");
-        assert_eq!((dmg.min, dmg.max), (Some(65.0), Some(82.0)), "bottom of the tier's range, max as before");
+        assert_eq!((dmg.min, dmg.max), (Some(65.0), Some(89.0)), "bottom of the tier's range, max as before");
         assert_eq!(filter(&s, "Minion Skills").min, Some(3.0), "no range: tolerance as before");
     }
 
@@ -796,10 +796,10 @@ mod tests {
         for off in ["+52 to maximum Life", "Cold Resistance", "Lightning Resistance", "Dexterity"] {
             assert!(!filter(&s, off).enabled, "{off} should start unchecked");
         }
-        // The roll give or take the 10% default tolerance, widened to whole numbers.
+        // The roll give or take the 20% default tolerance, widened to whole numbers.
         let bounds = |label| { let f = filter(&s, label); (f.min, f.max) };
-        assert_eq!(bounds("+52 to maximum Life"), (Some(46.0), Some(58.0)));
-        assert_eq!(bounds("total Elemental Resistance"), (Some(49.0), Some(61.0)));
+        assert_eq!(bounds("+52 to maximum Life"), (Some(41.0), Some(63.0)));
+        assert_eq!(bounds("total Elemental Resistance"), (Some(44.0), Some(66.0)));
     }
 
     fn pseudos(s: &Spec) -> Vec<(&str, &str, bool)> {
@@ -836,7 +836,7 @@ mod tests {
             ("pseudo.pseudo_total_life", "+61 total maximum Life", true),
             ("pseudo.pseudo_total_attributes", "+32 total to Attributes", false),
         ]);
-        assert_eq!(filter(&s, "total Elemental").min, Some(79.0));
+        assert_eq!(filter(&s, "total Elemental").min, Some(70.0));
         assert!(!filter(&s, "all Elemental Resistances").enabled);
     }
 

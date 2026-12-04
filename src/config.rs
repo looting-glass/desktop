@@ -184,7 +184,7 @@ pub struct TradeConfig {
 
 impl Default for TradeConfig {
     fn default() -> Self {
-        Self { status: "online".into(), stat_tolerance: 10, min_from_tier: false, max_results: 20 }
+        Self { status: "online".into(), stat_tolerance: 20, min_from_tier: false, max_results: 20 }
     }
 }
 
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(c.game, Game::Poe2);
         assert_eq!(c.league(), "Dawn");
         assert_eq!(c.poe1.league, "Standard");
-        assert_eq!(c.trade.stat_tolerance, 10);
+        assert_eq!(c.trade.stat_tolerance, 20);
         assert!(!c.trade.min_from_tier);
         assert_eq!(c.overlay.width, 380);
         assert!(c.updates.check);
