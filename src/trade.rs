@@ -97,6 +97,9 @@ impl CorruptedSearch {
         }
     }
 
+    const ALL: [Self; 3] = [Self::Any, Self::No, Self::Yes];
+
+    /// How the overlay shows it and the spec JSON stores it.
     pub fn name(self) -> &'static str {
         match self {
             Self::Any => "any",
@@ -116,7 +119,7 @@ impl std::str::FromStr for CorruptedSearch {
     type Err = anyhow::Error;
 
     fn from_str(name: &str) -> Result<Self> {
-        [Self::Any, Self::No, Self::Yes]
+        Self::ALL
             .into_iter()
             .find(|s| s.name() == name)
             .with_context(|| format!("no corrupted search named {name:?}"))
@@ -302,8 +305,11 @@ fn category(class: &str) -> Option<&'static str> {
 /// side, widened to whole numbers (74 at 10% is 66–82). None for a value of zero or less, which
 /// has nothing to bound.
 fn span(value: f64, tolerance: u32) -> Option<(f64, f64)> {
-    let t = tolerance as f64 / 100.0;
-    (value > 0.0).then(|| ((value * (1.0 - t)).floor(), (value * (1.0 + t)).ceil()))
+    // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
+    // 55.000000000000007 and would round up to 56.
+    let percent = |p: f64| value * p / 100.0;
+    let t = tolerance as f64;
+    (value > 0.0).then(|| (percent(100.0 - t).floor(), percent(100.0 + t).ceil()))
 }
 
 /// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
@@ -727,6 +733,9 @@ mod tests {
     fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
         assert_eq!(span(74.0, 10), Some((66.0, 82.0)));
         assert_eq!(span(5.0, 10), Some((4.0, 6.0)), "small rolls still get a span");
+        assert_eq!(span(50.0, 10), Some((45.0, 55.0)), "exact products stay exact");
+        assert_eq!(span(100.0, 10), Some((90.0, 110.0)));
+        assert_eq!(span(90.0, 30), Some((63.0, 117.0)));
         assert_eq!(span(52.0, 0), Some((52.0, 52.0)), "no tolerance: the exact roll");
         assert_eq!(span(0.0, 10), None);
         assert_eq!(span(-12.0, 10), None, "nothing to bound");

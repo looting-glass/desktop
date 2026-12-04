@@ -504,7 +504,7 @@ Window {
                 // Filters carry no checkbox, so say once what clicking them does.
                 Label {
                     visible: win.hasSpec && win.expanded
-                    text: "Click a filter to include it in the search."
+                    text: "Click a row to include it in the search."
                     font.pointSize: 8
                     color: theme.faintText
                     wrapMode: Text.Wrap
