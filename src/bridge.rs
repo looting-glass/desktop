@@ -35,6 +35,8 @@ pub mod qobject {
         #[qproperty(i32, overlay_max_height)]
         #[qproperty(QString, snapshot_dir)]
         #[qproperty(QString, demo_text)]
+        /// A `LOOTINGGLASS_MEASURE` run: the overlay reports its frames and hiding.
+        #[qproperty(bool, measuring)]
         #[qproperty(QString, trade_url)]
         #[qproperty(QString, info_url)]
         #[qproperty(QString, info_label)]
@@ -98,6 +100,10 @@ pub mod qobject {
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         fn mark_map_mod(self: &Backend, mod_template: &QString, level: &QString);
+        /// A window reached a point a measuring run waits for: "shown", "result", "hidden",
+        /// "settings" or "manual".
+        #[qinvokable]
+        fn measure_mark(self: &Backend, mark: &QString);
 
         #[qinvokable]
         fn open_settings_window(self: Pin<&mut Backend>);
@@ -106,13 +112,15 @@ pub mod qobject {
         #[qinvokable]
         fn place_overlay(self: Pin<&mut Backend>, corner: &QPointF, screen: &QSizeF);
         #[qinvokable]
-        fn overlay_left_edge(self: &Backend, side: i32, margin_side: i32, width: i32, screen: &QSizeF) -> i32;
+        fn overlay_corner(self: &Backend, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF;
         #[qinvokable]
         fn overlay_height_limit(self: &Backend, top: i32, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn dragged_height(self: &Backend, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32;
+        #[qinvokable]
+        fn next_corrupted_search(self: &Backend, searched: &QString) -> QString;
         #[qinvokable]
         fn check_updates(self: &Backend);
         #[qinvokable]
@@ -141,6 +149,7 @@ pub mod qobject {
 
 use crate::config::{Config, Game};
 use crate::theme::{self, Theme};
+use crate::trade::CorruptedSearch;
 use crate::{Event, config, placement, rt, send_event};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QPointF, QSizeF, QString};
@@ -167,6 +176,7 @@ pub struct BackendRust {
     overlay_max_height: i32,
     snapshot_dir: QString,
     demo_text: QString,
+    measuring: bool,
     trade_url: QString,
     info_url: QString,
     info_label: QString,
@@ -263,13 +273,14 @@ fn config_values(cfg: &Config) -> impl FnOnce(Pin<&mut qobject::Backend>) + Send
 impl cxx_qt::Initialize for qobject::Backend {
     fn initialize(mut self: Pin<&mut Self>) {
         // Dev aid: LOOTINGGLASS_SNAPSHOT=<dir> makes QML save overlay/settings screenshots there.
-        if let Ok(dir) = std::env::var("LOOTINGGLASS_SNAPSHOT") {
+        if let Ok(dir) = std::env::var(crate::dev::SNAPSHOT) {
             self.as_mut().set_snapshot_dir(q(dir));
             // Sample text for the manual check window screenshot.
-            if let Some(t) = std::env::var_os("LOOTINGGLASS_DEMO").and_then(|p| std::fs::read_to_string(p).ok()) {
+            if let Some(t) = crate::dev::item_text(crate::dev::DEMO) {
                 self.as_mut().set_demo_text(q(t));
             }
         }
+        self.as_mut().set_measuring(crate::dev::is_set(crate::dev::MEASURE));
         self.as_mut().set_version(q(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));
@@ -411,9 +422,11 @@ impl qobject::Backend {
     // The next two take everything they depend on as arguments, so QML bindings on them follow
     // changes to any of it.
 
-    /// Where the overlay's left edge is on a monitor of the given size.
-    fn overlay_left_edge(&self, side: i32, margin_side: i32, width: i32, screen: &QSizeF) -> i32 {
-        placement::left_edge(margin_side, config::Side::from_index(side), to_screen(screen), width)
+    /// Where the overlay's top-left corner is on a monitor of the given size.
+    fn overlay_corner(&self, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF {
+        let margins = placement::Margins { top: margin_top, side: margin_side };
+        let (x, y) = placement::corner(margins, config::Side::from_index(side), to_screen(screen), width);
+        QPointF::new(x.into(), y.into())
     }
 
     /// The tallest the overlay may be with its top `top` pixels down the monitor.
@@ -429,6 +442,13 @@ impl qobject::Backend {
     /// The overlay's height for its bottom edge dragged `dy` pixels, from `height` at `y`.
     fn dragged_height(&self, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32 {
         placement::dragged_height(y, height, dy, to_screen(screen))
+    }
+
+    /// The corrupted state to search after `searched` ("any", "no" or "yes") when its option is
+    /// clicked.
+    fn next_corrupted_search(&self, searched: &QString) -> QString {
+        let searched: CorruptedSearch = searched.to_string().parse().expect("the overlay shows a CorruptedSearch name");
+        q(searched.next().name())
     }
 
     /// Manual check: validate pasted text, then price check it like a hotkey copy.
@@ -476,6 +496,13 @@ impl qobject::Backend {
 
     fn search(&self, spec: &QString) {
         send_event(Event::Search(spec.to_string()));
+    }
+
+    fn measure_mark(&self, mark: &QString) {
+        match crate::measure::Mark::from_name(&mark.to_string()) {
+            Some(mark) => crate::measure::mark(mark),
+            None => log::error!("measure: unknown mark {mark}"),
+        }
     }
 }
 

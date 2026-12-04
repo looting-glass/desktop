@@ -13,6 +13,7 @@ ApplicationWindow {
     minimumHeight: 340
     visible: false
     AppTheme { id: theme; target: win.palette }
+    FirstFrameMark { window: win; mark: "manual" }
 
     function check() {
         const err = Backend.checkText(input.text)

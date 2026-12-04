@@ -29,7 +29,7 @@ QtObject {
     function begin(dragged, mouse) {
         area = dragged
         moving = false
-        start = Qt.rect(window.cardX, window.marginTop, window.overlayWidth, window.overlayHeight)
+        start = Qt.rect(window.cardX, window.cardY, window.overlayWidth, window.overlayHeight)
         press = cursor = onMonitor(dragged, mouse)
     }
 

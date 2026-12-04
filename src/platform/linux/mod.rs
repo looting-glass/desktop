@@ -11,7 +11,7 @@ mod facts;
 #[cfg(test)]
 mod fixtures;
 mod focus;
-mod hyprctl;
+mod hyprland;
 mod keys;
 mod notify;
 mod overlay;
@@ -64,7 +64,11 @@ async fn selection() -> &'static Selection {
 
 pub async fn init() {
     register_app().await;
-    if let Ok(keys) = selection().await.keys {
+    // A dev run never copies from the game, and warming up would ask for the remote desktop
+    // portal's permission on every run.
+    if let Ok(keys) = selection().await.keys
+        && !crate::dev::dev_run()
+    {
         keys.warm_up();
     }
 }

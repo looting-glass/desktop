@@ -22,7 +22,7 @@ const KEY_GAP: Duration = Duration::from_millis(25);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeySender {
-    /// Hyprland's `sendshortcut` dispatcher, aimed at the game window itself.
+    /// Hyprland's `send_shortcut` dispatcher, aimed at the game window itself.
     Hyprctl,
     /// The RemoteDesktop portal's virtual keyboard (KDE, GNOME), typing into the focused window.
     RemoteDesktop,

@@ -42,13 +42,24 @@ change them in either place.
 > dispatchers and portal, but nobody has run it on Hyprland yet. Bug reports and fixes are very
 > welcome.
 
-Hyprland doesn't let apps choose their own keys, so bind them in `hyprland.conf`, using the ids
-from the table above:
+Hyprland doesn't let apps choose their own keys, so bind them in its config, using the ids from
+the table above. *Settings → Shortcuts* shows the lines for the config your Hyprland runs. In
+`hyprland.lua` (Hyprland 0.55 and later):
+
+```lua
+hl.bind("CTRL + D", hl.dsp.global("dev.lootingglass.LootingGlass:price-check"))
+hl.bind("F7", hl.dsp.global("dev.lootingglass.LootingGlass:toggle-game"))     -- optional
+```
+
+In `hyprland.conf` (up to Hyprland 0.56):
 
 ```ini
 bind = CTRL, D, global, dev.lootingglass.LootingGlass:price-check
 bind = , F7, global, dev.lootingglass.LootingGlass:toggle-game     # optional
 ```
+
+Looting Glass asks Hyprland which of the two it runs when it starts, so after switching with
+`hyprctl reload full-reset`, restart Looting Glass too.
 
 If a bind does nothing, run `hyprctl globalshortcuts` to see the exact names your portal
 registered.

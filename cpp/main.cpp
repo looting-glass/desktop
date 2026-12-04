@@ -20,7 +20,9 @@
 #include <QQmlApplicationEngine>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QRegion>
+#include <QSGRendererInterface>
 #include <QTimer>
 #include <QWindow>
 
@@ -166,19 +168,26 @@ public:
     QNetworkAccessManager *create(QObject *parent) override { return new UserAgentNetwork(parent); }
 };
 
-// Without KDE's Breeze, use Qt Quick's Fusion style: unlike the native Windows controls it
-// draws everything from the palette (the system's, or the theme's), so the overlay follows it
-// consistently. Only the Qt Quick style changes: switching the widget
-// style too would swap the app palette for Fusion's built-in light one.
-static void useFusion()
+// Called from Rust (any thread): end the event loop with exit code `code`, so
+// lootingglass_qt_main returns it.
+extern "C" void lootingglass_qt_quit(int code)
 {
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
-        QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    QMetaObject::invokeMethod(qApp, [code] { QCoreApplication::exit(code); }, Qt::QueuedConnection);
 }
 
-// breeze: use KDE's Breeze style rather than Fusion (theme::Style, chosen in Rust). A
-// QT_QUICK_CONTROLS_STYLE set by the user is left in place either way.
-extern "C" int lootingglass_qt_main(bool breeze)
+// How Qt is set up before the first window opens, decided in Rust (QtStart in src/main.rs,
+// laid out the same).
+struct QtStart {
+    // The Qt Quick style to set (theme::Style): KDE's Breeze, or Fusion, which unlike the native
+    // Windows controls draws everything from the palette, so the windows follow the theme. Only
+    // the Qt Quick style changes: switching the widget style too would swap the app palette for
+    // Fusion's built-in light one. Null leaves a style the user set in place.
+    const char *quickStyle;
+    // Draw with Qt Quick's software renderer rather than the GPU (renderer::Renderer).
+    bool software;
+};
+
+extern "C" int lootingglass_qt_main(const QtStart *start)
 {
     static int argc = 1;
     static char arg0[] = "lootingglass";
@@ -209,10 +218,10 @@ extern "C" int lootingglass_qt_main(bool breeze)
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("dev.lootingglass.LootingGlass"),
                                        QIcon(QStringLiteral(":/lootingglass/icons/lootingglass.svg"))));
     app.setQuitOnLastWindowClosed(false);
-    if (!breeze)
-        useFusion();
-    else if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
-        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+    if (start->quickStyle)
+        QQuickStyle::setStyle(QString::fromUtf8(start->quickStyle));
+    if (start->software)
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 #ifdef LOOTINGGLASS_QT_TRAY
     setupTray(app);
 #endif
@@ -290,7 +299,7 @@ extern "C" int lootingglass_qt_main(bool breeze)
             if (s && w->screen() != s)
                 w->setScreen(s);
             const QRect g = w->screen()->geometry();
-            const QRect placed(g.topLeft() + QPoint(w->property("cardX").toInt(), w->property("marginTop").toInt()),
+            const QRect placed(g.topLeft() + QPoint(w->property("cardX").toInt(), w->property("cardY").toInt()),
                                overlaySize(w));
             if (w->geometry() != placed)
                 w->setGeometry(placed);

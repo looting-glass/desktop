@@ -1,9 +1,10 @@
 # Configuration
 
-Choose *Settings…* in the tray icon's menu to change how Looting Glass searches, where the overlay
-sits and how it looks. The settings are stored as TOML in `~/.config/lootingglass/config.toml`
-(`%APPDATA%\lootingglass\config.toml` on Windows), which you can also edit by hand while Looting
-Glass isn't running. *Settings → About* shows the file's path.
+Choose *Settings…* in the tray icon's menu to change how Looting Glass searches and how it looks.
+The overlay is placed by moving it (see [Price check](usage.md#price-check)). The settings are
+stored as TOML in `~/.config/lootingglass/config.toml` (`%APPDATA%\lootingglass\config.toml` on
+Windows), which you can also edit by hand while Looting Glass isn't running. *Settings → About*
+shows the file's path.
 
 <p>
   <img src="screenshots/settings-game.png" alt="Settings: game and league per game" width="420">
@@ -33,8 +34,8 @@ forum name to the requests Looting Glass sends.
 ```toml
 [trade]
 status = "online"        # "online", "any", or "securable" (PoE 2 instant buyout)
-stat_tolerance = 10      # % below your roll used as the filter minimum
-min_from_tier = false    # with Ctrl+Alt+C item text: minimum = bottom of the mod's tier range
+stat_tolerance = 20      # % below and above your roll used as the filter min and max
+min_from_tier = false    # with Ctrl+Alt+C item text: min = bottom of the mod's tier range (max still uses the tolerance)
 max_results = 20         # listings shown
 ```
 
@@ -52,7 +53,8 @@ pinned = false           # true = stay open when you click the game (close with 
 ```
 
 Moving the overlay (dragging its handle, or the arrow keys on it) and resizing it update these.
-The margins count from the screen's edges, over any panels.
+The margins count from the screen's edges, over any panels. `side` is set only here: it's the
+edge the overlay keeps its distance from, and resizing moves the opposite edge.
 
 ## Appearance
 

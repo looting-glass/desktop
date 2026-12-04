@@ -11,7 +11,7 @@ use super::select::Role;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
-    /// Hyprland's `focuswindow` dispatcher.
+    /// Hyprland's focus dispatcher, through `hyprctl`.
     Hyprctl,
     /// A one-shot KWin script.
     KWinScript,

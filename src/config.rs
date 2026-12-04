@@ -195,7 +195,7 @@ impl Default for ShortcutsConfig {
 pub struct TradeConfig {
     /// Listing status filter: "online", "any" (PoE 2 also supports "securable").
     pub status: String,
-    /// Stat minimums are set to rolled value minus this percentage.
+    /// Stat filters search the rolled value give or take this percentage.
     pub stat_tolerance: u32,
     /// With advanced item text (Ctrl+Alt+C), set a stat's minimum to the bottom of its tier's
     /// roll range instead of applying `stat_tolerance`.
@@ -206,7 +206,7 @@ pub struct TradeConfig {
 
 impl Default for TradeConfig {
     fn default() -> Self {
-        Self { status: "online".into(), stat_tolerance: 10, min_from_tier: false, max_results: 20 }
+        Self { status: "online".into(), stat_tolerance: 20, min_from_tier: false, max_results: 20 }
     }
 }
 
@@ -388,8 +388,10 @@ impl Config {
     }
 
     /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
-    /// the config as it was when it opened, so a currency pinned since then would be lost.
+    /// the config as it was when it opened. The overlay is placed by moving it and currency is
+    /// pinned in its own window, so a move or a pin made while Settings was open would be lost.
     pub fn keep_unedited(&mut self, live: &Config) {
+        self.overlay = live.overlay.clone();
         for g in Game::ALL {
             self.game_cfg_mut(g).currency_pins = live.game_cfg(g).currency_pins.clone();
         }
@@ -441,13 +443,15 @@ mod tests {
     }
 
     #[test]
-    fn saving_settings_keeps_currency_pinned_meanwhile() {
+    fn saving_settings_keeps_pins_and_the_overlay_made_meanwhile() {
         let opened = Config::default();
         let mut live = Config::default();
         live.poe2.currency_pins = vec![CurrencyPin { have: "ex".into(), want: "div".into() }];
+        live.overlay.margin_top = 300;
         let mut saved = Config { contact: "me".into(), ..opened };
         saved.keep_unedited(&live);
         assert_eq!(saved.poe2.currency_pins, live.poe2.currency_pins);
+        assert_eq!(saved.overlay.margin_top, 300);
         assert_eq!(saved.contact, "me", "what the window edits is saved");
     }
 
@@ -457,7 +461,7 @@ mod tests {
         assert_eq!(c.game, Game::Poe2);
         assert_eq!(c.league(), "Dawn");
         assert_eq!(c.poe1.league, "Standard");
-        assert_eq!(c.trade.stat_tolerance, 10);
+        assert_eq!(c.trade.stat_tolerance, 20);
         assert!(!c.trade.min_from_tier);
         assert_eq!(c.overlay.width, 380);
         assert!(c.updates.check);
