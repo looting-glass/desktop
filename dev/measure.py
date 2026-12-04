@@ -1,7 +1,7 @@
 """Measures Looting Glass's memory and speed: builds the release binary, runs its measuring
 sequence (LOOTINGGLASS_MEASURE, see src/measure.rs) a few times with mock replies, and prints
-the medians as a Markdown table for a PR or the docs. Memory is measured on Linux only; the
-timings everywhere.
+the medians as a Markdown table for a PR or the docs. "Total" memory is PSS on Linux and the
+working set on Windows.
 
     python3 dev/measure.py [--runs 5] [--item dev/boots.txt] [--repeat 25] [--real DIR]
 
@@ -27,11 +27,11 @@ ROWS = [
     ("Start-up", "startup_ms", None),
     ("Price check to overlay drawn", "shown_ms", None),
     ("Price check to result drawn", "result_ms", None),
-    ("Idle in the tray: PSS", "idle", "pss_kb"),
+    ("Idle in the tray: total", "idle", "total_kb"),
     ("Idle in the tray: private", "idle", "private_kb"),
-    ("Overlay open: PSS", "overlay_open", "pss_kb"),
+    ("Overlay open: total", "overlay_open", "total_kb"),
     ("Overlay open: private", "overlay_open", "private_kb"),
-    ("Overlay hidden again: PSS", "hidden", "pss_kb"),
+    ("Overlay hidden again: total", "hidden", "total_kb"),
     ("Overlay hidden again: private", "hidden", "private_kb"),
     ("Opening Settings", "settings_ms", None),
     ("Opening the manual check", "manual_ms", None),
@@ -40,7 +40,7 @@ ROWS = [
 ]
 
 
-def run_once(item: str, repeat: int, real: str | None) -> dict:
+def run_once(item: str, repeat: int, real: str | None, offscreen: bool) -> dict:
     with tempfile.TemporaryDirectory() as home:
         env = dict(
             os.environ,
@@ -53,6 +53,9 @@ def run_once(item: str, repeat: int, real: str | None) -> dict:
             env["LOOTINGGLASS_HTTP_CACHE"] = os.path.abspath(real)
         else:
             env["LOOTINGGLASS_MOCK"] = "1"
+        if offscreen:
+            # Qt draws into memory, with no windows on the screen and no compositor buffers.
+            env.update(QT_QPA_PLATFORM="offscreen", LOOTINGGLASS_ALLOW_X11="1")
         try:
             out = subprocess.run([BINARY], env=env, cwd=REPO, capture_output=True, text=True, timeout=120 + 15 * repeat)
         except subprocess.TimeoutExpired as e:
@@ -81,18 +84,19 @@ def main() -> None:
     args.add_argument("--item", default="dev/boots.txt")
     args.add_argument("--repeat", type=int, default=0)
     args.add_argument("--real", metavar="DIR")
+    args.add_argument("--offscreen", action="store_true", help="no windows on the screen (Linux)")
     opts = args.parse_args()
 
     subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=REPO, check=True)
     if opts.real and not any(Path(opts.real).glob("*.json")):
         # This run records the replies, over the network: its times and memory aren't typical.
         print("Recording real replies (this run isn't counted)…")
-        run_once(opts.item, 0, opts.real)
-    reports = [run_once(opts.item, opts.repeat, opts.real) for _ in range(opts.runs)]
+        run_once(opts.item, 0, opts.real, opts.offscreen)
+    reports = [run_once(opts.item, opts.repeat, opts.real, opts.offscreen) for _ in range(opts.runs)]
 
     replies = "real replies (recorded)" if opts.real else "mock replies"
     print(f"{platform.system()} {platform.release()}, {os.environ.get('XDG_CURRENT_DESKTOP', '?')}, "
-          f"release build, {replies}, median of {opts.runs} runs\n")
+          f"release build, {replies}{', off-screen' if opts.offscreen else ''}, median of {opts.runs} runs\n")
     print("| Measure | Value |\n|---|---|")
     for label, key, field in ROWS:
         values = [v for r in reports if (v := value(r, key, field)) is not None]
