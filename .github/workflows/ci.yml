@@ -45,6 +45,9 @@ jobs:
       # Compiles the app and its tests in one go (a separate cargo build would compile twice).
       - name: Test
         run: cargo test --locked
+      # Clicks and typing on the QML components, off screen (tests/qml).
+      - name: Test QML
+        run: QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml
 
   windows:
     runs-on: windows-latest

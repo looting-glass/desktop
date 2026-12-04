@@ -118,7 +118,8 @@ changed code meets these; existing code is brought up to them when you touch it.
   clock, globals or Qt inside; keep the networking, file and UI code around it thin. That function
   gets unit tests for the normal case and the edge cases (empty, malformed, boundary values).
 - **Tests come with the change.** Every new behaviour or fixed bug gets a test in the module's
-  `mod tests`, on real game text (`dev/*.txt`) or canned API replies (`src/mock.rs`). A change
+  `mod tests`, on real game text (`dev/*.txt`) or canned API replies (`src/mock.rs`); how a QML
+  component handles clicks, focus and typing gets a Qt Quick Test in `tests/qml`. A change
   that can't be tested that way says why in its PR, and is checked by hand as *Verifying
   changes* describes.
 - **Robust at runtime.** Input from the game, the clipboard, the network and files can always be
@@ -141,7 +142,8 @@ changed code meets these; existing code is brought up to them when you touch it.
 
 ## Verifying changes
 
-- `cargo test` for the parser and hotkey logic.
+- `cargo test` for the parser and hotkey logic; `qmltestrunner` for QML interaction
+  (`docs/development.md` has the command).
 - `LOOTINGGLASS_DEMO=dev/<item>.txt cargo run` price-checks a sample without the game; add a
   `dev/` sample for any new item type you handle.
 - UI changes: compare before/after with `LOOTINGGLASS_SNAPSHOT=<dir>` (writes the

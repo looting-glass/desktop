@@ -653,84 +653,16 @@ Window {
                                 ToolTip.text: (fsec.folded ? "Show " : "Hide ") + fsec.section.toLowerCase()
                             }
                         }
-                        ToggleRow {
-                            id: frow
+                        FilterRow {
                             visible: !fsec.folded
-                            readonly property var modelData: fsec.modelData
-                            readonly property int index: fsec.index
-                            // Yes/no filters (influences, fractured, …) have no value to bound.
-                            readonly property bool valued: !(modelData.id.startsWith("flag:") || modelData.tag === "influence")
-                            on: { win.rev; return win.spec.filters[index].enabled }
+                            filter: fsec.modelData
+                            on: { win.rev; return win.spec.filters[fsec.index].enabled }
                             accent: win.accent
                             bar: theme.selectionBar
-                            label: modelData.label
-                            onToggled: win.toggleFilter(index)
+                            faintText: theme.faintText
+                            onToggled: win.toggleFilter(fsec.index)
+                            onBoundEdited: (bound, text) => win.setBound(fsec.index, bound, text)
                             Layout.fillWidth: true
-                            implicitHeight: frl.implicitHeight + 8
-
-                            RowLayout {
-                                id: frl
-                                // Inset so the text clears the bar and the min/max fields don't touch
-                                // the highlighted row's edge.
-                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
-                                          leftMargin: 14; rightMargin: 6 }
-                                spacing: 4
-                                ColumnLayout {
-                                    spacing: 0
-                                    Layout.fillWidth: true
-                                    Label {
-                                        text: frow.modelData.label
-                                        wrapMode: Text.Wrap
-                                        Layout.fillWidth: true
-                                    }
-                                    RowLayout {
-                                        visible: frow.modelData.tag !== "pseudo"
-                                        spacing: 0
-                                        Label {
-                                            text: frow.modelData.tag
-                                            font.pointSize: 7
-                                            font.capitalization: Font.AllUppercase
-                                            color: theme.faintText
-                                        }
-                                        // Advanced item text: tier and roll range, top tier highlighted.
-                                        Label {
-                                            visible: frow.modelData.tier != null
-                                            text: " · T" + frow.modelData.tier
-                                            font.pointSize: 7
-                                            font.bold: frow.modelData.tier === 1
-                                            color: frow.modelData.tier === 1 ? win.accent : theme.faintText
-                                        }
-                                        Label {
-                                            visible: frow.modelData.range != null
-                                            text: " · " + frow.modelData.range
-                                            font.pointSize: 7
-                                            color: theme.faintText
-                                        }
-                                    }
-                                }
-                                TextField {
-                                    Layout.preferredWidth: 54
-                                    placeholderText: "min"
-                                    // Keep the column aligned, but show nothing for yes/no filters.
-                                    opacity: frow.valued ? 1 : 0
-                                    enabled: frow.valued
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: frow.modelData.min != null ? frow.modelData.min : ""
-                                    validator: DoubleValidator {}
-                                    onEditingFinished: win.setBound(frow.index, "min", text)
-                                }
-                                TextField {
-                                    Layout.preferredWidth: 54
-                                    placeholderText: "max"
-                                    // Keep the column aligned, but show nothing for yes/no filters.
-                                    opacity: frow.valued ? 1 : 0
-                                    enabled: frow.valued
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: frow.modelData.max != null ? frow.modelData.max : ""
-                                    validator: DoubleValidator {}
-                                    onEditingFinished: win.setBound(frow.index, "max", text)
-                                }
-                            }
                         }
                     }
                 }

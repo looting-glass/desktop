@@ -12,7 +12,15 @@ cargo test
 ```
 
 Each module's unit tests sit in its `mod tests`, on real item text from `dev/*.txt` and canned
-API replies from `src/mock.rs`. The release automation's scripts have their own tests:
+API replies from `src/mock.rs`. How QML components respond to clicks and typing is tested with
+Qt Quick Test in `tests/qml`, off screen, with Qt 6's `qmltestrunner` (in `/usr/lib/qt6/bin` on
+Arch and Debian; other distributions may keep it elsewhere):
+
+```bash
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+```
+
+The release automation's scripts have their own tests:
 
 ```bash
 python3 -m unittest discover --start-directory .github/scripts
