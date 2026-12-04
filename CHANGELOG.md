@@ -4,7 +4,7 @@
 
 ### Upgrading
 
-* **trade:** Stat filters now search a span around your roll, with a max as well as a min, and the default *Stat tolerance* is 20% either side. If you've saved settings before, yours stays at 10%, which can leave few listings: raise it in *Settings → Trade*, or set `stat_tolerance = 20` in `config.toml`.
+* **trade:** Stat filters now search a span around your roll, with a max as well as a min, and the default *Stat tolerance* is 20% either side. An existing `config.toml` keeps the old 10%, which can leave few listings: raise it in *Settings → Trade*, or set `stat_tolerance = 20`.
 
 ## [0.10.0](https://github.com/looting-glass/desktop/compare/v0.9.3...v0.10.0) (2026-11-28)
 
