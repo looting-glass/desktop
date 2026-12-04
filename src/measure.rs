@@ -9,6 +9,7 @@
 //! handed it to the compositor, which shows it on its next refresh.
 
 use crate::{Event, send_event};
+use anyhow::{Result, anyhow, bail};
 use serde::Serialize;
 use std::sync::{LazyLock, OnceLock};
 use std::time::{Duration, Instant};
@@ -44,40 +45,27 @@ impl Mark {
     }
 }
 
-/// The marks reported since the sequence last cleared them, before its latest action. Kept as a
-/// set rather than the latest mark: the result can come in the same frame as the overlay's first.
+/// The marks reported since the sequence last cleared them, before its latest action, one bit
+/// each. Kept as a set rather than the latest mark: the result can come in the same frame as the
+/// overlay's first.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Seen {
-    shown: bool,
-    result: bool,
-    hidden: bool,
-}
+struct Seen(u8);
 
 impl Seen {
-    fn with(mut self, mark: Mark) -> Self {
-        match mark {
-            Mark::Shown => self.shown = true,
-            Mark::Result => self.result = true,
-            Mark::Hidden => self.hidden = true,
-        }
-        self
+    fn bit(mark: Mark) -> u8 {
+        1 << mark as u8
+    }
+
+    fn with(self, mark: Mark) -> Self {
+        Seen(self.0 | Self::bit(mark))
     }
 
     fn has(self, mark: Mark) -> bool {
-        match mark {
-            Mark::Shown => self.shown,
-            Mark::Result => self.result,
-            Mark::Hidden => self.hidden,
-        }
+        self.0 & Self::bit(mark) != 0
     }
 }
 
 static SEEN: LazyLock<watch::Sender<Seen>> = LazyLock::new(|| watch::Sender::new(Seen::default()));
-
-/// The item to price check, when this is a measuring run.
-pub fn item_path() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOOTINGGLASS_MEASURE").map(Into::into)
-}
 
 /// Note the process start; called first thing in `main`.
 pub fn start_clock() {
@@ -91,15 +79,15 @@ pub fn mark(mark: Mark) {
 
 /// Memory of this process, in kilobytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Memory {
+struct Memory {
     /// Proportional set size: private memory plus a fair share of shared libraries.
-    pub pss_kb: u64,
+    pss_kb: u64,
     /// Memory no other process shares.
-    pub private_kb: u64,
+    private_kb: u64,
 }
 
 /// Reads `/proc/<pid>/smaps_rollup` (Linux). None if a field is missing.
-pub fn parse_smaps_rollup(text: &str) -> Option<Memory> {
+fn parse_smaps_rollup(text: &str) -> Option<Memory> {
     let field = |name: &str| -> Option<u64> {
         text.lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
@@ -122,17 +110,17 @@ fn sample() -> Option<Memory> {
 
 /// One run's results.
 #[derive(Debug, Serialize)]
-pub struct Report {
+struct Report {
     /// From `main` until the app is ready: windows loaded, tray up, desktop integration done.
-    pub startup_ms: u128,
-    pub idle: Option<Memory>,
+    startup_ms: u128,
+    idle: Option<Memory>,
     /// From the price check (the item text in hand, as after the game copied it) to the
     /// overlay's first frame.
-    pub shown_ms: u128,
+    shown_ms: u128,
     /// From the price check to the first frame with the result.
-    pub result_ms: u128,
-    pub overlay_open: Option<Memory>,
-    pub hidden: Option<Memory>,
+    result_ms: u128,
+    overlay_open: Option<Memory>,
+    hidden: Option<Memory>,
 }
 
 /// Forget the marks seen so far, before an action whose marks the sequence waits for.
@@ -140,17 +128,18 @@ fn clear_marks() {
     SEEN.send_replace(Seen::default());
 }
 
-async fn reached(mark: Mark) -> Result<(), String> {
+async fn reached(mark: Mark) -> Result<()> {
     let mut seen = SEEN.subscribe();
     match tokio::time::timeout(REPORT_TIMEOUT, seen.wait_for(|s| s.has(mark))).await {
         Ok(Ok(_)) => Ok(()),
-        _ => Err(format!("the overlay never reported {mark:?} (did the price check fail?)")),
+        _ => Err(anyhow!("no window reported {mark:?} within {REPORT_TIMEOUT:?}")),
     }
 }
 
-/// The measuring sequence; prints the report and exits. Called once the app is ready.
+/// The measuring sequence on `item`'s text; prints the report and ends the app. Called once
+/// the app is ready.
 pub async fn run(item: String) {
-    let startup_ms = STARTED.get().map_or(0, |s| s.elapsed().as_millis());
+    let startup_ms = STARTED.get().expect("set first thing in main").elapsed().as_millis();
     let report = async {
         tokio::time::sleep(SETTLE).await;
         let idle = sample();
@@ -163,7 +152,7 @@ pub async fn run(item: String) {
         let result_ms = checked.elapsed().as_millis();
         tokio::time::sleep(SETTLE).await;
         if SEEN.borrow().has(Mark::Hidden) {
-            return Err("the overlay hid by itself before it was measured open".to_string());
+            bail!("the overlay hid by itself before it was measured open");
         }
         let overlay_open = sample();
         clear_marks();
@@ -171,18 +160,19 @@ pub async fn run(item: String) {
         reached(Mark::Hidden).await?;
         tokio::time::sleep(SETTLE).await;
         let hidden = sample();
-        Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden })
+        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden })
     };
-    match report.await {
+    let code = match report.await {
         Ok(report) => {
             println!("measure: {}", serde_json::to_string(&report).expect("a report serializes"));
-            std::process::exit(0);
+            0
         }
         Err(e) => {
-            eprintln!("measure failed: {e}");
-            std::process::exit(1);
+            eprintln!("measure failed: {e:#}");
+            1
         }
-    }
+    };
+    crate::quit(code);
 }
 
 #[cfg(test)]
