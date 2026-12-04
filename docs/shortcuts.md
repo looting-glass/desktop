@@ -53,6 +53,9 @@ bind = CTRL, D, global, dev.lootingglass.LootingGlass:price-check
 bind = , F7, global, dev.lootingglass.LootingGlass:toggle-game     # optional
 ```
 
+Looting Glass asks Hyprland which of the two it runs when it starts, so after switching with
+`hyprctl reload full-reset`, restart Looting Glass too.
+
 If a bind does nothing, run `hyprctl globalshortcuts` to see the exact names your portal
 registered.
 

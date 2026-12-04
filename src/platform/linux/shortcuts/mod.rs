@@ -8,7 +8,7 @@ mod kglobalaccel;
 mod portal;
 
 use super::facts::Facts;
-use super::hyprctl;
+use super::hyprland;
 use super::select::Role;
 use crate::Event;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutList, ShortcutRow};
@@ -138,23 +138,13 @@ impl Shortcuts {
         }
     }
 
-    /// How the user binds our shortcuts with this provider.
-    async fn bind_help(self) -> BindHelp {
-        match self {
-            Self::KGlobalAccel => kglobalaccel::bind_help(),
-            Self::HyprlandConfig => hyprland_config::bind_help(hyprctl::config_language().await),
-            Self::Portal => portal::bind_help(),
-            Self::Command => command::bind_help(),
-        }
-    }
-
     /// Our shortcuts and their keys, for the settings window.
     pub async fn list(self) -> ShortcutList {
         match self {
             Self::KGlobalAccel => match kglobalaccel::list().await {
                 Ok(bound) => ShortcutList {
                     editable_here: true,
-                    bind_help: self.bind_help().await,
+                    bind_help: kglobalaccel::bind_help(),
                     rows: rows(|id| {
                         let keys = bound.iter().find(|(i, ..)| i == id).map(|(.., k)| k.as_slice()).unwrap_or_default();
                         keys.iter().map(|k| kglobalaccel::key_text(*k)).collect::<Vec<_>>().join(", ")
@@ -163,12 +153,13 @@ impl Shortcuts {
                 },
                 Err(e) => {
                     log::info!("kglobalaccel unavailable, using the portal's shortcut editor: {e:#}");
-                    portal_list(Self::Portal).await
+                    portal_list(portal::bind_help()).await
                 }
             },
-            Self::HyprlandConfig | Self::Portal => portal_list(self).await,
+            Self::HyprlandConfig => portal_list(hyprland_config::bind_help(hyprland::syntax().await)).await,
+            Self::Portal => portal_list(portal::bind_help()).await,
             // The keys live in the window manager's config, which we don't read.
-            Self::Command => ShortcutList { bind_help: self.bind_help().await, rows: rows(|_| String::new()), ..Default::default() },
+            Self::Command => ShortcutList { bind_help: command::bind_help(), rows: rows(|_| String::new()), ..Default::default() },
         }
     }
 
@@ -237,9 +228,8 @@ fn snippet(comment: &str, line: impl Fn(&ShortcutDef) -> String) -> String {
     SHORTCUT_DEFS.iter().map(|def| format!("{}   {comment} {}", line(def), def.description)).collect::<Vec<_>>().join("\n")
 }
 
-/// The portal's shortcuts and their keys, explained the way `provider` binds them.
-async fn portal_list(provider: Shortcuts) -> ShortcutList {
-    let bind_help = provider.bind_help().await;
+/// The portal's shortcuts and their keys, with `bind_help` saying how to bind them.
+async fn portal_list(bind_help: BindHelp) -> ShortcutList {
     match portal::triggers().await {
         Ok(triggers) => ShortcutList {
             bind_help,
