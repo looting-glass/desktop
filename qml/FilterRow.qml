@@ -6,19 +6,26 @@ import QtQuick.Layouts
 
 // One search filter in the overlay's list: its stat, tag, tier and roll range, and the min and
 // max to search for. Clicking the row switches the filter on or off; typing a bound reports it
-// with boundEdited, and the overlay decides what that does to the filter.
+// with boundEdited (a number, or null for none), and the overlay decides what that does to the
+// filter.
 ToggleRow {
     id: row
     // The filter from the search spec (`trade::Filter` as JSON).
     required property var filter
     required property color faintText
-    signal boundEdited(string bound, string text)
+    signal boundEdited(string bound, var value)
 
     // Yes/no filters (influences, fractured, …) have no value to bound.
     readonly property bool valued: !(filter.id.startsWith("flag:") || filter.tag === "influence")
 
     label: row.filter.label
     implicitHeight: content.implicitHeight + 8
+
+    // A bound field's text as a bound: empty is none, and a comma counts as the decimal point
+    // ("1,5" is 1.5), whatever the system's locale.
+    function boundValue(text) {
+        return text === "" ? null : Number(text.replace(",", "."))
+    }
 
     component BoundField: TextField {
         required property string bound
@@ -30,8 +37,10 @@ ToggleRow {
         enabled: row.valued
         horizontalAlignment: Text.AlignHCenter
         text: row.filter[bound] != null ? row.filter[bound] : ""
-        validator: DoubleValidator {}
-        onEditingFinished: row.boundEdited(bound, text)
+        // A number or nothing: empty ends the edit like a number does, so clearing a bound
+        // applies, while a lone "-" or "," is still being typed.
+        validator: RegularExpressionValidator { regularExpression: /(-?(\d+([.,]\d*)?|[.,]\d+))?/ }
+        onEditingFinished: row.boundEdited(bound, row.boundValue(text))
         // Enter ends the edit, so the next click on the row toggles it straight away.
         onAccepted: row.forceActiveFocus()
     }

@@ -81,9 +81,8 @@ Window {
     }
 
     // Typing a new min or max turns the filter on: a bound you set is one you want searched.
-    function setBound(index, bound, text) {
+    function setBound(index, bound, value) {
         const filter = spec.filters[index]
-        const value = text === "" ? null : Number(text)
         if (value !== null && value !== filter[bound]) filter.enabled = true
         filter[bound] = value
         edited()
@@ -661,7 +660,7 @@ Window {
                             bar: theme.selectionBar
                             faintText: theme.faintText
                             onToggled: win.toggleFilter(fsec.index)
-                            onBoundEdited: (bound, text) => win.setBound(fsec.index, bound, text)
+                            onBoundEdited: (bound, value) => win.setBound(fsec.index, bound, value)
                             Layout.fillWidth: true
                         }
                     }
