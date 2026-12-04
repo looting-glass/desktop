@@ -21,6 +21,12 @@ use tokio::sync::watch;
 
 /// Time to let memory settle (lazy loading, caches, freed pages) before each sample.
 const SETTLE: Duration = Duration::from_secs(3);
+/// A shorter settle between repeated checks, where the trend over many samples smooths out
+/// what a single one misses.
+const BRIEF_SETTLE: Duration = Duration::from_millis(300);
+/// Repeated checks left out of the trend: the first ones still fill caches (the stat list, the
+/// overlay's scene), which isn't growth.
+const WARM_UP_CHECKS: usize = 5;
 /// Longest wait for the overlay to report a frame or hiding, before the run is called failed.
 const REPORT_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -153,6 +159,39 @@ struct Report {
     manual_ms: u128,
     /// Memory after the repeated price checks (hidden again), when there were any.
     after_repeats: Option<Memory>,
+    /// How private memory moved per repeated check, after the warm-up.
+    trend: Option<Trend>,
+}
+
+/// A straight line fitted through memory samples, one per check.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+struct Trend {
+    /// Growth per check, in kilobytes (negative when memory shrinks).
+    kb_per_check: f64,
+    /// How well the line fits, from 0 (not at all: noise) to 1 (exactly): R².
+    fit: f64,
+}
+
+/// The least-squares line through `samples` (kilobytes, one per check, in order); None for
+/// fewer than three, which say nothing about a trend. A flat series fits a flat line exactly.
+fn trend(samples: &[u64]) -> Option<Trend> {
+    if samples.len() < 3 {
+        return None;
+    }
+    let n = samples.len() as f64;
+    let ys: Vec<f64> = samples.iter().map(|&y| y as f64).collect();
+    let mean_x = (n - 1.0) / 2.0;
+    let mean_y = ys.iter().sum::<f64>() / n;
+    let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
+    for (x, y) in ys.iter().enumerate() {
+        let (dx, dy) = (x as f64 - mean_x, y - mean_y);
+        sxy += dx * dy;
+        sxx += dx * dx;
+        syy += dy * dy;
+    }
+    let slope = sxy / sxx;
+    let fit = if syy == 0.0 { 1.0 } else { (sxy * sxy) / (sxx * syy) };
+    Some(Trend { kb_per_check: slope, fit })
 }
 
 /// How many more price checks `LOOTINGGLASS_MEASURE_REPEAT` asks for: none when it's unset.
@@ -221,10 +260,14 @@ pub async fn run(item: String, repeats: usize) {
         tokio::time::sleep(SETTLE).await;
         let hidden = sample();
         // Before Settings opens, so this sample holds only what the checks left behind.
+        let mut samples = Vec::with_capacity(repeats);
         for _ in 0..repeats {
             price_check(&item).await?;
             hide().await?;
+            tokio::time::sleep(BRIEF_SETTLE).await;
+            samples.extend(sample().map(|m| m.private_kb));
         }
+        let trend = trend(samples.get(WARM_UP_CHECKS..).unwrap_or_default());
         let after_repeats = if repeats > 0 {
             tokio::time::sleep(SETTLE).await;
             sample()
@@ -233,7 +276,7 @@ pub async fn run(item: String, repeats: usize) {
         };
         let settings_ms = time_opening(Event::OpenSettings, Mark::Settings).await?;
         let manual_ms = time_opening(Event::OpenManual, Mark::Manual).await?;
-        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats })
+        anyhow::Ok(Report { startup_ms, idle, shown_ms, result_ms, overlay_open, hidden, settings_ms, manual_ms, after_repeats, trend })
     };
     let code = match report.await {
         Ok(report) => {
@@ -281,6 +324,31 @@ Referenced:       141220 kB
         assert_eq!(Mark::from_name("hidden"), Some(Mark::Hidden));
         assert_eq!(Mark::from_name("manual"), Some(Mark::Manual));
         assert_eq!(Mark::from_name("open"), None);
+    }
+
+    #[test]
+    fn a_steady_climb_is_growth_that_fits() {
+        let t = trend(&[1000, 1010, 1020, 1030, 1040]).unwrap();
+        assert!((t.kb_per_check - 10.0).abs() < 1e-9);
+        assert!((t.fit - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn noise_has_no_slope_to_speak_of_and_fits_badly() {
+        let t = trend(&[1000, 1040, 990, 1035, 995, 1030, 1000]).unwrap();
+        assert!(t.kb_per_check.abs() < 2.0, "{t:?}");
+        assert!(t.fit < 0.1, "{t:?}");
+    }
+
+    #[test]
+    fn flat_memory_is_no_growth() {
+        assert_eq!(trend(&[500, 500, 500, 500]), Some(Trend { kb_per_check: 0.0, fit: 1.0 }));
+    }
+
+    #[test]
+    fn too_few_samples_say_nothing() {
+        assert_eq!(trend(&[]), None);
+        assert_eq!(trend(&[1, 2]), None);
     }
 
     #[test]

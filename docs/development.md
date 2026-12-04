@@ -73,8 +73,10 @@ manual check, and reports:
 - the time from opening Settings, and the manual check, to its first frame. Both are created the
   first time they're opened, so these are the first open's times.
 
-`--repeat 25` price checks the item 25 more times per run and samples memory once more, to see
-whether anything grows over a long session. `--real <dir>` uses real trade API and poe.ninja
+`--repeat 200` price checks the item 200 more times per run, sampling private memory after each,
+and fits a straight line through the samples (leaving out the first five checks, which still
+fill caches): the growth per check and how well the line fits (R², 1 is a perfect line). A steady
+climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise. `--real <dir>` uses real trade API and poe.ninja
 replies instead of mock ones: the first run records them in `<dir>` (a search, a fetch or two,
 the trade site's stat and base lists, and the league lists Settings loads), and later runs replay
 them, so measuring again costs no requests; when it has to record, that first run is extra and

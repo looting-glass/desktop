@@ -35,7 +35,7 @@ ROWS = [
     ("Overlay hidden again: private", "hidden", "private_kb"),
     ("Opening Settings", "settings_ms", None),
     ("Opening the manual check", "manual_ms", None),
-    ("After the repeated checks: PSS", "after_repeats", "pss_kb"),
+    ("After the repeated checks: total", "after_repeats", "total_kb"),
     ("After the repeated checks: private", "after_repeats", "private_kb"),
 ]
 
@@ -101,6 +101,11 @@ def main() -> None:
     for label, key, field in ROWS:
         values = [v for r in reports if (v := value(r, key, field)) is not None]
         print(f"| {label} | {shown(statistics.median(values), field) if values else 'n/a'} |")
+    trends = [r["trend"] for r in reports if r.get("trend")]
+    if trends:
+        growth = statistics.median(t["kb_per_check"] for t in trends)
+        fit = statistics.median(t["fit"] for t in trends)
+        print(f"| Private memory per extra check (fit R²) | {growth:+.1f} KB ({fit:.2f}) |")
 
 
 if __name__ == "__main__":
