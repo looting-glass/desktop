@@ -103,3 +103,13 @@ jobs:
         with:
           name: ui-snapshots
           path: shots/
+
+      # Memory and speed on a real Windows desktop (dev/measure.py, mock API), so changes that
+      # touch Windows show their numbers there too. The table goes to the run's summary.
+      - name: Measure memory and speed
+        shell: pwsh
+        run: |
+          python dev/measure.py --runs 3 | Tee-Object -FilePath measure.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "## Memory and speed on Windows" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content measure.md >> $env:GITHUB_STEP_SUMMARY

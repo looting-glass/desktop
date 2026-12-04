@@ -16,6 +16,8 @@ ApplicationWindow {
 
     property var cfg: ({})
     AppTheme { id: theme; target: win.palette }
+
+    FirstFrameMark { window: win; mark: "settings" }
     readonly property var statuses: ["online", "any", "securable"]
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined

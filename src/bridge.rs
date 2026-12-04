@@ -35,6 +35,8 @@ pub mod qobject {
         #[qproperty(i32, overlay_max_height)]
         #[qproperty(QString, snapshot_dir)]
         #[qproperty(QString, demo_text)]
+        /// A `LOOTINGGLASS_MEASURE` run: the overlay reports its frames and hiding.
+        #[qproperty(bool, measuring)]
         #[qproperty(QString, trade_url)]
         #[qproperty(QString, info_url)]
         #[qproperty(QString, info_label)]
@@ -98,6 +100,10 @@ pub mod qobject {
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         fn mark_map_mod(self: &Backend, mod_template: &QString, level: &QString);
+        /// A window reached a point a measuring run waits for: "shown", "result", "hidden",
+        /// "settings" or "manual".
+        #[qinvokable]
+        fn measure_mark(self: &Backend, mark: &QString);
 
         #[qinvokable]
         fn open_settings_window(self: Pin<&mut Backend>);
@@ -168,6 +174,7 @@ pub struct BackendRust {
     overlay_max_height: i32,
     snapshot_dir: QString,
     demo_text: QString,
+    measuring: bool,
     trade_url: QString,
     info_url: QString,
     info_label: QString,
@@ -247,13 +254,14 @@ fn config_values(cfg: &Config) -> impl FnOnce(Pin<&mut qobject::Backend>) + Send
 impl cxx_qt::Initialize for qobject::Backend {
     fn initialize(mut self: Pin<&mut Self>) {
         // Dev aid: LOOTINGGLASS_SNAPSHOT=<dir> makes QML save overlay/settings screenshots there.
-        if let Ok(dir) = std::env::var("LOOTINGGLASS_SNAPSHOT") {
+        if let Ok(dir) = std::env::var(crate::dev::SNAPSHOT) {
             self.as_mut().set_snapshot_dir(q(dir));
             // Sample text for the manual check window screenshot.
-            if let Some(t) = std::env::var_os("LOOTINGGLASS_DEMO").and_then(|p| std::fs::read_to_string(p).ok()) {
+            if let Some(t) = crate::dev::item_text(crate::dev::DEMO) {
                 self.as_mut().set_demo_text(q(t));
             }
         }
+        self.as_mut().set_measuring(crate::dev::is_set(crate::dev::MEASURE));
         self.as_mut().set_version(q(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));
@@ -469,6 +477,13 @@ impl qobject::Backend {
 
     fn search(&self, spec: &QString) {
         send_event(Event::Search(spec.to_string()));
+    }
+
+    fn measure_mark(&self, mark: &QString) {
+        match crate::measure::Mark::from_name(&mark.to_string()) {
+            Some(mark) => crate::measure::mark(mark),
+            None => log::error!("measure: unknown mark {mark}"),
+        }
     }
 }
 

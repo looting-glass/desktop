@@ -4,17 +4,20 @@
 
 mod bridge;
 mod config;
+mod dev;
 mod devcache;
 mod mock;
 mod item;
 mod links;
 mod exchange;
 mod mapcheck;
+mod measure;
 mod ninja;
 mod placement;
 mod platform;
 mod pseudo;
 mod ratelimit;
+mod renderer;
 mod theme;
 mod trade;
 mod update;
@@ -119,21 +122,30 @@ pub fn start_background() {
         ui(move |b| b.set_desktop_info(desktop));
         platform::spawn_tray(config().game).await;
         tokio::spawn(update::run());
-        tokio::spawn(async move {
-            if let Err(e) = platform::run_shortcuts(tx).await {
-                log::error!("{e:#}");
-                show_error(format!("Global shortcuts unavailable: {e:#}"));
-            }
-        });
-        // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
-        if let Some(path) = std::env::var_os("LOOTINGGLASS_DEMO") {
-            match std::fs::read_to_string(&path) {
-                Ok(text) => {
-                    tokio::time::sleep(Duration::from_millis(1500)).await;
-                    tokio::spawn(check_text(text));
+        // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
+        // that the app is ready. It leaves the shortcuts to the copy in the tray.
+        if let Some(text) = dev::item_text(dev::MEASURE) {
+            match measure::repeats(std::env::var(dev::MEASURE_REPEAT).ok().as_deref()) {
+                Ok(repeats) => {
+                    tokio::spawn(measure::run(text, repeats));
                 }
-                Err(e) => log::error!("LOOTINGGLASS_DEMO: {e}"),
+                Err(e) => {
+                    eprintln!("measure failed: {e:#}");
+                    quit(1);
+                }
             }
+        } else {
+            tokio::spawn(async move {
+                if let Err(e) = platform::run_shortcuts(tx).await {
+                    log::error!("{e:#}");
+                    show_error(format!("Global shortcuts unavailable: {e:#}"));
+                }
+            });
+        }
+        // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
+        if let Some(text) = dev::item_text(dev::DEMO) {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            tokio::spawn(check_text(text));
         }
         while let Ok(ev) = rx.recv().await {
             tokio::spawn(handle(ev));
@@ -202,7 +214,7 @@ async fn handle(ev: Event) {
         }
         Event::OpenItemInfo => open_item_info().await,
         Event::MarkMapMod(template, level) => mark_map_mod(&template, &level),
-        Event::Quit => std::process::exit(0),
+        Event::Quit => quit(0),
     }
 }
 
@@ -384,8 +396,29 @@ async fn run_search(spec: trade::Spec) {
     }
 }
 
+/// How Qt is set up before the first window opens, decided in Rust and applied by
+/// `lootingglass_qt_main` (cpp/main.cpp has the same struct).
+#[repr(C)]
+struct QtStart {
+    /// The Qt Quick style to set (NUL-terminated), or null to leave the user's
+    /// `QT_QUICK_CONTROLS_STYLE` in place.
+    quick_style: *const std::ffi::c_char,
+    /// Draw with Qt Quick's software renderer rather than the GPU.
+    software: bool,
+}
+
 unsafe extern "C" {
-    fn lootingglass_qt_main(breeze: bool) -> i32;
+    fn lootingglass_qt_main(start: &QtStart) -> i32;
+    fn lootingglass_qt_quit(code: i32);
+}
+
+/// End the app with exit code `code`: Qt's event loop finishes, windows close and
+/// `lootingglass_qt_main` returns, from any thread. (Exiting the process from a tokio thread tore
+/// Qt down from the wrong thread and could crash on the way out.)
+pub fn quit(code: i32) {
+    // SAFETY: `lootingglass_qt_quit` (cpp/main.cpp) takes a plain int and only queues
+    // `QCoreApplication::exit` on the Qt thread, which is safe from any thread.
+    unsafe { lootingglass_qt_quit(code) }
 }
 
 /// Where the running instance keeps its lock and, on Linux, the socket `lootingglass trigger`
@@ -397,9 +430,9 @@ pub fn instance_dir() -> Option<std::path::PathBuf> {
 /// Holds an exclusive lock on `instance.lock` for the life of the process, so a second copy
 /// (autostart plus a manual start, say) exits instead of fighting the first for the hotkey.
 /// The OS drops the lock when the process ends, crashes included. Returns false if another
-/// copy holds it. Dev runs (`LOOTINGGLASS_DEMO`/`LOOTINGGLASS_SNAPSHOT`) skip the check.
+/// copy holds it. Dev runs skip the check.
 fn single_instance() -> bool {
-    if ["LOOTINGGLASS_DEMO", "LOOTINGGLASS_SNAPSHOT"].iter().any(|v| std::env::var_os(v).is_some()) {
+    if dev::dev_run() {
         return true;
     }
     let Some(dir) = instance_dir() else {
@@ -435,6 +468,7 @@ fn single_instance() -> bool {
 }
 
 fn main() {
+    measure::start_clock();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {
@@ -457,6 +491,16 @@ fn main() {
         .filter(|s| !s.is_empty())
         .or_else(|| std::env::var_os("LOOTINGGLASS_FUSION").map(|_| "Fusion".to_string()));
     let style = *STYLE.get_or_init(|| theme::Style::choose(cfg!(target_os = "linux"), desktop_colors, forced.as_deref()));
-    let code = unsafe { lootingglass_qt_main(style == theme::Style::Breeze) };
+    let user_style = std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_some_and(|s| !s.is_empty());
+    let renderer = renderer::Renderer::choose(cfg!(target_os = "linux"), dev::is_set(dev::SNAPSHOT), renderer::Renderer::user_choice());
+    log::info!("drawing with {renderer:?}");
+    let start = QtStart {
+        quick_style: style.to_set(user_style).map_or(std::ptr::null(), std::ffi::CStr::as_ptr),
+        software: renderer == renderer::Renderer::Software,
+    };
+    // SAFETY: the declaration matches `lootingglass_qt_main` in cpp/main.cpp, which reads the
+    // struct (laid out the same on both sides by `repr(C)`) while `start` and its 'static style
+    // string are alive. It's called once, from the main thread, before any Qt object exists.
+    let code = unsafe { lootingglass_qt_main(&start) };
     std::process::exit(code);
 }

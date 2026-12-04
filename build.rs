@@ -7,6 +7,8 @@ fn main() {
             "qml/OverlayDrag.qml",
             "qml/Settings.qml",
             "qml/ManualCheck.qml",
+            "qml/LazyWindow.qml",
+            "qml/FirstFrameMark.qml",
             "qml/FormPage.qml",
             "qml/FormLabel.qml",
             "qml/AccentTint.qml",

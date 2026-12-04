@@ -39,6 +39,7 @@ without hitting the trade API's rate limits on every run:
 | `LOOTINGGLASS_MOCK_UPDATE=1` | With `LOOTINGGLASS_MOCK`, also fakes a newer release, to work on the update UI. |
 | `LOOTINGGLASS_HTTP_CACHE=<dir>` | Records real API replies once and replays them on later runs. |
 | `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay and the settings, the source of `docs/screenshots`. |
+| `LOOTINGGLASS_MEASURE=dev/boots.txt` | Measures memory and speed while price checking the file's text, prints them and exits (see below). |
 
 For example:
 
@@ -49,6 +50,53 @@ LOOTINGGLASS_MOCK=1 LOOTINGGLASS_DEMO=dev/boots.txt cargo run
 LOOTINGGLASS_HTTP_CACHE=/tmp/lg-cache LOOTINGGLASS_DEMO=dev/boots.txt cargo run
 LOOTINGGLASS_SNAPSHOT=/tmp/shots LOOTINGGLASS_DEMO=dev/boots.txt cargo run
 ```
+
+## Measuring memory and speed
+
+Looting Glass spends nearly all its time in the tray, so its idle memory matters, and the price
+check's overlay has to show fast. To measure both:
+
+```bash
+python3 dev/measure.py
+```
+
+It builds the release binary and runs it a few times with mock replies and default settings.
+Each run settles, price checks `dev/boots.txt`, hides the overlay again, opens Settings and the
+manual check, and reports:
+
+- start-up time, until the overlay, tray and desktop integration are ready;
+- the time from the price check to the overlay's first frame, and to its first frame with the
+  result. It starts with the item text in hand, as after the game copied it: copying from the
+  game takes as long as the game does, and a measuring run has no game;
+- memory idle, with the overlay open, and after it's hidden: total (PSS on Linux, the working set
+  on Windows) and private;
+- the time from opening Settings, and the manual check, to its first frame. Both are created the
+  first time they're opened, so these are the first open's times.
+
+`--repeat 200` price checks the item 200 more times per run, sampling private memory after each,
+and fits a straight line through the samples (leaving out the first few checks, which still
+fill caches): the growth per check and how well the line fits (R², 1 is a perfect line). A steady
+climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise.
+A second line fits the later half of the checks alone: a leak climbs there as fast as before,
+while a cache that fills up slows down.
+
+`--real <dir>` uses real trade API and poe.ninja replies instead of mock ones: the first run
+records them in `<dir>` (a search, a fetch or two, the trade site's stat and base lists, and the
+league lists Settings loads), and later runs replay them, so measuring again costs no requests;
+when it has to record, that first run is extra and left out of the medians.
+
+`--offscreen` draws into memory instead of on the screen (Linux): no windows appear, so it can
+run while you work, but memory leaves out what the compositor holds for the windows. It suits
+comparing two builds; the numbers for the docs come from runs on the screen. CI's Windows job
+runs the script on every pull request and puts the table in the run's summary.
+
+The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
+the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints
+the medians as a table: put the before and after tables in any PR that changes memory use or
+speed. A measuring run doesn't take the shortcuts or the instance lock, so a Looting Glass in
+the tray keeps working while it runs. Without `--offscreen`, every run opens real windows on your
+screen and its overlay takes the keyboard while it's open, as the real one does: start it when
+you can leave the desktop alone.
 
 ## Source layout
 

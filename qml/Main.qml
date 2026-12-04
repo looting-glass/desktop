@@ -113,10 +113,26 @@ Window {
             activeSince = Date.now()
         } else if (wasActive && visible) {
             if (Date.now() - activeSince < 600) requestActivate()
-            else if (Backend.snapshotDir === "" && !Backend.pinned) Backend.hideOverlay()
+            else if (Backend.snapshotDir === "" && !Backend.measuring && !Backend.pinned) Backend.hideOverlay()
         }
     }
-    onVisibleChanged: if (!visible) wasActive = false
+    onVisibleChanged: {
+        if (!visible) wasActive = false
+        if (Backend.measuring) {
+            if (visible) { measuredShown = false; measuredResult = false }
+            else Backend.measureMark("hidden")
+        }
+    }
+
+    // LOOTINGGLASS_MEASURE: report the overlay's first frame after it opens and its first frame
+    // with the result (`measure.rs`).
+    property bool measuredShown: false
+    property bool measuredResult: false
+    onFrameSwapped: {
+        if (!Backend.measuring || !visible) return
+        if (!measuredShown) { measuredShown = true; Backend.measureMark("shown") }
+        if (!measuredResult && Backend.overlayState === "result") { measuredResult = true; Backend.measureMark("result") }
+    }
 
     // Colours come from the window's palette, the same one its controls inherit, so the card and
     // the controls always agree (SystemPalette can differ from the Quick Controls palette).
@@ -126,7 +142,8 @@ Window {
     readonly property color accent: pal.highlight
     AppTheme { id: theme; target: win.palette }
     // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
-    Shortcut { sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
+    // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
+    Shortcut { enabled: !Backend.measuring; sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
 
     // A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn
     // as a chip, outlined so it reads as something to click, with a mark before its text: a
@@ -849,7 +866,7 @@ Window {
                         font.underline: updateHover.hovered
                         color: win.accent
                         HoverHandler { id: updateHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: settings.showAbout() }
+                        TapHandler { onTapped: settings.window().showAbout() }
                     }
                 }
             }
@@ -882,14 +899,14 @@ Window {
         }
     }
 
-    Settings {
+    LazyWindow {
         id: settings
-        transientParent: null
+        sourceComponent: Settings { transientParent: null }
     }
 
-    ManualCheck {
+    LazyWindow {
         id: manual
-        transientParent: null
+        sourceComponent: ManualCheck { transientParent: null }
     }
 
     // Dev aid (LOOTINGGLASS_SNAPSHOT): render the overlay, then the settings window, to PNGs with
@@ -904,15 +921,15 @@ Window {
             console.warn("snapshot: palette", ["window", "windowText", "base", "alternateBase", "text",
                 "button", "buttonText", "highlight", "highlightedText", "mid", "light", "dark",
                 "midlight", "shadow", "placeholderText"].map(r => r + "=" + pal[r]).join(" "))
-            settings.show()
+            settings.window().show()
             settingsSnap.start()
-            manual.snapshot(Backend.snapshotDir)
+            manual.window().snapshot(Backend.snapshotDir)
         })
     }
     Timer {
         id: settingsSnap
         interval: 2500
-        onTriggered: settings.snapshot(Backend.snapshotDir)
+        onTriggered: settings.window().snapshot(Backend.snapshotDir)
     }
     Connections {
         target: Backend
@@ -923,13 +940,9 @@ Window {
 
     Connections {
         target: Backend
-        function onOpenManual() {
-            manual.show()
-            manual.raise()
-            manual.requestActivate()
-        }
-        function onOpenSettings() { settings.bringToFront() }
-        function onOpenAbout() { settings.showAbout() }
+        function onOpenManual() { manual.open() }
+        function onOpenSettings() { settings.window().bringToFront() }
+        function onOpenAbout() { settings.window().showAbout() }
         function onOpenUrl(url) { Qt.openUrlExternally(url) }
     }
 }
