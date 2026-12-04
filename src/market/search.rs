@@ -10,9 +10,39 @@ pub fn matches(name: &str, query: &str) -> bool {
     query.split_whitespace().map(str::to_lowercase).all(|typed| words.iter().any(|w| w.starts_with(&typed)))
 }
 
-/// The first `limit` items matching `query`, in the order given (most traded first).
+/// How well a matching name fits what was typed, best first: "exalted orb" is Exalted Orb
+/// itself before Exalted Shards and before Originator's Exalted Orb.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Fit {
+    /// The whole name.
+    Exact,
+    /// The name starts with it.
+    Start,
+    /// Its words start words of the name.
+    Words,
+}
+
+fn fit(name: &str, query: &str) -> Option<Fit> {
+    if !matches(name, query) {
+        return None;
+    }
+    let (name, query) = (name.to_lowercase(), query.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase());
+    Some(if name == query {
+        Fit::Exact
+    } else if name.starts_with(&query) {
+        Fit::Start
+    } else {
+        Fit::Words
+    })
+}
+
+/// The first `limit` items matching `query`, best fit first, and within a fit in the order
+/// given (most traded first).
 pub fn search<'a>(items: &'a [Item], query: &str, limit: usize) -> Vec<&'a Item> {
-    items.iter().filter(|item| matches(&item.name, query)).take(limit).collect()
+    let mut found: Vec<(Fit, &Item)> = items.iter().filter_map(|item| Some((fit(&item.name, query)?, item))).collect();
+    // Stable, so items keep their order within a fit.
+    found.sort_by_key(|(fit, _)| *fit);
+    found.into_iter().take(limit).map(|(_, item)| item).collect()
 }
 
 /// The pinned items, in the order they were pinned; pins for items not traded in this league
@@ -55,6 +85,20 @@ mod tests {
         assert_eq!(names(&search(&items, "div", 10)), ["Divine Orb", "Divine Vessel", "Orb of Divinity"]);
         assert_eq!(names(&search(&items, "div", 2)), ["Divine Orb", "Divine Vessel"]);
         assert!(search(&items, "mirror", 10).is_empty());
+    }
+
+    #[test]
+    fn the_name_typed_comes_first_then_names_starting_with_it() {
+        // Most valuable first, as the list comes.
+        let items = [
+            item("1", "Originator's Exalted Orb"),
+            item("2", "Exalted Shard"),
+            item("3", "Exalted Orb"),
+            item("4", "Grand Exalted Orb Fragment"),
+        ];
+        assert_eq!(names(&search(&items, "exalted orb", 10)), ["Exalted Orb", "Originator's Exalted Orb", "Grand Exalted Orb Fragment"]);
+        assert_eq!(names(&search(&items, "Exalted  ", 10)), ["Exalted Shard", "Exalted Orb", "Originator's Exalted Orb", "Grand Exalted Orb Fragment"]);
+        assert_eq!(names(&search(&items, "", 2)), ["Originator's Exalted Orb", "Exalted Shard"], "nothing typed: the list's own order");
     }
 
     #[test]
