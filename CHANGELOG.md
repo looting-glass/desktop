@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* **overlay:** Changing filters no longer searches by itself: set them, then press *Search*. The *Online*/*Any* button is now the *Sellers* option next to *Corrupted*.
+
 ## [0.11.0](https://github.com/looting-glass/desktop/compare/v0.10.0...v0.11.0) (2026-12-04)
 
 ### Upgrading
