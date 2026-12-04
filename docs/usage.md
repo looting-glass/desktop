@@ -30,13 +30,18 @@ to drop that bound, and type decimals with a point or a comma (`1.5` or `1,5`). 
 (life, resistances, movement speed, …) are included by default. The layout follows Awakened PoE
 Trade and Exiled Exchange 2.
 
+The price check searches once with these defaults. Changing filters doesn't search again by
+itself: set everything you want, then press **Search**, which lights up while the listings are
+for older filters. That keeps a round of edits to one request.
+
 - **Totals.** Resistances, life, mana, energy shield and attributes are also searched as the
   trade site's pseudo totals (for example total elemental resistance), so items with the same
   value split differently still match. The single mods stay listed for an exact search. Filters
   are grouped into foldable Properties, Totals and Mods sections.
 - **Base type and corruption.** Rares search their whole item class (any boots, say); click
   *Any Boots* to search only their exact base. Click *Corrupted* to go from any, to not
-  corrupted, to corrupted only. Uniques and gems start at their own state.
+  corrupted, to corrupted only. Uniques and gems start at their own state. Click *Sellers* to
+  switch between sellers who are online and any seller.
 - **Mod tiers.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game) and each mod
   shows its tier and possible roll range, such as "T2 · 50–59", with top-tier rolls highlighted.
   Optionally, the filter minimum is the bottom of the roll's tier instead of the tolerance
@@ -61,8 +66,8 @@ unit and a link to the same exchange search.
   <img src="screenshots/poe2-currency.png" alt="PoE 2 currency price check with poe.ninja value" width="300">
 </p>
 
-Listings show price, item level, listing age and seller. Toggle between sellers who are online
-and any seller, or jump to the full search on pathofexile.com with one click.
+Listings show price, item level, listing age and seller. *Trade* opens the full search on
+pathofexile.com.
 
 ## Manual check
 

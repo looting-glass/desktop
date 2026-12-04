@@ -35,11 +35,16 @@ Window {
                                                    : Qt.rect(0, 0, overlayWidth, overlayHeight)
     OverlayDrag { id: overlayDrag; window: win; handle: mover }
 
-    // Editable copy of the search spec; `rev` bumps on every edit so bindings refresh.
-    property var spec: null
-    property int rev: 0
+    // The search spec the filters edit; searched only when asked (EditableSpec).
+    EditableSpec {
+        id: editable
+        onSearchRequested: (spec) => Backend.search(spec)
+    }
+    // Read-only, for the many bindings that read the spec; edits go through `editable`.
+    readonly property alias spec: editable.spec
+    readonly property alias rev: editable.rev
+    readonly property alias hasSpec: editable.hasSpec
     property bool expanded: true
-    readonly property bool hasSpec: spec !== null
     readonly property var rows: {
         try { return JSON.parse(Backend.listings || "[]") } catch (e) { return [] }
     }
@@ -70,36 +75,10 @@ Window {
         return fs.filter(f => f.enabled).length + " of " + fs.length
     }
 
-    function edited() {
-        rev++
-        searchTimer.restart()
-    }
-
-    function toggleFilter(index) {
-        spec.filters[index].enabled = !spec.filters[index].enabled
-        edited()
-    }
-
-    // Typing a new min or max turns the filter on: a bound you set is one you want searched.
-    function setBound(index, bound, value) {
-        const filter = spec.filters[index]
-        if (value !== null && value !== filter[bound]) filter.enabled = true
-        filter[bound] = value
-        edited()
-    }
-
-    Timer {
-        id: searchTimer
-        interval: 700
-        onTriggered: if (win.hasSpec) Backend.search(JSON.stringify(win.spec))
-    }
     Connections {
         target: Backend
-        function onSpecChanged() {
-            searchTimer.stop()
-            win.spec = Backend.spec ? JSON.parse(Backend.spec) : null
-            win.rev++
-        }
+        function onSpecChanged() { editable.load(Backend.spec) }
+        function onOverlayStateChanged() { if (Backend.overlayState === "result") editable.listed() }
     }
 
     // Close when clicking back into the game. KWin may briefly take focus away right after
@@ -547,9 +526,10 @@ Window {
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
-                Flow {
+                // On fixed lines rather than flowing: the base option's text changes length when
+                // it's clicked, which would move the options after it from line to line.
+                ColumnLayout {
                     visible: win.hasSpec && win.expanded
-                    Layout.fillWidth: true
                     spacing: 6
                     SearchOption {
                         visible: win.hasSpec && win.spec.base != null
@@ -561,18 +541,24 @@ Window {
                             return "Any " + win.spec.class + " (click for " + win.spec.base + " only)"
                         }
                         on: { win.rev; return win.hasSpec && win.spec.use_base }
-                        onToggled: { win.spec.use_base = !win.spec.use_base; win.edited() }
+                        onToggled: editable.toggleBase()
                     }
-                    SearchOption {
-                        visible: win.hasSpec
-                        cycles: true
-                        // Any, no or yes: each click moves on to the next (`CorruptedSearch`).
-                        readonly property string searched: { win.rev; return win.hasSpec ? win.spec.search_corrupted : "any" }
-                        on: searched !== "any"
-                        text: "Corrupted: " + searched
-                        onToggled: {
-                            win.spec.search_corrupted = Backend.nextCorruptedSearch(searched)
-                            win.edited()
+                    Row {
+                        spacing: 6
+                        SearchOption {
+                            cycles: true
+                            // Any, no or yes: each click moves on to the next (`CorruptedSearch`).
+                            readonly property string searched: { win.rev; return win.hasSpec ? win.spec.search_corrupted : "any" }
+                            on: searched !== "any"
+                            text: "Corrupted: " + searched
+                            onToggled: editable.setCorruptedSearch(Backend.nextCorruptedSearch(searched))
+                        }
+                        SearchOption {
+                            cycles: true
+                            readonly property bool online: { win.rev; return win.hasSpec && win.spec.online }
+                            on: online
+                            text: "Sellers: " + (online ? "online" : "any")
+                            onToggled: editable.toggleOnline()
                         }
                     }
                 }
@@ -659,8 +645,8 @@ Window {
                             accent: win.accent
                             bar: theme.selectionBar
                             faintText: theme.faintText
-                            onToggled: win.toggleFilter(fsec.index)
-                            onBoundEdited: (bound, value) => win.setBound(fsec.index, bound, value)
+                            onToggled: editable.toggleFilter(fsec.index)
+                            onBoundEdited: (bound, value) => editable.setBound(fsec.index, bound, value)
                             Layout.fillWidth: true
                         }
                     }
@@ -678,26 +664,38 @@ Window {
                 }
 
                 // ── Results ──────────────────────────────────────────
+                // The status takes the room the buttons leave and is cut short rather than
+                // widening the card, which would shift every row while a search runs.
                 RowLayout {
                     visible: win.hasSpec
                     Layout.fillWidth: true
                     Label {
                         text: Backend.overlayState === "loading"
                               ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…" : "Searching…")
+                              : editable.changed ? "Filters changed"
                               : (Backend.overlayState === "result" ? Backend.message : "")
                         color: theme.secondaryText
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
                     }
-                    ToolButton {
-                        focusPolicy: Qt.NoFocus
+                    BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
+                    Button {
+                        text: "Search"
                         icon.name: theme.desktopIcons ? "view-refresh" : ""
                         icon.color: win.iconTint
                         icon.source: "qrc:/lootingglass/icons/refresh.svg"
-                        text: win.hasSpec && win.spec.online ? "Online" : "Any"
-                        display: AbstractButton.TextBesideIcon
-                        onClicked: { win.spec.online = !win.spec.online; win.edited() }
+                        // Lit while the listings are for older filters.
+                        highlighted: editable.changed
+                        // Takes the focus when pressed (unlike the buttons around it), so a min or
+                        // max still being typed is applied before the search goes out.
+                        enabled: Backend.overlayState !== "loading"
+                        onClicked: editable.search()
                     }
+                }
+                RowLayout {
+                    visible: win.hasSpec
+                    Layout.fillWidth: true
                     Item { Layout.fillWidth: true }
-                    BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
                     LinkButton {
                         visible: Backend.infoUrl !== ""
                         label: Backend.infoLabel

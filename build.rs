@@ -16,6 +16,7 @@ fn main() {
             "qml/FormLabel.qml",
             "qml/AccentTint.qml",
             "qml/ToggleRow.qml",
+            "qml/EditableSpec.qml",
             "qml/FilterRow.qml",
             "qml/LgCheckBox.qml",
             "qml/AppTheme.qml",
