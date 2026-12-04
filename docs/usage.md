@@ -71,6 +71,8 @@ The currency window prices currency and other stackables you can't hover, and fi
 way to trade one into another. Click the tray icon or press Ctrl+Shift+D (see
 [Shortcuts](shortcuts.md)).
 
+![Currency window: 300 exalted into divine, with a better route through an uncut support gem](screenshots/currency-window.png)
+
 - **You have.** Type to search, or open the list and pick with the mouse or the arrow keys and
   Enter. The list holds what was traded on the in-game Currency Exchange in the last hour, each
   with its icon and poe.ninja price: the name you type first, then the most valuable. The one
