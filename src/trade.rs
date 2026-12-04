@@ -504,9 +504,11 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
         let tier_min = (cfg.trade.min_from_tier && !by_text && m.ranges.len() == m.values.len() && !m.ranges.is_empty())
             .then(|| avg(&mut m.ranges.iter().map(|r| r.0), m.ranges.len()).floor());
-        let rolled = (!m.values.is_empty() && !by_text)
-            .then(|| span(avg(&mut m.values.iter().copied(), m.values.len()), tolerance))
-            .unwrap_or_default();
+        let rolled = if m.values.is_empty() || by_text {
+            Bounds::ANY
+        } else {
+            span(avg(&mut m.values.iter().copied(), m.values.len()), tolerance)
+        };
         let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
         let important = IMPORTANT.iter().any(|k| m.template.contains(k));
         let mut filter = f(id, m.text.clone(), m.kind.trade_type(), important, bounds);
