@@ -1,11 +1,5 @@
 # Changelog
 
-## [0.11.1](https://github.com/looting-glass/desktop/compare/v0.11.0...v0.11.1) (2026-12-04)
-
-### Bug Fixes
-
-* **overlay:** click a deselected filter row to turn it back on ([#102](https://github.com/looting-glass/desktop/pull/102))
-
 ## [0.11.0](https://github.com/looting-glass/desktop/compare/v0.10.0...v0.11.0) (2026-12-04)
 
 ### Upgrading
