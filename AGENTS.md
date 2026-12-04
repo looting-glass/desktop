@@ -21,6 +21,10 @@ down anywhere else.
   release with them attached and refreshes the website. Leave the version and changelog to it,
   and close a milestone only when the maintainer says it's time for a release. If a build fails,
   re-run the failed jobs of the Release run.
+- What users need to know beyond a commit title, such as a setting their existing config keeps
+  at its old value, goes in the PR that needs it, under `## Unreleased` at the top of
+  `CHANGELOG.md` (`### Upgrading` for something to do after updating). The Release workflow puts
+  it first in that release's notes.
 - The website shows the latest release's changelog and download links, and a daily deploy
   picks up new releases. The Release workflow deploys it right after creating the release
   (needs the `SITE_DEPLOY_TOKEN` secret: a fine-grained token with Actions read/write on
