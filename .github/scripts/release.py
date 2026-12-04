@@ -7,20 +7,23 @@ run ("0.10.1"). Run from a full clone of main: the notes list the commits since 
 This bumps Cargo.toml and Cargo.lock and adds the notes to CHANGELOG.md, unless main already
 has this version (an earlier run merged the bump, then failed). Notes written by hand under
 "## Unreleased" at the top of CHANGELOG.md, such as a setting users may want to change, go first
-in the release's notes. It writes `version`, `tag`,
-`bump` and `notes` to the step outputs; the notes are what the GitHub release and the website
-show.
+in the release's notes. It writes `version`, `tag`, `bump` and `notes` to the step outputs; the
+notes are what the GitHub release and the website show.
 """
 
 import datetime
 import os
+from dataclasses import dataclass
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-# The heading of hand-written notes for the next release, at the top of CHANGELOG.md.
-UNRELEASED = "## Unreleased"
+# Notes written by hand for the next release sit under this heading, at the top of CHANGELOG.md.
+UNRELEASED = "## unreleased"
+
+# What the notes say when a release has nothing to list.
+MAINTENANCE = "Maintenance release: no new features or fixes."
 
 # Commit types worth a line in the notes, in the order their sections appear.
 SECTIONS = {"feat": "Features", "fix": "Bug Fixes", "perf": "Performance"}
@@ -57,31 +60,55 @@ def notes(subjects: list[str], repo_url: str) -> str:
         pr = f" ([#{commit['pr']}]({repo_url}/pull/{commit['pr']}))" if commit["pr"] else ""
         lines[SECTIONS[commit["type"]]].append(f"* {scope}{commit['subject']}{pr}")
     blocks = [f"### {section}\n\n" + "\n".join(items) for section, items in lines.items() if items]
-    return "\n\n".join(blocks) or "Maintenance release: no new features or fixes."
+    return "\n\n".join(blocks)
 
 
-def unreleased(current: str) -> tuple[str, str]:
-    """The hand-written notes under "## Unreleased" at the top of CHANGELOG.md, and the changelog
-    without that section. ("", current) when there is none."""
-    title, _, rest = current.partition("\n")
-    rest = rest.lstrip()
-    if not rest.startswith(UNRELEASED + "\n"):
-        return "", current
-    section, _, older = rest.removeprefix(UNRELEASED).partition("\n## ")
-    return section.strip(), f"{title}\n\n## {older}" if older else f"{title}\n"
+def release_notes(by_hand: str, from_commits: str) -> str:
+    """A release's notes: what was written by hand first, then what the commits list."""
+    return "\n\n".join(part for part in [by_hand, from_commits] if part) or MAINTENANCE
 
 
-def top_release(current: str) -> str:
-    """The notes of the newest release in CHANGELOG.md, without its heading."""
-    _, _, rest = current.partition("\n## ")
-    _, _, body = rest.partition("\n")
-    return body.partition("\n## ")[0].strip()
+@dataclass
+class Changelog:
+    """CHANGELOG.md: its title line and its "## " sections (heading line, body), newest first."""
 
+    title: str
+    sections: list[tuple[str, str]]
 
-def changelog(current: str, heading: str, notes: str) -> str:
-    """CHANGELOG.md with a release added on top, under the "# Changelog" title."""
-    title, _, older = current.partition("\n")
-    return f"{title}\n\n{heading}\n\n{notes}\n\n{older.lstrip()}"
+    @classmethod
+    def parse(cls, text: str) -> "Changelog":
+        lines = text.replace("\r\n", "\n").split("\n")
+        sections: list[tuple[str, list[str]]] = []
+        for line in lines[1:]:
+            if line.startswith("## "):
+                sections.append((line.rstrip(), []))
+            elif sections:
+                sections[-1][1].append(line)
+        return cls(lines[0].rstrip(), [(heading, "\n".join(body).strip()) for heading, body in sections])
+
+    def render(self) -> str:
+        blocks = [self.title] + [f"{heading}\n\n{body}" if body else heading for heading, body in self.sections]
+        return "\n\n".join(blocks) + "\n"
+
+    def take_unreleased(self) -> str:
+        """Remove the "## Unreleased" section and return its notes; "" when there's none. It has
+        to be the first section: one further down would end up in an older release's notes."""
+        headings = [heading.lower() for heading, _ in self.sections]
+        if UNRELEASED not in headings:
+            return ""
+        if headings.index(UNRELEASED) != 0:
+            raise ValueError('"## Unreleased" has to be the first section of CHANGELOG.md')
+        return self.sections.pop(0)[1]
+
+    def add_release(self, heading: str, notes: str) -> None:
+        self.sections.insert(0, (heading, notes))
+
+    def notes_of(self, version: str) -> str:
+        """The notes of release `version`, as an earlier run wrote them."""
+        for heading, body in self.sections:
+            if heading.startswith(f"## [{version}]"):
+                return body
+        raise ValueError(f"CHANGELOG.md has no notes for {version}")
 
 
 def changelog_heading(version: str, previous_tag: str, day: datetime.date, repo_url: str) -> str:
@@ -121,22 +148,27 @@ def main(name: str) -> int:
         return 1
     cargo_toml = Path("Cargo.toml")
     changelog_md = Path("CHANGELOG.md")
+    changelog = Changelog.parse(changelog_md.read_text())
     bump = cargo_version(cargo_toml.read_text()) != new
+    try:
+        if bump:
+            these_notes = release_notes(changelog.take_unreleased(), notes(subjects, repo_url))
+            changelog.add_release(changelog_heading(new, previous_tag, datetime.date.today(), repo_url), these_notes)
+        else:
+            # An earlier run wrote this release's notes, hand-written ones included.
+            these_notes = changelog.notes_of(new)
+    except ValueError as error:
+        print(f"::error::{error}")
+        return 1
     if bump:
         cargo_toml.write_text(bump_cargo_toml(cargo_toml.read_text(), new))
         cargo_lock = Path("Cargo.lock")
         cargo_lock.write_text(bump_cargo_lock(cargo_lock.read_text(), new))
-        by_hand, current = unreleased(changelog_md.read_text())
-        release_notes = "\n\n".join(filter(None, [by_hand, notes(subjects, repo_url)]))
-        heading = changelog_heading(new, previous_tag, datetime.date.today(), repo_url)
-        changelog_md.write_text(changelog(current, heading, release_notes))
-    else:
-        # An earlier run wrote this release's notes, hand-written ones included.
-        release_notes = top_release(changelog_md.read_text())
+        changelog_md.write_text(changelog.render())
 
     with open(os.environ["GITHUB_OUTPUT"], "a") as outputs:
         outputs.write(f"version={new}\ntag=v{new}\nbump={str(bump).lower()}\n")
-        outputs.write(f"notes<<END_OF_NOTES\n{release_notes}\nEND_OF_NOTES\n")
+        outputs.write(f"notes<<END_OF_NOTES\n{these_notes}\nEND_OF_NOTES\n")
     already = "" if bump else " (main already has this version: tagging it)"
     print(f"::notice::Releasing {new}, after {previous_tag}{already}")
     return 0

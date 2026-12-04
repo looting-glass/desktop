@@ -1,7 +1,7 @@
 import datetime
 import unittest
 
-from release import bump_cargo_lock, bump_cargo_toml, cargo_version, changelog, changelog_heading, check_newer, notes, top_release, unreleased, version
+from release import MAINTENANCE, Changelog, bump_cargo_lock, bump_cargo_toml, cargo_version, changelog_heading, check_newer, notes, release_notes, version
 
 REPO = "https://github.com/looting-glass/desktop"
 
@@ -57,33 +57,71 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(notes(["perf: parse items faster"], REPO), "### Performance\n\n* parse items faster")
 
     def test_nothing_to_list(self):
-        self.assertEqual(notes(["docs: typo", "not a conventional commit"], REPO), "Maintenance release: no new features or fixes.")
+        self.assertEqual(notes(["docs: typo", "not a conventional commit"], REPO), "")
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def test_hand_written_notes_go_first(self):
+        self.assertEqual(release_notes("### Upgrading\n\n* raise it", "### Features\n\n* new"), "### Upgrading\n\n* raise it\n\n### Features\n\n* new")
+
+    def test_hand_written_notes_alone_are_no_maintenance_release(self):
+        self.assertEqual(release_notes("### Upgrading\n\n* raise it", ""), "### Upgrading\n\n* raise it")
+
+    def test_nothing_at_all_is_a_maintenance_release(self):
+        self.assertEqual(release_notes("", ""), MAINTENANCE)
+
+
+CHANGELOG = "# Changelog\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n\n* old\n"
+
+
+class ChangelogTest(unittest.TestCase):
+    def test_a_release_goes_on_top(self):
+        changelog = Changelog.parse(CHANGELOG)
+        changelog.add_release(changelog_heading("0.11.0", "v0.10.0", datetime.date(2026, 12, 20), REPO), "### Features\n\n* new")
+        self.assertEqual(
+            changelog.render(),
+            f"# Changelog\n\n## [0.11.0]({REPO}/compare/v0.10.0...v0.11.0) (2026-12-20)\n\n### Features\n\n* new\n\n"
+            "## [0.10.0](link) (2026-11-28)\n\n### Features\n\n* old\n",
+        )
+
+    def test_unreleased_notes_are_taken_out(self):
+        changelog = Changelog.parse("# Changelog\n\n## Unreleased\n\n### Upgrading\n\n* raise it\n\n" + CHANGELOG.partition("\n\n")[2])
+        self.assertEqual(changelog.take_unreleased(), "### Upgrading\n\n* raise it")
+        self.assertEqual(changelog.render(), CHANGELOG)
+
+    def test_no_unreleased_section(self):
+        changelog = Changelog.parse(CHANGELOG)
+        self.assertEqual(changelog.take_unreleased(), "")
+        self.assertEqual(changelog.render(), CHANGELOG)
+
+    def test_an_empty_unreleased_section_is_removed(self):
+        changelog = Changelog.parse("# Changelog\n\n## Unreleased\n\n" + CHANGELOG.partition("\n\n")[2])
+        self.assertEqual(changelog.take_unreleased(), "")
+        self.assertEqual(changelog.render(), CHANGELOG)
+
+    def test_the_unreleased_heading_is_read_loosely(self):
+        for text in ["# Changelog\r\n\r\n## Unreleased \r\n\r\n* raise it\r\n", "# Changelog\n\n## unreleased\n\n* raise it"]:
+            self.assertEqual(Changelog.parse(text).take_unreleased(), "* raise it", repr(text))
+
+    def test_an_unreleased_section_with_no_releases_below(self):
+        changelog = Changelog.parse("# Changelog\n\n## Unreleased\n\n* raise it\n")
+        self.assertEqual(changelog.take_unreleased(), "* raise it")
+        self.assertEqual(changelog.render(), "# Changelog\n")
+
+    def test_an_unreleased_section_further_down_is_refused(self):
+        changelog = Changelog.parse(CHANGELOG + "\n## Unreleased\n\n* lost\n")
+        with self.assertRaises(ValueError):
+            changelog.take_unreleased()
+
+    def test_a_rerun_reads_back_its_own_releases_notes(self):
+        # A PR merged a new Unreleased section after the bump: the re-run still gets 0.11.0's notes.
+        changelog = Changelog.parse("# Changelog\n\n## Unreleased\n\n* later\n\n## [0.11.0](link) (2026-12-20)\n\n* new\n\n" + CHANGELOG.partition("\n\n")[2])
+        self.assertEqual(changelog.notes_of("0.11.0"), "* new")
+        with self.assertRaises(ValueError):
+            changelog.notes_of("0.12.0")
 
 
 class BumpTest(unittest.TestCase):
-    def test_changelog_gets_the_release_on_top(self):
-        current = "# Changelog\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"
-        self.assertEqual(
-            changelog(current, changelog_heading("0.11.0", "v0.10.0", datetime.date(2026, 12, 20), REPO), "### Features\n\n* new"),
-            f"# Changelog\n\n## [0.11.0]({REPO}/compare/v0.10.0...v0.11.0) (2026-12-20)\n\n### Features\n\n* new\n\n"
-            "## [0.10.0](link) (2026-11-28)\n\n### Features\n",
-        )
-
-    def test_unreleased_notes_are_taken_out_of_the_changelog(self):
-        current = "# Changelog\n\n## Unreleased\n\n### Upgrading\n\n* raise it\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"
-        self.assertEqual(
-            unreleased(current),
-            ("### Upgrading\n\n* raise it", "# Changelog\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"),
-        )
-
-    def test_no_unreleased_section(self):
-        current = "# Changelog\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n"
-        self.assertEqual(unreleased(current), ("", current))
-
-    def test_top_release_is_the_newest_releases_notes(self):
-        current = "# Changelog\n\n## [0.11.0](link) (2026-12-20)\n\n### Upgrading\n\n* raise it\n\n### Features\n\n* new\n\n## [0.10.0](link) (2026-11-28)\n\n### Features\n\n* old\n"
-        self.assertEqual(top_release(current), "### Upgrading\n\n* raise it\n\n### Features\n\n* new")
-
     def test_cargo_toml_changes_only_the_package_version(self):
         toml = '[package]\nname = "lootingglass"\nversion = "0.10.0"\n\n[dependencies]\nversion = "9"\n'
         self.assertEqual(cargo_version(toml), "0.10.0")
