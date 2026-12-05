@@ -18,89 +18,45 @@ ApplicationWindow {
     AppTheme { id: theme; target: win.palette }
 
     FirstFrameMark { window: win; mark: "settings" }
-    readonly property var statuses: ["online", "any", "securable"]
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined
-    // Settings → Shortcuts' sections (`shortcut_list::Section`), and the ones folded away.
-    readonly property var shortcutSections: [["price-check", "Price check"], ["windows", "Windows"], ["chat-commands", "Chat commands"]]
-    property var foldedSections: ({})
-    function toggleShortcutSection(key) {
-        const f = Object.assign({}, foldedSections)
-        f[key] = !f[key]
-        foldedSections = f
+    readonly property var shortcutList: {
+        try { return Backend.shortcuts ? JSON.parse(Backend.shortcuts) : null } catch (e) { return null }
     }
-    // How shortcut keys are set here: "type" where Looting Glass registers them itself (Windows),
-    // "record" where it edits the desktop's (KDE) or writes them for it (Hyprland), "show" where the
-    // desktop's editor or config does.
-    readonly property string shortcutKeysMode: {
-        if (ownShortcuts) return "type"
-        try { return JSON.parse(Backend.shortcuts || "{}").editable_here ? "record" : "show" } catch (e) { return "show" }
-    }
-    // Windows: hotkeys typed here, by shortcut id, until Save.
-    property var typedKeys: ({})
-    function typeKeys(id, keys) {
-        const t = Object.assign({}, typedKeys)
-        t[id] = keys
-        typedKeys = t
-    }
-    // The player's own chat commands, edited in `cfg` and saved with Save; a new one gets its id
-    // then (`ChatConfig::assign_ids`).
-    property int chatRev: 0
-    function ownCommands() { chatRev; return cfg && cfg.chat ? cfg.chat.commands : [] }
-    function addOwnCommand() { cfg.chat.commands.push({ id: "", line: "" }); chatRev++ }
-    function removeOwnCommand(i) { cfg.chat.commands.splice(i, 1); chatRev++ }
-    // Into `cfg` itself: a Repeater's `modelData` is a copy of the array's element, so editing it
-    // left the line empty, and Save dropped the command.
-    function setOwnCommandLine(i, line) { cfg.chat.commands[i].line = line }
-    readonly property var infoSites: ["poedb", "wiki"]
 
-    function leaguesFor(key) {
-        try { return JSON.parse(Backend.leagues || "{}")[key] || [] } catch (e) { return [] }
+    // Shortcut keys changed on the Shortcuts page, until Save; Close discards the recorded ones.
+    ShortcutEdits {
+        id: shortcutEdits
+        // "type" where Looting Glass registers the keys itself (Windows), "record" where it edits
+        // the desktop's (KDE) or writes them for it (Hyprland), "show" where the desktop's editor
+        // or config does.
+        mode: win.ownShortcuts ? "type" : win.shortcutList && win.shortcutList.editable_here ? "record" : "show"
+        onCheckRequested: (id, key) => Backend.checkShortcut(id, key)
+        onRecordingToggled: on => {
+            if (on) Backend.shortcutError = ""
+            Backend.blockShortcuts(on)
+        }
     }
-    function syncLeague(box, value) {
-        const i = box.find(value)
-        if (i >= 0) box.currentIndex = i
-        else box.editText = value
-    }
+
     function load() {
         cfg = JSON.parse(Backend.configJson())
-        game.currentIndex = cfg.game === "poe2" ? 1 : 0
-        gamePicked = false
-        mapCheckOn.checked = cfg.map_check.enabled
-        mapRev++
-        syncLeague(league1, cfg.poe1.league)
-        syncLeague(league2, cfg.poe2.league)
-        infoSite.currentIndex = Math.max(0, infoSites.indexOf(cfg.links.site))
-        status.currentIndex = Math.max(0, statuses.indexOf(cfg.trade.status))
-        tolerance.value = cfg.trade.stat_tolerance
-        minFromTier.checked = cfg.trade.min_from_tier
-        results.value = cfg.trade.max_results
+        gamePage.load(cfg)
+        mapsPage.load(cfg)
+        tradePage.load(cfg)
         appearancePage.load(cfg.appearance)
-        contact.text = cfg.contact
-        checkUpdates.checked = cfg.updates.check
-        typedKeys = {}
-        chatRev++
+        aboutPage.load(cfg)
+        shortcutEdits.discardTyped()
+        shortcutsPage.commands = cfg.chat.commands
         saveStatus.text = ""
         Backend.refreshLeagues()
         Backend.refreshShortcuts()
     }
-    // Shortcuts page (KDE, Hyprland): recorded keys wait here until Save; Close discards them.
-    // id -> { key, keys: "Ctrl+D" (empty = none), conflict: who else uses it }
-    property var pendingShortcuts: ({})
-    function stageShortcut(id, key, keys, conflict) {
-        const p = Object.assign({}, pendingShortcuts)
-        p[id] = { key: key, keys: keys, conflict: conflict }
-        pendingShortcuts = p
-    }
-    // The game was picked on the Game page since Settings opened. Until then the page follows the
-    // app's game, which a price check switches by itself (`detect`), so a Save of anything else
-    // doesn't switch it back.
-    property bool gamePicked: false
+
     Connections {
         target: Backend
         function onGameLabelChanged() {
-            if (!win.gamePicked && win.visible)
-                game.currentIndex = JSON.parse(Backend.configJson()).game === "poe2" ? 1 : 0
+            if (win.visible)
+                gamePage.followGame(JSON.parse(Backend.configJson()).game === "poe2")
         }
         function onShortcutCheckChanged() {
             try {
@@ -108,36 +64,13 @@ ApplicationWindow {
                 if (c.refused !== "")
                     Backend.shortcutError = c.refused
                 else
-                    win.stageShortcut(c.id, c.key, c.keys, c.conflict)
-            } catch (e) {}
+                    shortcutEdits.stage(c.id, c.key, c.keys, c.conflict)
+            } catch (e) {
+                console.warn("shortcut check:", e)
+            }
         }
-    }
-
-    // Maps page: the marked mods of the game picked on the Game page (PoE 1 maps, PoE 2
-    // waystones), edited in `cfg` and saved with Save.
-    property int mapRev: 0
-    readonly property bool mapsForPoe2: game.currentIndex === 1
-    // Null while `cfg` is still `{}`, before the config has loaded.
-    function mapMods() { mapRev; return (mapsForPoe2 ? cfg.poe2 : cfg.poe1)?.map_check ?? null }
-    // The search Copy stash search asked for: onto the clipboard, with what to do with it.
-    Connections {
-        target: Backend
-        function onStashSearchReady(json) {
-            const search = JSON.parse(json)
-            if (search.text !== "")
-                clipboard.put(search.text)
-            // Copied: when and how to paste it, then anything it leaves out.
-            stashSearchNotice.text = search.text !== "" ? (search.how_to + " " + search.notice).trim() : search.notice
-            stashSearchNotice.color = search.warn ? theme.caution : theme.secondaryText
-        }
-    }
-    Clipboard { id: clipboard }
-    function setMapMark(template, level) {
-        const m = mapMods()
-        m.deadly = m.deadly.filter(t => t !== template)
-        m.annoying = m.annoying.filter(t => t !== template)
-        if (level === "deadly" || level === "annoying") m[level].push(template)
-        mapRev++
+        // The search Copy stash search asked for.
+        function onStashSearchReady(json) { mapsPage.showStashSearch(JSON.parse(json)) }
     }
 
     function save() {
@@ -148,35 +81,27 @@ ApplicationWindow {
             return false
         }
         const c = cfg
-        c.game = game.currentIndex === 1 ? "poe2" : "poe1"
-        c.poe1.league = league1.editText.trim() || "Standard"
-        c.poe2.league = league2.editText.trim() || "Standard"
-        c.links.site = infoSites[infoSite.currentIndex]
-        c.map_check.enabled = mapCheckOn.checked
-        c.trade.status = statuses[status.currentIndex]
-        c.trade.stat_tolerance = tolerance.value
-        c.trade.min_from_tier = minFromTier.checked
-        c.trade.max_results = results.value
+        gamePage.store(c)
+        mapsPage.store(c)
+        tradePage.store(c)
         c.appearance = appearancePage.appearance()
-        c.contact = contact.text
-        c.updates.check = checkUpdates.checked
-        for (const id in typedKeys)
-            c.shortcuts[id] = typedKeys[id].trim()
+        aboutPage.store(c)
+        c.chat.commands = shortcutsPage.commands
+        for (const id in shortcutEdits.typed)
+            c.shortcuts[id] = shortcutEdits.typed[id].trim()
         const err = Backend.saveConfig(JSON.stringify(c))
         if (err === "") {
             // Kept when the save fails, so typed keys aren't lost to an error.
-            typedKeys = {}
+            shortcutEdits.discardTyped()
             // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
             cfg.chat = JSON.parse(Backend.configJson()).chat
-            chatRev++
+            shortcutsPage.commands = cfg.chat.commands
         }
         // After the config, so a chat command added here is known by its id.
-        const keys = {}
-        for (const id in pendingShortcuts)
-            keys[id] = pendingShortcuts[id].key
+        const keys = shortcutEdits.recordedKeys()
         if (Object.keys(keys).length > 0)
             Backend.bindShortcuts(JSON.stringify(keys))
-        pendingShortcuts = {}
+        shortcutEdits.discardRecorded()
         saveStatus.text = err === "" ? "Saved." : "Error: " + err
         return err === ""
     }
@@ -188,26 +113,8 @@ ApplicationWindow {
             load()
         } else {
             Backend.blockShortcuts(false)
-            pendingShortcuts = {}
+            shortcutEdits.discardRecorded()
         }
-    }
-
-    // A shortcut's keys, wired to this window's staged edits and the backend. Global shortcuts
-    // are paused while keys are recorded, so they don't also trigger what they're bound to.
-    component BoundKeys: ShortcutKeys {
-        id: bk
-        property string shortcutId
-        appTheme: theme
-        mode: win.shortcutKeysMode
-        pending: win.pendingShortcuts[shortcutId]
-        typedKeys: win.typedKeys[shortcutId]
-        onRecordingChanged: {
-            if (recording) Backend.shortcutError = ""
-            Backend.blockShortcuts(recording)
-        }
-        onCombination: key => Backend.checkShortcut(bk.shortcutId, key)
-        onCleared: win.stageShortcut(bk.shortcutId, 0, "", "")
-        onTyped: text => win.typeKeys(bk.shortcutId, text)
     }
 
     function showAbout() {
@@ -229,14 +136,6 @@ ApplicationWindow {
         }
         raise()
         requestActivate()
-    }
-
-    Connections {
-        target: Backend
-        function onLeaguesChanged() {
-            win.syncLeague(league1, win.cfg.poe1.league)
-            win.syncLeague(league2, win.cfg.poe2.league)
-        }
     }
 
     // Page background as a real item so it can be captured (LOOTINGGLASS_SNAPSHOT):
@@ -293,7 +192,7 @@ ApplicationWindow {
         { name: "About", icon: "nav-about" },
     ]
     // The Maps page shows while the map check is on.
-    readonly property var visibleCategories: categories.filter(c => c.name !== "Maps" || mapCheckOn.checked)
+    readonly property var visibleCategories: categories.filter(c => c.name !== "Maps" || gamePage.mapCheck)
 
     Rectangle {
         id: page
@@ -365,471 +264,53 @@ ApplicationWindow {
                     Layout.margins: 8
                     currentIndex: win.categories.findIndex(c => c.name === (win.visibleCategories[nav.currentIndex] || {}).name)
 
-                    FormPage {
-                        FormLabel { text: "Price check against:" }
-                        ComboBox {
-                            id: game
-                            model: ["Path of Exile", "Path of Exile 2"]
-                            onActivated: win.gamePicked = true
-                        }
-                        FormLabel { text: "PoE 1 league:" }
-                        ComboBox {
-                            id: league1
-                            editable: true
-                            model: win.leaguesFor("poe1")
-                            Layout.preferredWidth: 260
-                        }
-                        FormLabel { text: "PoE 2 league:" }
-                        ComboBox {
-                            id: league2
-                            editable: true
-                            model: win.leaguesFor("poe2")
-                            Layout.preferredWidth: 260
-                        }
-                        FormLabel { text: "Item info opens:" }
-                        ComboBox {
-                            id: infoSite
-                            // Per game: poedb.tw / poe2db.tw, poewiki.net / poe2wiki.net.
-                            model: ["poedb", "Community wiki"]
-                            Layout.preferredWidth: 260
-                        }
-                        FormLabel { text: "Map check:" }
-                        LgCheckBox {
-                            id: mapCheckOn
-                            text: "Highlight deadly and annoying map and waystone mods"
+                    GamePage {
+                        id: gamePage
+                        leagues: {
+                            try { return JSON.parse(Backend.leagues || "{}") } catch (e) { return {} }
                         }
                     }
-
-                    FormPage {
-                        FormLabel { text: "Listing status:" }
-                        ComboBox {
-                            id: status
-                            model: ["Online", "Any", "Instant buyout (PoE 2)"]
-                        }
-                        FormLabel { text: "Stat tolerance (%):" }
-                        SpinBox {
-                            id: tolerance
-                            from: 0; to: 50
-                        }
-                        Item { implicitWidth: 1 }
-                        LgCheckBox {
-                            id: minFromTier
-                            text: "Use the bottom of the mod's tier instead (Ctrl+Alt+C)"
-                        }
-                        FormLabel { text: "Listings shown:" }
-                        SpinBox {
-                            id: results
-                            from: 1; to: 20
-                        }
-                        FormLabel { text: "Contact (User-Agent):" }
-                        TextField {
-                            id: contact
-                            placeholderText: "Optional, e.g. forum name"
-                            Layout.preferredWidth: 260
-                        }
-                    }
-
+                    TradePage { id: tradePage }
                     AppearancePage {
                         id: appearancePage
                         appTheme: theme
                         onSaveAndRestart: if (win.save()) restartError = Backend.relaunch()
                     }
-
-                    // How Looting Glass works with this desktop, then its shortcuts.
-                    ColumnLayout {
-                        id: scPage
-                        spacing: 4
-                        readonly property var desktop: {
+                    ShortcutsPage {
+                        id: shortcutsPage
+                        appTheme: theme
+                        edits: shortcutEdits
+                        shortcutList: win.shortcutList
+                        desktop: {
                             try { return Backend.desktopInfo ? JSON.parse(Backend.desktopInfo) : null } catch (e) { return null }
                         }
-                        readonly property var sc: {
-                            try { return Backend.shortcuts ? JSON.parse(Backend.shortcuts) : null } catch (e) { return null }
-                        }
-                        readonly property var rows: sc ? sc.rows : []
-                        readonly property bool editableHere: sc ? sc.editable_here : false
-                        // Game shortcuts take their keys only while the game is in front (KDE, Windows).
-                        readonly property bool gameOnly: sc ? sc.game_only : false
-                        readonly property var bindHelp: sc ? sc.bind_help : ({ text: "", snippet: "", desktop_editor: false })
-
-                        Repeater {
-                            model: scPage.desktop ? scPage.desktop.missing : []
-                            Label {
-                                required property string modelData
-                                text: modelData
-                                color: theme.caution
-                                wrapMode: Text.Wrap
-                                Layout.fillWidth: true
-                                Layout.bottomMargin: 6
-                            }
-                        }
-
-                        // Hyprland: the file Looting Glass binds the keys in.
-                        Loader {
-                            id: fileBox
-                            active: scPage.sc !== null && scPage.sc.file !== null
-                            visible: active
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: 6
-                            sourceComponent: ShortcutFileBox {
-                                width: fileBox.width
-                                appTheme: theme
-                                file: scPage.sc.file
-                                onUseFile: path => Backend.useShortcutFile(path)
-                            }
-                        }
-                        Label {
-                            text: scPage.bindHelp.text
-                            wrapMode: Text.Wrap
-                            color: theme.secondaryText
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: 6
-                        }
-                        // The shortcuts in sections. Where they're lines in the window manager's
-                        // config instead (Sway, Umbriel), those lines are shown below.
-                        ScrollView {
-                            visible: scPage.bindHelp.snippet === ""
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            contentWidth: availableWidth
-                            ColumnLayout {
-                                width: parent.width
-                                spacing: 4
-                                Repeater {
-                                    model: win.shortcutSections
-                                    ColumnLayout {
-                                        id: section
-                                        required property var modelData
-                                        required property int index
-                                        readonly property string key: modelData[0]
-                                        readonly property bool folded: win.foldedSections[key] === true
-                                        readonly property bool chat: key === "chat-commands"
-                                        Layout.fillWidth: true
-                                        spacing: 4
-                                        SectionHeader {
-                                            appTheme: theme
-                                            title: section.modelData[1]
-                                            folded: section.folded
-                                            onToggled: win.toggleShortcutSection(section.key)
-                                            Layout.fillWidth: true
-                                            Layout.topMargin: section.index === 0 ? 0 : 8
-                                        }
-                                        Repeater {
-                                            model: section.folded ? [] : scPage.rows.filter(r => r.section === section.key && !r.own)
-                                            RowLayout {
-                                                id: entry
-                                                required property var modelData
-                                                Layout.fillWidth: true
-                                                spacing: 8
-                                                Label { text: entry.modelData.description; elide: Text.ElideRight }
-                                                // A chat command's line, or the one game that has it.
-                                                Label {
-                                                    visible: text !== "" && entry.modelData.only_in === ""
-                                                    text: entry.modelData.line
-                                                    font.family: "monospace"
-                                                    color: theme.secondaryText
-                                                }
-                                                Tag {
-                                                    visible: text !== ""
-                                                    text: entry.modelData.only_in
-                                                    tint: theme.caution
-                                                }
-                                                Tag {
-                                                    visible: scPage.gameOnly && entry.modelData.in_game
-                                                    text: "In game"
-                                                    tint: theme.secondaryText
-                                                    ToolTip.visible: hovered
-                                                    ToolTip.text: "Works only while Path of Exile is in front. Elsewhere its keys stay the other programs'."
-                                                }
-                                                Item { Layout.fillWidth: true }
-                                                BoundKeys { shortcutId: entry.modelData.id; savedKeys: entry.modelData.keys }
-                                            }
-                                        }
-                                        Repeater {
-                                            model: section.folded || !section.chat ? [] : win.ownCommands()
-                                            RowLayout {
-                                                id: own
-                                                required property var modelData
-                                                required property int index
-                                                readonly property var row: scPage.rows.find(r => r.id === modelData.id)
-                                                Layout.fillWidth: true
-                                                spacing: 8
-                                                TextField {
-                                                    text: own.modelData.line
-                                                    placeholderText: "/afk back in 5"
-                                                    font.family: "monospace"
-                                                    onTextEdited: win.setOwnCommandLine(own.index, text)
-                                                    Layout.fillWidth: true
-                                                }
-                                                Tag {
-                                                    visible: scPage.gameOnly
-                                                    text: "In game"
-                                                    tint: theme.secondaryText
-                                                    ToolTip.visible: hovered
-                                                    ToolTip.text: "Works only while Path of Exile is in front. Elsewhere its keys stay the other programs'."
-                                                }
-                                                BoundKeys {
-                                                    visible: own.modelData.id !== ""
-                                                    shortcutId: own.modelData.id
-                                                    savedKeys: own.row ? own.row.keys : ""
-                                                    action: deleteOwn
-                                                }
-                                                Label {
-                                                    visible: own.modelData.id === ""
-                                                    text: "Save, then set its keys"
-                                                    color: theme.faintText
-                                                }
-                                                Loader { active: own.modelData.id === ""; visible: active; sourceComponent: deleteOwn }
-                                                Component {
-                                                    id: deleteOwn
-                                                    ToolButton {
-                                                        icon.name: theme.desktopIcons ? "edit-delete" : ""
-                                                        icon.source: "qrc:/lootingglass/icons/delete.svg"
-                                                        ToolTip.visible: hovered
-                                                        ToolTip.text: "Delete this command"
-                                                        onClicked: win.removeOwnCommand(own.index)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Button {
-                                            visible: section.chat && !section.folded
-                                            text: "Add your own command"
-                                            icon.name: theme.desktopIcons ? "list-add" : ""
-                                            icon.source: "qrc:/lootingglass/icons/add.svg"
-                                            onClicked: win.addOwnCommand()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        ColumnLayout {
-                            spacing: 4
-                            Layout.fillWidth: true
-                            TextArea {
-                                visible: text !== ""
-                                readOnly: true
-                                selectByMouse: true
-                                font.family: "monospace"
-                                wrapMode: TextEdit.NoWrap
-                                Layout.fillWidth: true
-                                text: scPage.bindHelp.snippet
-                            }
-                            Label {
-                                visible: text !== ""
-                                text: Backend.shortcutError || (scPage.sc ? scPage.sc.error : "")
-                                color: theme.danger
-                                wrapMode: Text.Wrap
-                                Layout.fillWidth: true
-                                Layout.topMargin: 6
-                            }
-                            Button {
-                                visible: scPage.bindHelp.desktop_editor
-                                text: "Change shortcuts…"
-                                icon.name: "input-keyboard"
-                                onClicked: Backend.configureShortcuts()
-                                Layout.topMargin: 6
-                            }
-                        }
-                        Label {
-                            visible: text !== ""
-                            text: scPage.desktop ? scPage.desktop.summary : ""
-                            color: theme.secondaryText
-                            font.pointSize: 8
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
-                        }
+                        error: Backend.shortcutError
+                        onUseFile: path => Backend.useShortcutFile(path)
+                        onChangeShortcutsClicked: Backend.configureShortcuts()
                     }
-
-                    ColumnLayout {
-                        spacing: 8
-                        Label { text: win.mapsForPoe2 ? "Marked waystone mods (PoE 2)" : "Marked map mods (PoE 1)"; font.bold: true }
-                        Label {
-                            text: "A price check on a map or waystone colours these mods. Mark them from the overlay by clicking a mod, or paste a mod line here. Each game keeps its own marks: pick the game on the Game page."
-                            wrapMode: Text.Wrap
-                            color: theme.secondaryText
-                            Layout.fillWidth: true
-                        }
-                        RowLayout {
-                            spacing: 8
-                            TextField {
-                                id: newMapMod
-                                placeholderText: "e.g. Monsters reflect 18% of Elemental Damage"
-                                Layout.fillWidth: true
-                            }
-                            // Numbers become `#`, so the mark covers every roll of the mod.
-                            Button {
-                                text: "Deadly"
-                                enabled: newMapMod.text.trim() !== ""
-                                onClicked: { win.setMapMark(newMapMod.text.trim().replace(/\d+(\.\d+)?/g, "#"), "deadly"); newMapMod.clear() }
-                            }
-                            Button {
-                                text: "Annoying"
-                                enabled: newMapMod.text.trim() !== ""
-                                onClicked: { win.setMapMark(newMapMod.text.trim().replace(/\d+(\.\d+)?/g, "#"), "annoying"); newMapMod.clear() }
-                            }
-                        }
-                        ScrollView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            contentWidth: availableWidth
-                            ColumnLayout {
-                                width: parent.width
-                                spacing: 2
-                                Repeater {
-                                    model: {
-                                        const m = win.mapMods()
-                                        return m ? m.deadly.map(t => [t, "deadly"]).concat(m.annoying.map(t => [t, "annoying"])) : []
-                                    }
-                                    RowLayout {
-                                        required property var modelData
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Label {
-                                            text: modelData[1] === "deadly" ? "DEADLY" : "ANNOYING"
-                                            font.pointSize: 8
-                                            font.bold: true
-                                            color: modelData[1] === "deadly" ? theme.danger : theme.caution
-                                            Layout.preferredWidth: 70
-                                        }
-                                        Label { text: modelData[0]; elide: Text.ElideRight; Layout.fillWidth: true }
-                                        ToolButton {
-                                            text: modelData[1] === "deadly" ? "Annoying" : "Deadly"
-                                            onClicked: win.setMapMark(modelData[0], modelData[1] === "deadly" ? "annoying" : "deadly")
-                                        }
-                                        ToolButton {
-                                            text: "Remove"
-                                            onClicked: win.setMapMark(modelData[0], "")
-                                        }
-                                    }
-                                }
-                                Label {
-                                    visible: { const m = win.mapMods(); return !m || m.deadly.length + m.annoying.length === 0 }
-                                    text: "No marked mods yet."
-                                    color: theme.faintText
-                                }
-                            }
-                        }
-                        // A search for the game's stash or vendor (Ctrl+F) that highlights everything
-                        // without a deadly mod (`stash_search.rs`).
-                        RowLayout {
-                            spacing: 8
-                            Layout.fillWidth: true
-                            Button {
-                                text: "Copy stash search"
-                                onClicked: {
-                                    stashSearchNotice.text = ""
-                                    Backend.copyStashSearch(game.currentIndex, JSON.stringify(win.mapMods().deadly))
-                                }
-                            }
-                            Label {
-                                id: stashSearchNotice
-                                wrapMode: Text.Wrap
-                                color: theme.secondaryText
-                                Layout.fillWidth: true
-                            }
-                        }
+                    MapsPage {
+                        id: mapsPage
+                        appTheme: theme
+                        poe2: gamePage.poe2
+                        onCopyStashSearch: (game, deadly) => Backend.copyStashSearch(game, JSON.stringify(deadly))
                     }
-
-                    ColumnLayout {
-                        spacing: 8
-                        Label { text: "Looting Glass"; font.pointSize: Qt.application.font.pointSize * 1.6 }
-                        Label { text: "Version " + Backend.version; color: theme.secondaryText }
-
-                        // Update notice: release notes and, where this copy can update itself, Install.
-                        Frame {
-                            visible: Backend.updateVersion !== ""
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            ColumnLayout {
-                                anchors.fill: parent
-                                spacing: 6
-                                Label {
-                                    text: "Looting Glass " + Backend.updateVersion + " is available"
-                                    font.bold: true
-                                }
-                                ScrollView {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    Layout.minimumHeight: 40
-                                    clip: true
-                                    Label {
-                                        width: parent.width
-                                        text: Backend.updateNotes
-                                        textFormat: Text.MarkdownText
-                                        wrapMode: Text.Wrap
-                                        onLinkActivated: link => Qt.openUrlExternally(link)
-                                    }
-                                }
-                                Label {
-                                    visible: Backend.updateMode !== "install"
-                                    text: Backend.updateMode === "package"
-                                        ? "Update it with your package manager."
-                                        : "Download it from the release page."
-                                    color: theme.secondaryText
-                                }
-                                RowLayout {
-                                    Button {
-                                        visible: Backend.updateMode === "install" && !Backend.updateReady
-                                        enabled: !Backend.updateBusy
-                                        text: "Install update"
-                                        icon.name: theme.desktopIcons ? "system-software-update" : ""
-                                        highlighted: true
-                                        onClicked: Backend.installUpdate()
-                                    }
-                                    Button {
-                                        visible: Backend.updateReady
-                                        text: "Restart now"
-                                        icon.name: theme.desktopIcons ? "view-refresh" : ""
-                                        highlighted: true
-                                        onClicked: Backend.restartApp()
-                                    }
-                                    Button {
-                                        text: "Release page"
-                                        icon.name: theme.desktopIcons ? "internet-services" : ""
-                                        onClicked: Qt.openUrlExternally(Backend.updateUrl)
-                                    }
-                                }
-                            }
-                        }
-
-                        LgCheckBox {
-                            id: checkUpdates
-                            text: "Check for updates automatically"
-                        }
-                        RowLayout {
-                            spacing: 8
-                            Button {
-                                text: "Check for updates"
-                                enabled: !Backend.updateBusy
-                                onClicked: Backend.checkUpdates()
-                            }
-                            Label {
-                                text: Backend.updateStatus !== "" ? Backend.updateStatus
-                                    : Backend.lastChecked !== "" ? "Last checked " + Backend.lastChecked : ""
-                                color: theme.secondaryText
-                                wrapMode: Text.Wrap
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Label {
-                            text: "Wayland-native price checker for Path of Exile 1 and 2."
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: "Looting Glass is a fan-made tool, not affiliated with or endorsed by Grinding Gear Games. Licensed under GPL-3.0-or-later."
-                            color: theme.secondaryText
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            visible: Backend.snapshotDir === ""
-                            text: "Config file: " + Backend.configPath()
-                            color: theme.secondaryText
-                            wrapMode: Text.WrapAnywhere
-                            Layout.fillWidth: true
-                        }
-                        Item { Layout.fillHeight: true }
+                    AboutPage {
+                        id: aboutPage
+                        appTheme: theme
+                        version: Backend.version
+                        updateVersion: Backend.updateVersion
+                        updateNotes: Backend.updateNotes
+                        updateUrl: Backend.updateUrl
+                        updateMode: Backend.updateMode
+                        updateBusy: Backend.updateBusy
+                        updateReady: Backend.updateReady
+                        updateStatus: Backend.updateStatus
+                        lastChecked: Backend.lastChecked
+                        // Not in snapshots, where it would show the path on this machine.
+                        configPath: Backend.snapshotDir === "" ? Backend.configPath() : ""
+                        onInstallClicked: Backend.installUpdate()
+                        onRestartClicked: Backend.restartApp()
+                        onCheckClicked: Backend.checkUpdates()
                     }
                 }
             }
