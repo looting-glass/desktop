@@ -86,6 +86,9 @@ pub static DESKTOP_COLORS: OnceLock<bool> = OnceLock::new();
 pub static STYLE: OnceLock<theme::Style> = OnceLock::new();
 static EVENTS: OnceLock<async_channel::Sender<Event>> = OnceLock::new();
 static CHECK_GEN: AtomicU64 = AtomicU64::new(0);
+/// Counts the items checked, so a result for an earlier item (a late poe.ninja answer) is dropped
+/// on the Qt thread, where the new item's overlay is set up after the counter moves on.
+static ITEM_GEN: AtomicU64 = AtomicU64::new(0);
 /// The running price search, and the poe.ninja and bulk exchange lookups. A new check or re-search
 /// cancels the old ones: their results would land on the new item's overlay, and requests whose
 /// results would be thrown away shouldn't spend the trade site's rate limit (or wait for it).
@@ -392,19 +395,20 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("last-item.txt"), &text);
     }
+    // A new copy: the previous item's search and market prices are no longer wanted.
+    let item_gen = ITEM_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    replace_task(&SEARCH_TASK, None);
+    replace_task(&MARKET_TASK, None);
     let Some(item) = item::parse(&text) else {
         return show_no_item("The clipboard does not contain a Path of Exile item.".into());
     };
-    // A new item: the previous one's search and market prices are no longer wanted.
-    replace_task(&SEARCH_TASK, None);
-    replace_task(&MARKET_TASK, None);
     ratelimit::refresh_warning();
     let cfg = follow_game(window, &item).await;
     let title = q(item.display_name());
     // Maps and waystones: the map check (marked mods) shows above the usual price check.
     let map = q(map_check_ui::show(&item, &text, &cfg));
     if item.rarity.has_market_prices() {
-        let task = tokio::spawn(show_market_prices(item.base.clone(), item.stack_size, cfg.clone()));
+        let task = tokio::spawn(show_market_prices(item.base.clone(), item.stack_size, cfg.clone(), item_gen));
         replace_task(&MARKET_TASK, Some(task.abort_handle()));
     }
     ui(move |mut b| {
@@ -426,14 +430,17 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
 }
 
 /// The poe.ninja average and, next to it, what people ask on the trade site's bulk exchange right
-/// now, each shown as it arrives.
-async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config) {
+/// now, each shown as it arrives, unless another item was checked meanwhile (`item_gen`).
+async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_gen: u64) {
     let (game, league, ua) = (cfg.game, cfg.league(), cfg.user_agent());
+    let still_shown = move || ITEM_GEN.load(Ordering::SeqCst) == item_gen;
     let ninja = async {
         if let Some((main, detail)) = ninja::lookup(game, league, &name, stack, &ua).await {
             ui(move |mut b| {
-                b.as_mut().set_ninja(q(main));
-                b.as_mut().set_ninja_detail(q(detail));
+                if still_shown() {
+                    b.as_mut().set_ninja(q(main));
+                    b.as_mut().set_ninja_detail(q(detail));
+                }
             });
         }
     };
@@ -441,7 +448,11 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config) {
         match exchange::lookup(game, league, &cfg.trade.status, &name, &ua).await {
             Ok(Some(ex)) => {
                 let json = q(serde_json::to_string(&ex).unwrap_or_default());
-                ui(move |b| b.set_exchange(json));
+                ui(move |b| {
+                    if still_shown() {
+                        b.set_exchange(json);
+                    }
+                });
             }
             Ok(None) => {}
             Err(e) => log::warn!("bulk exchange: {e:#}"),
@@ -469,7 +480,10 @@ async fn run_search(spec: trade::Spec) {
         // A newer search or check replaced it.
         Err(e) if e.is_cancelled() => return,
         // A bug in the search: say so instead of loading forever.
-        Err(e) => Err(anyhow::anyhow!("The search failed unexpectedly ({e}).")),
+        Err(e) => {
+            log::error!("search task: {e}");
+            Err(anyhow::anyhow!("The search failed unexpectedly."))
+        }
     };
     let current = || CHECK_GEN.load(Ordering::SeqCst) == generation;
     if !current() {
