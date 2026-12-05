@@ -1,5 +1,20 @@
+use crate::shared::Shared;
 use serde::{Deserialize, Serialize};
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock};
+
+/// The config in use. Only `Config::update` and `Config::save_edited` change it.
+static LIVE: LazyLock<Shared<Config>> = LazyLock::new(|| {
+    let mut c = Config::load();
+    // Dev aid: LOOTINGGLASS_GAME=poe1|poe2 overrides the game for this run (e.g. for screenshots).
+    match std::env::var("LOOTINGGLASS_GAME").as_deref() {
+        Ok("poe1") => c.game = Game::Poe1,
+        Ok("poe2") => c.game = Game::Poe2,
+        _ => {}
+    }
+    Shared::new(c)
+});
 
 /// Set by `Config::load` when the file couldn't be used (`take_load_problem`).
 static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
@@ -481,14 +496,36 @@ impl Config {
     /// file I/O, and the lock isn't held for it. Saves run one at a time and each writes the config
     /// as it is by its turn, so a later change can't be overwritten by an earlier save. Returns the
     /// changed config, or why it couldn't be saved (the change stays in use either way).
-    pub async fn update(change: impl FnOnce(&mut Config)) -> anyhow::Result<Config> {
-        let cfg = {
-            let mut c = crate::CONFIG.lock().unwrap();
-            change(&mut c);
-            c.clone()
-        };
-        tokio::task::spawn_blocking(|| Self::save_current(crate::config)).await??;
+    pub async fn update(change: impl FnOnce(&mut Config)) -> anyhow::Result<Arc<Config>> {
+        let cfg = LIVE.update(change);
+        tokio::task::spawn_blocking(|| Self::save_current(Self::current)).await??;
         Ok(cfg)
+    }
+
+    /// The config in use now, which stays as it is while the reader holds it.
+    pub fn current() -> Arc<Config> {
+        LIVE.get()
+    }
+
+    /// Use and save the config the Settings window sends back, saved here and now: the player
+    /// pressed Save and waits for the answer. Returns it as it's used, or why it couldn't be saved.
+    pub fn save_edited(edited: Config) -> anyhow::Result<Arc<Config>> {
+        Self::use_edited(&LIVE, edited, || Self::save_current(Self::current))
+    }
+
+    /// `save_edited` on `live`, saved by `save`. What the window doesn't edit keeps its value from
+    /// `live`, taken under the same lock, so a move or a game switch made meanwhile isn't lost. A
+    /// failed save puts the old config back: the settings would otherwise be in use, unsaved and
+    /// half applied. Unless it was changed meanwhile: that change's own save writes them.
+    fn use_edited(live: &Shared<Config>, mut edited: Config, save: impl FnOnce() -> anyhow::Result<()>) -> anyhow::Result<Arc<Config>> {
+        let replaced = live.replace(|current| {
+            edited.keep_unedited(current);
+            edited.chat.assign_ids();
+            edited
+        });
+        let used = replaced.next.clone();
+        save().inspect_err(|_| live.undo(replaced))?;
+        Ok(used)
     }
 
     /// Marks from older versions move to their game's `map_check`: 0.9 to 0.11's `[map_check]`
@@ -523,17 +560,17 @@ impl Config {
         }
     }
 
-    pub fn save(&self) -> anyhow::Result<()> {
-        Self::save_current(|| self.clone())
+    fn save(&self) -> anyhow::Result<()> {
+        Self::save_current(|| self)
     }
 
     /// Saves the config `current` returns once it's this save's turn. Saves run one at a time,
     /// so a save started later can't be overwritten by an earlier one that wrote an older config,
     /// and each writes a temporary file renamed into place, so a crash never leaves half a file.
-    pub fn save_current(current: impl FnOnce() -> Config) -> anyhow::Result<()> {
+    fn save_current<C: Deref<Target = Config>>(current: impl FnOnce() -> C) -> anyhow::Result<()> {
         static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _turn = SAVING.lock().unwrap();
-        let text = toml::to_string_pretty(&current())?;
+        let text = toml::to_string_pretty(&*current())?;
         std::fs::create_dir_all(Self::dir())?;
         let (path, written) = (Self::path(), Self::path().with_extension("toml.new"));
         std::fs::write(&written, text)?;
@@ -644,6 +681,25 @@ mod tests {
         assert_eq!(saved.poe2.currency_pins, live.poe2.currency_pins);
         assert_eq!(saved.overlay.margin_top, 300);
         assert_eq!(saved.contact, "me", "what the window edits is saved");
+    }
+
+    #[test]
+    fn saved_settings_are_used_from_then_on() {
+        let live = Shared::new(Config::default());
+        live.update(|c| c.overlay.margin_top = 300);
+        let edited = Config { contact: "me".into(), ..Config::default() };
+        let saved = Config::use_edited(&live, edited, || Ok(())).unwrap();
+        assert_eq!((saved.contact.as_str(), saved.overlay.margin_top), ("me", 300), "the overlay moved meanwhile stays");
+        assert_eq!(live.get().contact, "me");
+    }
+
+    #[test]
+    fn settings_that_couldnt_be_saved_are_put_back() {
+        let live = Shared::new(Config::default());
+        let edited = Config { contact: "me".into(), ..Config::default() };
+        let failed = Config::use_edited(&live, edited, || anyhow::bail!("disk full"));
+        assert_eq!(failed.unwrap_err().to_string(), "disk full");
+        assert_eq!(live.get().contact, "", "not in use unsaved and half applied");
     }
 
     #[test]
