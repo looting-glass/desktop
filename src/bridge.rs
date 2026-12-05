@@ -490,8 +490,14 @@ impl qobject::Backend {
     /// The corrupted state to search after `searched` ("any", "no" or "yes") when its option is
     /// clicked.
     fn next_corrupted_search(&self, searched: &QString) -> QString {
-        let searched: CorruptedSearch = searched.to_string().parse().expect("the overlay shows a CorruptedSearch name");
-        q(searched.next().name())
+        // From QML: a panic in an invokable would take the whole app down.
+        match searched.to_string().parse::<CorruptedSearch>() {
+            Ok(searched) => q(searched.next().name()),
+            Err(e) => {
+                log::error!("corrupted search {searched:?} from the overlay: {e}");
+                searched.clone()
+            }
+        }
     }
 
     /// Manual check: validate pasted text, then price check it like a hotkey copy.
