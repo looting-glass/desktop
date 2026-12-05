@@ -4,8 +4,8 @@
 
 use crate::config::MapMarks;
 use crate::item::Item;
+use crate::named_enum::named_enum;
 use crate::stash_search::{HOW_TO, StashSearch};
-use anyhow::Context;
 use serde::Serialize;
 
 /// How the player marked a map mod. Serialized as its name, which the overlay colours by and
@@ -18,31 +18,7 @@ pub enum MarkLevel {
     Deadly,
 }
 
-impl MarkLevel {
-    const ALL: [Self; 3] = [Self::Unmarked, Self::Annoying, Self::Deadly];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Unmarked => "",
-            Self::Annoying => "annoying",
-            Self::Deadly => "deadly",
-        }
-    }
-}
-
-impl From<MarkLevel> for &'static str {
-    fn from(level: MarkLevel) -> Self {
-        level.name()
-    }
-}
-
-impl std::str::FromStr for MarkLevel {
-    type Err = anyhow::Error;
-
-    fn from_str(name: &str) -> anyhow::Result<Self> {
-        Self::ALL.into_iter().find(|l| l.name() == name).with_context(|| format!("no mark level named {name:?}"))
-    }
-}
+named_enum!(MarkLevel, "mark level", { Unmarked => "", Annoying => "annoying", Deadly => "deadly" });
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct MapMod {

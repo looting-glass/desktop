@@ -10,6 +10,7 @@ use game_data::GameData;
 pub use filter_id::{FilterId, ItemFilter};
 
 use crate::config::{Config, Game, urlencode};
+use crate::named_enum::named_enum;
 use crate::http;
 use crate::item::Item;
 use crate::ratelimit;
@@ -74,9 +75,9 @@ pub enum CorruptedSearch {
     Yes,
 }
 
-impl CorruptedSearch {
-    const ALL: [Self; 3] = [Self::Any, Self::No, Self::Yes];
+named_enum!(CorruptedSearch, "corrupted search", { Any => "any", No => "no", Yes => "yes" });
 
+impl CorruptedSearch {
     /// Only items in the same state as `corrupted`.
     pub fn matching(corrupted: bool) -> Self {
         if corrupted { Self::Yes } else { Self::No }
@@ -98,40 +99,6 @@ impl CorruptedSearch {
             Self::No => Some("false"),
             Self::Yes => Some("true"),
         }
-    }
-
-    /// How the overlay shows it and the spec JSON stores it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Any => "any",
-            Self::No => "no",
-            Self::Yes => "yes",
-        }
-    }
-}
-
-impl From<CorruptedSearch> for &'static str {
-    fn from(searched: CorruptedSearch) -> Self {
-        searched.name()
-    }
-}
-
-impl std::str::FromStr for CorruptedSearch {
-    type Err = anyhow::Error;
-
-    fn from_str(name: &str) -> Result<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|s| s.name() == name)
-            .with_context(|| format!("no corrupted search named {name:?}"))
-    }
-}
-
-impl TryFrom<String> for CorruptedSearch {
-    type Error = anyhow::Error;
-
-    fn try_from(name: String) -> Result<Self> {
-        name.parse()
     }
 }
 

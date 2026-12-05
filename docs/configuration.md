@@ -33,7 +33,7 @@ forum name to the requests Looting Glass sends.
 
 ```toml
 [trade]
-status = "online"        # "online", "any", or "securable" (PoE 2 instant buyout)
+status = "online"        # "online", "any", or "securable" (PoE 2 instant buyout); anything else reads as "online"
 stat_tolerance = 20      # % below and above your roll used as the filter min and max
 min_from_tier = false    # with Ctrl+Alt+C item text: min = bottom of the mod's tier range (max still uses the tolerance)
 max_results = 20         # listings shown

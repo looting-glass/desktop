@@ -5,6 +5,7 @@
 use crate::check::Ticket;
 use crate::exchange::Exchange;
 use crate::mapcheck::MapCheck;
+use crate::named_enum::named_enum;
 use crate::trade::{Listing, Spec};
 use serde::Serialize;
 
@@ -23,17 +24,8 @@ pub enum OverlayState {
     SearchError,
 }
 
-impl OverlayState {
-    /// The name the overlay's QML compares `overlayState` with.
-    pub fn name(self) -> &'static str {
-        match self {
-            OverlayState::Loading => "loading",
-            OverlayState::Error => "error",
-            OverlayState::Result => "result",
-            OverlayState::SearchError => "searchError",
-        }
-    }
-}
+// Named as the overlay's QML compares `overlayState`.
+named_enum!(OverlayState, "overlay state", { Loading => "loading", Error => "error", Result => "result", SearchError => "searchError" });
 
 /// The overlay's item, its search and its prices.
 #[derive(Debug, PartialEq, Default)]
