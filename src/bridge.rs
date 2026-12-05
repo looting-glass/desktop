@@ -493,7 +493,11 @@ impl qobject::Backend {
     }
 
     fn mark_map_mod(&self, mod_template: &QString, level: &QString) {
-        send_event(Event::MarkMapMod(mod_template.to_string(), level.to_string()));
+        // From QML: a panic in an invokable would take the whole app down.
+        match level.to_string().parse() {
+            Ok(level) => send_event(Event::MarkMapMod(mod_template.to_string(), level)),
+            Err(e) => log::error!("map mark from the overlay: {e}"),
+        }
     }
 
     fn copy_stash_search(&self, game: i32, deadly: &QString) {

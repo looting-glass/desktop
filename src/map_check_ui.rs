@@ -7,7 +7,8 @@ use crate::config::{Config, Game, MapMarks};
 use crate::generation::Generation;
 use crate::item::{self, Item};
 use crate::stash_search::{self, HOW_TO, StashSearch};
-use crate::{mapcheck, trade};
+use crate::mapcheck::{self, MarkLevel};
+use crate::trade;
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -91,9 +92,8 @@ async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, gen
     });
 }
 
-/// Mark a mod of the shown map "deadly", "annoying" or "" (clear), in the shown map's game, and
-/// show the map again with it.
-pub async fn mark(template: &str, level: &str) {
+/// Mark a mod of the shown map, in the shown map's game, and show the map again with it.
+pub async fn mark(template: &str, level: MarkLevel) {
     let Some((game, text)) = SHOWN.lock().unwrap().clone() else { return };
     let cfg = Config::update(|c| mapcheck::mark(&mut c.game_cfg_mut(game).map_check, template, level)).await.unwrap_or_else(|e| {
         log::error!("saving the mark: {e:#}");

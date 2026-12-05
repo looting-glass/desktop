@@ -60,8 +60,8 @@ pub enum Event {
     HideOverlay,
     /// Open the hovered item's wiki/poedb page.
     OpenItemInfo,
-    /// Mark a map mod template "deadly", "annoying" or "" (clear), from the overlay.
-    MarkMapMod(String, String),
+    /// Mark a map mod template, from the overlay.
+    MarkMapMod(String, mapcheck::MarkLevel),
     /// Send the chat command with this shortcut id to the game (`chat.rs`).
     Chat(String),
     /// Paste the stash search from the deadly marks into the game's open search box.
@@ -265,7 +265,7 @@ async fn handle(ev: Event) {
             platform::focus_game().await;
         }
         Event::OpenItemInfo => open_item_info().await,
-        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, &level).await,
+        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, level).await,
         Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,
         Event::Chat(id) => chat_command(&id).await,
         Event::PasteStashSearch => paste_stash_search().await,
