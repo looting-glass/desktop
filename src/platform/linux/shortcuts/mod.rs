@@ -13,13 +13,14 @@ mod qt_keys;
 use super::facts::Facts;
 use super::select::Role;
 use crate::Event;
+use crate::config::Config;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutList, ShortcutRow};
 use crate::shortcut_list::{self, Shortcut};
 use anyhow::{Result, bail};
 
 /// Every shortcut, with the player's current chat commands.
 fn shortcuts() -> Vec<Shortcut> {
-    shortcut_list::all(&crate::config().chat.commands)
+    shortcut_list::all(&Config::current().chat.commands)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,7 +267,7 @@ impl Shortcuts {
 
 /// One row per shortcut, in settings order, with the keys `keys_of` gives for its id.
 fn rows(keys_of: impl Fn(&str) -> String) -> Vec<ShortcutRow> {
-    crate::platform::shortcut_rows(&crate::config().chat.commands, |shortcut| keys_of(&shortcut.id))
+    crate::platform::shortcut_rows(&Config::current().chat.commands, |shortcut| keys_of(&shortcut.id))
 }
 
 /// Config lines for `shortcuts`, one each in their order (`commented`).
