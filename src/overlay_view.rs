@@ -2,6 +2,8 @@
 //! whole by `overlay.rs`. Each step of a check (a new item, its search, a failure) is a change to
 //! the view, so none can leave a field from the item before behind.
 
+use crate::check::Ticket;
+
 /// Which part of a check the overlay is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum OverlayState {
@@ -32,6 +34,8 @@ impl OverlayState {
 /// The overlay's item, its search and its prices. JSON fields are as the overlay reads them.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct OverlayView {
+    /// The price check this is the view of; none without an item.
+    pub check: Option<Ticket>,
     pub state: OverlayState,
     /// The error, or how many listings matched.
     pub message: String,

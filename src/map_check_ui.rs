@@ -4,21 +4,18 @@
 
 use crate::bridge::{q, ui};
 use crate::config::{Config, Game, MapMarks};
-use crate::generation::Generation;
+use crate::check::{self, Ticket};
 use crate::item::{self, Item};
 use crate::stash_search::{self, HOW_TO, StashSearch};
 use crate::mapcheck::{self, MarkLevel};
-use crate::{overlay, trade};
+use crate::trade;
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
 
-/// The map the overlay shows the map check for: its game and item text, re-shown when a mod is
-/// marked. A mark goes into that game's marks, even if the game has switched since (`detect`).
-static SHOWN: Mutex<Option<(Game, String)>> = Mutex::new(None);
-/// Counts what the overlay was asked to show, so a stash search built for an older map or older
-/// marks doesn't replace a newer view.
-static VIEWS: Generation = Generation::new();
+/// The map the overlay shows the map check for: its game, item text and check, re-shown when a mod
+/// is marked. A mark goes into that game's marks, even if the game has switched since (`detect`).
+static SHOWN: Mutex<Option<(Game, String, Ticket)>> = Mutex::new(None);
 
 /// The map check as the overlay shows it.
 #[derive(Serialize)]
@@ -55,25 +52,24 @@ impl SearchView {
 }
 
 /// The map check for a price check on `item` (whose text is `text`), as JSON for the overlay, or
-/// empty when it gets none. Its stash search follows once it's built.
-pub fn show(item: &Item, text: &str, cfg: &Config) -> String {
-    show_for(cfg.game, item, text, cfg)
+/// empty when it gets none. Its stash search follows once it's built, for the map check `view`.
+pub fn show(item: &Item, text: &str, cfg: &Config, view: Ticket) -> String {
+    show_for(cfg.game, item, text, cfg, view)
 }
 
 /// `show`, with `game`'s marks.
-fn show_for(game: Game, item: &Item, text: &str, cfg: &Config) -> String {
-    let generation = VIEWS.next();
+fn show_for(game: Game, item: &Item, text: &str, cfg: &Config, view: Ticket) -> String {
     if !(item.is_map() && cfg.map_check.enabled) {
         *SHOWN.lock().unwrap() = None;
         return String::new();
     }
-    *SHOWN.lock().unwrap() = Some((game, text.to_string()));
+    *SHOWN.lock().unwrap() = Some((game, text.to_string(), view.item()));
     let marks = cfg.game_cfg(game).map_check.clone();
     // Usually the marks haven't changed since the last map, and the search comes with the view.
     if let Some(search) = reuse_last(game, &marks.deadly) {
         return view_json(item, &marks, Some(SearchView::of(Ok(search))));
     }
-    tokio::spawn(fill_in_search(item.clone(), marks.clone(), game, cfg.user_agent(), generation));
+    tokio::spawn(fill_in_search(item.clone(), marks.clone(), game, cfg.user_agent(), view));
     view_json(item, &marks, None)
 }
 
@@ -81,27 +77,24 @@ fn view_json(item: &Item, marks: &MapMarks, search: Option<SearchView>) -> Strin
     serde_json::to_string(&MapCheck { view: mapcheck::view(item, marks), search }).unwrap_or_default()
 }
 
-async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, generation: u64) {
+/// Fill in the stash search for `view`, unless the map or its marks have changed since.
+async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, view: Ticket) {
     let search = SearchView::of(build(game, marks.deadly.clone(), &ua).await);
     let json = view_json(&item, &marks, Some(search));
-    // Compared on the Qt thread, where views are set, so a newer one can't slip in between.
-    overlay::update(move |view| {
-        if VIEWS.is_current(generation) {
-            view.map_info = json;
-        }
-    });
+    check::update_if(view, move |overlay| overlay.map_info = json);
 }
 
-/// Mark a mod of the shown map, in the shown map's game, and show the map again with it.
+/// Mark a mod of the shown map, in the shown map's game, and show the map again with it while it's
+/// still shown.
 pub async fn mark(template: &str, level: MarkLevel) {
-    let Some((game, text)) = SHOWN.lock().unwrap().clone() else { return };
+    let Some((game, text, shown)) = SHOWN.lock().unwrap().clone() else { return };
     let cfg = Config::update(|c| mapcheck::mark(&mut c.game_cfg_mut(game).map_check, template, level)).await.unwrap_or_else(|e| {
         log::error!("saving the mark: {e:#}");
         Config::current()
     });
-    if let Some(item) = item::parse(&text) {
-        let json = show_for(game, &item, &text, &cfg);
-        overlay::update(|view| view.map_info = json);
+    if let (Some(view), Some(item)) = (check::new_map_view(shown), item::parse(&text)) {
+        let json = show_for(game, &item, &text, &cfg, view);
+        check::update_if(view, |overlay| overlay.map_info = json);
     }
 }
 
