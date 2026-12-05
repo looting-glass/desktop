@@ -46,6 +46,9 @@ Window {
     readonly property alias hasSpec: editable.hasSpec
     // A search can go out: there are filters to search with and none is running.
     readonly property bool canSearch: hasSpec && Backend.overlayState !== "loading"
+    // Search was pressed while a search ran: it goes out once that one is done, so the press
+    // isn't lost (still one search per press).
+    property bool searchWaiting: false
     property bool expanded: true
     readonly property var rows: {
         try { return JSON.parse(Backend.listings || "[]") } catch (e) { return [] }
@@ -79,8 +82,18 @@ Window {
 
     Connections {
         target: Backend
-        function onSpecChanged() { editable.load(Backend.spec) }
-        function onOverlayStateChanged() { if (Backend.overlayState === "result") editable.listed() }
+        function onSpecChanged() {
+            // A new item: a Search pressed for the previous one's filters no longer applies.
+            win.searchWaiting = false
+            editable.load(Backend.spec)
+        }
+        function onOverlayStateChanged() {
+            if (Backend.overlayState === "result") editable.listed()
+            if (win.searchWaiting && win.canSearch) {
+                win.searchWaiting = false
+                editable.search()
+            }
+        }
     }
 
     // Close when clicking back into the game. KWin may briefly take focus away right after
@@ -187,37 +200,6 @@ Window {
             radius: 3
             color: win.accent
             opacity: parent.pressed ? 0.8 : parent.containsMouse ? 0.45 : 0
-        }
-    }
-
-    // Opens a page in the browser: text first, then a small "opens externally" icon with a tight gap.
-    // While there's no link yet it stays enabled and on screen, dimmed, and a click does nothing:
-    // the Breeze style repaints a button with a new palette on every `enabled` or `visible`
-    // change, and each repaint leaves a picture in Qt's pixmap cache that's never used again: one
-    // per price check, until the cache reaches its 10 MB limit (#95).
-    component LinkButton: Button {
-        id: linkBtn
-        property string url
-        // Not `text`: the Breeze style would paint that itself, on top of the label below.
-        property string label
-        readonly property bool hasLink: url !== ""
-        readonly property color labelColor: hasLink ? pal.buttonText : theme.secondaryText
-        focusPolicy: Qt.NoFocus
-        // The Breeze style doesn't pad a custom contentItem; add normal button padding.
-        leftPadding: 12
-        rightPadding: 10
-        onClicked: if (hasLink) Qt.openUrlExternally(url)
-        contentItem: RowLayout {
-            spacing: 4
-            Label { text: linkBtn.label; color: linkBtn.labelColor }
-            IconImage {
-                name: theme.desktopIcons ? "external-link-symbolic" : ""
-                source: "qrc:/lootingglass/icons/external-link.svg"
-                color: linkBtn.labelColor
-                sourceSize: Qt.size(14, 14)
-                Layout.preferredWidth: 14
-                Layout.preferredHeight: 14
-            }
         }
     }
 
@@ -395,7 +377,7 @@ Window {
                         spacing: 2
                         RowLayout {
                             Label { text: "Bulk exchange"; font.pointSize: 8; font.bold: true; color: theme.secondaryText; Layout.fillWidth: true }
-                            LinkButton { label: "Exchange"; url: exBox.ex ? exBox.ex.url : "" }
+                            LinkButton { appTheme: theme; label: "Exchange"; url: exBox.ex ? exBox.ex.url : "" }
                         }
                         Label {
                             text: exBox.ex ? exBox.ex.best + " each" : ""
@@ -683,7 +665,8 @@ Window {
                         Layout.fillWidth: true
                         Label {
                             text: Backend.overlayState === "loading"
-                                  ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…" : "Searching…")
+                                  ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…"
+                                     : win.hasSpec ? "Searching…" : "Preparing…")
                                   : editable.changed ? "Filters changed"
                                   : (Backend.overlayState === "result" ? Backend.message : "")
                             color: theme.secondaryText
@@ -701,18 +684,24 @@ Window {
                             // Takes the focus when pressed (unlike the buttons around it), so a min or
                             // max still being typed is applied before the search goes out. Stays
                             // enabled while a search runs, for the same reason as LinkButton; the
-                            // spinner and "Searching…" beside it show that it's busy.
-                            onClicked: if (win.canSearch) editable.search()
+                            // spinner and "Searching…" beside it show that it's busy, and a press
+                            // meanwhile is sent once the running search is done.
+                            onClicked: {
+                                if (win.canSearch) editable.search()
+                                else if (win.hasSpec) win.searchWaiting = true
+                            }
                         }
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         Item { Layout.fillWidth: true }
                         LinkButton {
+                            appTheme: theme
                             label: Backend.infoLabel
                             url: Backend.infoUrl
                         }
                         LinkButton {
+                            appTheme: theme
                             label: "Trade"
                             url: Backend.tradeUrl
                         }
