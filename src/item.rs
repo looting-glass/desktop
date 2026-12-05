@@ -521,6 +521,26 @@ mod tests {
     }
 
     #[test]
+    fn windows_line_endings_read_the_same() {
+        let text = include_str!("../dev/boots.txt");
+        let (unix, windows) = (parse(text).unwrap(), parse(&text.replace('\n', "\r\n")).unwrap());
+        assert_eq!((windows.name, windows.base, windows.mods.len()), (unix.name, unix.base, unix.mods.len()));
+    }
+
+    #[test]
+    fn text_that_isnt_an_item_parses_to_nothing() {
+        for text in ["", "   ", "hello there", "Item Class: Boots\nRarity: Rare", "Rarity: Rare\n--------\nItem Level: 80"] {
+            assert!(parse(text).is_none(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_rarity_is_other() {
+        let item = parse("Item Class: Relics\nRarity: Sanctified\nUrn Relic\n--------\nItem Level: 60").unwrap();
+        assert_eq!((item.rarity, item.base.as_str()), (Rarity::Other, "Urn Relic"));
+    }
+
+    #[test]
     fn parses_every_dev_sample() {
         for (name, text) in [
             ("axe", include_str!("../dev/axe.txt")),

@@ -10,14 +10,14 @@ use crate::{mapcheck, trade};
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::generation::Generation;
 
 /// The map the overlay shows the map check for: its game and item text, re-shown when a mod is
 /// marked. A mark goes into that game's marks, even if the game has switched since (`detect`).
 static SHOWN: Mutex<Option<(Game, String)>> = Mutex::new(None);
 /// Counts what the overlay was asked to show, so a stash search built for an older map or older
 /// marks doesn't replace a newer view.
-static GENERATION: AtomicU64 = AtomicU64::new(0);
+static VIEWS: Generation = Generation::new();
 
 /// The map check as the overlay shows it.
 #[derive(Serialize)]
@@ -61,7 +61,7 @@ pub fn show(item: &Item, text: &str, cfg: &Config) -> String {
 
 /// `show`, with `game`'s marks.
 fn show_for(game: Game, item: &Item, text: &str, cfg: &Config) -> String {
-    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let generation = VIEWS.next();
     if !(item.is_map() && cfg.map_check.enabled) {
         *SHOWN.lock().unwrap() = None;
         return String::new();
@@ -69,7 +69,8 @@ fn show_for(game: Game, item: &Item, text: &str, cfg: &Config) -> String {
     *SHOWN.lock().unwrap() = Some((game, text.to_string()));
     let marks = cfg.game_cfg(game).map_check.clone();
     // Usually the marks haven't changed since the last map, and the search comes with the view.
-    if let Some(search) = already_built(game, &marks.deadly) {
+    let known = already_built(LAST_BUILT.lock().unwrap().as_ref(), game, &marks.deadly);
+    if let Some(search) = known {
         return view_json(item, &marks, Some(SearchView::of(Ok(search))));
     }
     tokio::spawn(fill_in_search(item.clone(), marks.clone(), game, cfg.user_agent(), generation));
@@ -85,7 +86,7 @@ async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, gen
     let json = q(view_json(&item, &marks, Some(search)));
     // Compared on the Qt thread, where views are set, so a newer one can't slip in between.
     ui(move |b| {
-        if GENERATION.load(Ordering::SeqCst) == generation {
+        if VIEWS.is_current(generation) {
             b.set_map_info(json);
         }
     });
@@ -118,16 +119,19 @@ pub async fn send_to_settings(game: Game, deadly: Vec<String>) {
     ui(move |b| b.stash_search_ready(json));
 }
 
-/// The last stash search built, for the game and deadly mods it was built for.
-static LAST_BUILT: Mutex<Option<(Game, Vec<String>, StashSearch)>> = Mutex::new(None);
+/// A stash search, with the game and deadly mods it was built for.
+type Built = (Game, Vec<String>, StashSearch);
 
-/// The stash search excluding `deadly`, when it's known without looking through the mod texts:
-/// there are none, or they're the last search's.
-fn already_built(game: Game, deadly: &[String]) -> Option<StashSearch> {
+/// The last stash search built.
+static LAST_BUILT: Mutex<Option<Built>> = Mutex::new(None);
+
+/// The stash search excluding `game`'s `deadly` mods, when it's known without looking through the
+/// mod texts: there are none, or they're the ones `last` was built for, in the same game.
+fn already_built(last: Option<&Built>, game: Game, deadly: &[String]) -> Option<StashSearch> {
     if deadly.is_empty() {
         return Some(StashSearch::none());
     }
-    match &*LAST_BUILT.lock().unwrap() {
+    match last {
         Some((g, d, search)) if *g == game && d == deadly => Some(search.clone()),
         _ => None,
     }
@@ -135,7 +139,8 @@ fn already_built(game: Game, deadly: &[String]) -> Option<StashSearch> {
 
 /// The stash search excluding `deadly`, kept until they change.
 async fn build(game: Game, deadly: Vec<String>, ua: &str) -> Result<StashSearch> {
-    if let Some(search) = already_built(game, &deadly) {
+    let reused = already_built(LAST_BUILT.lock().unwrap().as_ref(), game, &deadly);
+    if let Some(search) = reused {
         return Ok(search);
     }
     let (mods, bases) = (trade::mod_texts(game, ua).await?, trade::base_types(game, ua).await?);
@@ -146,4 +151,33 @@ async fn build(game: Game, deadly: Vec<String>, ua: &str) -> Result<StashSearch>
     .await?;
     *LAST_BUILT.lock().unwrap() = Some((game, deadly, search.clone()));
     Ok(search)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn search(text: &str, left_out: &[&str]) -> StashSearch {
+        StashSearch { text: text.into(), left_out: left_out.iter().map(|s| s.to_string()).collect() }
+    }
+
+    #[test]
+    fn a_search_is_reused_only_for_the_same_game_and_marks() {
+        let deadly = vec!["Players are Cursed with Temporal Chains".to_string()];
+        let last = (Game::Poe1, deadly.clone(), search("\"!emp\"", &[]));
+        assert_eq!(already_built(Some(&last), Game::Poe1, &deadly).map(|s| s.text), Some("\"!emp\"".into()));
+        assert!(already_built(Some(&last), Game::Poe2, &deadly).is_none(), "another game's mod texts");
+        assert!(already_built(Some(&last), Game::Poe1, &["#% more Monster Life".to_string()]).is_none(), "other marks");
+        assert!(already_built(None, Game::Poe1, &deadly).is_none(), "nothing built yet");
+        assert_eq!(already_built(None, Game::Poe2, &[]).map(|s| s.text), Some(String::new()), "no marks: nothing to search for");
+    }
+
+    #[test]
+    fn a_search_that_leaves_mods_out_or_failed_is_a_warning() {
+        assert!(!SearchView::of(Ok(search("\"!emp\"", &[]))).warn);
+        assert!(SearchView::of(Ok(search("\"!emp\"", &["#% more Monster Life"]))).warn, "left a deadly mod out");
+        let failed = SearchView::of(Err(anyhow::anyhow!("trade data unavailable")));
+        assert!(failed.warn && failed.text.is_empty());
+        assert_eq!(failed.notice, "Couldn't build the stash search: trade data unavailable");
+    }
 }

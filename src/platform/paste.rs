@@ -2,7 +2,9 @@
 //! then the player's own clipboard text comes back. The same on every platform; each brings its
 //! clipboard and its keys.
 
-use anyhow::Result;
+use crate::game_paste::Paste;
+use crate::platform::GameWindow;
+use anyhow::{Result, bail};
 use std::future::Future;
 use tokio::sync::Mutex;
 
@@ -11,6 +13,32 @@ pub trait TextClipboard: Copy + Send + 'static {
     fn read(self) -> Option<String>;
     fn write(self, text: &str) -> Result<()>;
     fn clear(self);
+}
+
+/// Paste what `paste_for` gives for the game's window, with `send`, but only while the game has
+/// the focus: `focus` brings it to the front and returns its window, or None when it isn't there
+/// (or didn't come to the front). Asked before working out the paste and again after it, which can
+/// wait on the network (the first stash search of a session loads the game's mod texts) while the
+/// player switches windows: keys sent then would go to whatever has the focus, sending a message or
+/// replacing text there.
+pub async fn focused_paste<Focused, Window, Sent>(
+    focus: impl Fn() -> Focused,
+    paste_for: impl FnOnce(GameWindow) -> Window,
+    send: impl FnOnce(Paste) -> Sent,
+) -> Result<()>
+where
+    Focused: Future<Output = Option<GameWindow>>,
+    Window: Future<Output = Result<Paste>>,
+    Sent: Future<Output = Result<()>>,
+{
+    let Some(window) = focus().await else {
+        bail!("The game window wasn't found, so nothing was sent to it.");
+    };
+    let paste = paste_for(window).await?;
+    if focus().await.is_none() {
+        bail!("The game isn't in front any more, so nothing was sent to it.");
+    }
+    send(paste).await
 }
 
 /// Put `text` on `clipboard`, run `press` (the keys that paste it), give the game time to read it
@@ -86,6 +114,58 @@ mod tests {
             Some(now) if now == text => Ok(()),
             other => bail!("pasted {other:?} instead of {text:?}"),
         }
+    }
+
+    /// A game window that comes to the front `answers` times in turn (true: found, false: gone).
+    fn focus_answering(answers: Vec<bool>) -> impl Fn() -> std::future::Ready<Option<GameWindow>> {
+        let answers = std::sync::Mutex::new(answers.into_iter());
+        move || {
+            let found = answers.lock().unwrap().next().unwrap_or(false);
+            std::future::ready(found.then(|| GameWindow { class: "steam_app_2694490".into(), title: "Path of Exile 2".into() }))
+        }
+    }
+
+    fn hideout() -> Paste {
+        crate::chat::paste("/hideout").unwrap()
+    }
+
+    #[test]
+    fn a_paste_goes_to_the_game_in_front() {
+        let sent = std::cell::Cell::new(false);
+        let done = run(focused_paste(focus_answering(vec![true, true]), |_| async { Ok(hideout()) }, |_| async {
+            sent.set(true);
+            Ok(())
+        }));
+        assert!(done.is_ok() && sent.get());
+    }
+
+    #[test]
+    fn nothing_is_worked_out_or_sent_without_the_game() {
+        let (asked, sent) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+        let done = run(focused_paste(
+            focus_answering(vec![false]),
+            |_| async {
+                asked.set(true);
+                Ok(hideout())
+            },
+            |_| async {
+                sent.set(true);
+                Ok(())
+            },
+        ));
+        assert_eq!(done.unwrap_err().to_string(), "The game window wasn't found, so nothing was sent to it.");
+        assert!(!asked.get() && !sent.get());
+    }
+
+    #[test]
+    fn nothing_is_sent_when_the_player_switched_windows_meanwhile() {
+        let sent = std::cell::Cell::new(false);
+        let done = run(focused_paste(focus_answering(vec![true, false]), |_| async { Ok(hideout()) }, |_| async {
+            sent.set(true);
+            Ok(())
+        }));
+        assert_eq!(done.unwrap_err().to_string(), "The game isn't in front any more, so nothing was sent to it.");
+        assert!(!sent.get(), "the keys would have gone to another window");
     }
 
     #[test]

@@ -136,16 +136,11 @@ where
     if selection.focus == focus::Focus::None {
         anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends nothing to the game.");
     }
-    let Some(window) = selection.focus.focus_game().await else {
-        anyhow::bail!("The game window wasn't found, so nothing was sent to it.");
-    };
-    let Paste { text, steps } = paste_for(window).await?;
-    // Working out the paste may have waited on the network (the first stash search of a session
-    // loads the game's mod texts), and the player may have switched windows meanwhile.
-    if selection.focus.focus_game().await.is_none() {
-        anyhow::bail!("The game window is gone, so nothing was sent to it.");
-    }
-    super::paste::with_text_on_clipboard(clipboard, text, keys.send_steps(steps)).await
+    let focus = selection.focus;
+    super::paste::focused_paste(move || focus.focus_game(), paste_for, |Paste { text, steps }| {
+        super::paste::with_text_on_clipboard(clipboard, text, keys.send_steps(steps))
+    })
+    .await
 }
 
 pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {

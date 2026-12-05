@@ -271,22 +271,16 @@ pub async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Resu
 where
     F: std::future::Future<Output = Result<crate::game_paste::Paste>>,
 {
-    let Some(window) = focus_game_window() else {
-        bail!("The game window wasn't found, so nothing was sent to it.");
+    // The game's window once it has come to the front, or None.
+    let focus = || async {
+        let window = focus_game_window()?;
+        tokio::time::sleep(FOCUS_WAIT).await;
+        game_in_front().then_some(window)
     };
-    tokio::time::sleep(FOCUS_WAIT).await;
-    if !game_in_front() {
-        bail!("The game didn't come to the front, so nothing was sent to it.");
-    }
-    let crate::game_paste::Paste { text, steps } = paste_for(window).await?;
-    // Working out the paste may have waited on the network (the first stash search of a session
-    // loads the game's mod texts), and the player may have switched windows meanwhile.
-    focus_game_window();
-    tokio::time::sleep(FOCUS_WAIT).await;
-    if !game_in_front() {
-        bail!("The game isn't in front any more, so nothing was sent to it.");
-    }
-    super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps)).await
+    super::paste::focused_paste(focus, paste_for, |crate::game_paste::Paste { text, steps }| {
+        super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
+    })
+    .await
 }
 
 /// The Win32 clipboard, for pasting into the game.
@@ -544,6 +538,28 @@ extern "C" fn lootingglass_tray_game() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The (virtual key, let go) of each key event in `inputs`.
+    fn keys(inputs: &[INPUT]) -> Vec<(u16, bool)> {
+        inputs
+            .iter()
+            .map(|input| {
+                assert_eq!(input.r#type, INPUT_KEYBOARD);
+                // SAFETY: a keyboard INPUT (checked above), whose union holds a KEYBDINPUT.
+                let ki = unsafe { input.Anonymous.ki };
+                (ki.wVk, ki.dwFlags & KEYEVENTF_KEYUP != 0)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_chat_line_is_pasted_between_enter_presses_with_ctrl_held() {
+        let steps = crate::chat::paste("/hideout").unwrap().steps;
+        let pressed: Vec<(u16, bool)> = steps.iter().flat_map(|step| keys(&step_inputs(step))).collect();
+        let chord = |vk| [(VK_CONTROL, false), (vk, false), (vk, true), (VK_CONTROL, true)];
+        let expected: Vec<(u16, bool)> = [vec![(VK_RETURN, false), (VK_RETURN, true)], chord(VK_A).to_vec(), chord(VK_V).to_vec(), vec![(VK_RETURN, false), (VK_RETURN, true)]].concat();
+        assert_eq!(pressed, expected, "the waits press nothing");
+    }
 
     #[test]
     fn tray_actions_map_both_ways() {
