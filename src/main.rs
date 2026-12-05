@@ -177,6 +177,32 @@ fn show_error(msg: String) {
     });
 }
 
+/// Show `msg` with no item: there was none to check (nothing copied, or not an item). The previous
+/// check's item would read as if the error were about it.
+fn show_no_item(msg: String) {
+    ui(move |mut b| {
+        clear_item(b.as_mut());
+        b.as_mut().set_overlay_state(q("error"));
+        b.as_mut().set_message(q(msg));
+        b.as_mut().set_overlay_visible(true);
+    });
+}
+
+/// Forget everything the overlay shows about the previous item.
+fn clear_item(mut b: std::pin::Pin<&mut bridge::qobject::Backend>) {
+    b.as_mut().set_title(q(""));
+    b.as_mut().set_ninja(q(""));
+    b.as_mut().set_ninja_detail(q(""));
+    b.as_mut().set_exchange(q(""));
+    b.as_mut().set_map_info(q(""));
+    b.as_mut().set_spec(q(""));
+    b.as_mut().set_listings(q("[]"));
+    b.as_mut().set_trade_url(q(""));
+    b.as_mut().set_suggestion(q(""));
+    b.as_mut().set_price_note(q(""));
+    b.as_mut().set_info_url(q(""));
+}
+
 async fn handle(ev: Event) {
     match ev {
         Event::PriceCheck => price_check().await,
@@ -260,7 +286,7 @@ async fn price_check() {
 
     let copied = match platform::copy_item().await {
         Ok(c) => c,
-        Err(e) => return show_error(format!("{e:#}")),
+        Err(e) => return show_no_item(format!("{e:#}")),
     };
     check_text(copied.text, copied.window.as_ref()).await;
 }
@@ -283,10 +309,10 @@ async fn chat_command(id: &str) {
 async fn open_item_info() {
     let copied = match platform::copy_item().await {
         Ok(c) => c,
-        Err(e) => return show_error(format!("{e:#}")),
+        Err(e) => return show_no_item(format!("{e:#}")),
     };
     let Some(item) = item::parse(&copied.text) else {
-        return show_error("The clipboard does not contain a Path of Exile item.".into());
+        return show_no_item("The clipboard does not contain a Path of Exile item.".into());
     };
     let cfg = follow_game(copied.window.as_ref(), &item).await;
     let url = q(item_info_url(&item, &cfg).await);
@@ -322,7 +348,7 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
         let _ = std::fs::write(dir.join("last-item.txt"), &text);
     }
     let Some(item) = item::parse(&text) else {
-        return show_error("The clipboard does not contain a Path of Exile item.".into());
+        return show_no_item("The clipboard does not contain a Path of Exile item.".into());
     };
     // A new item: the previous one's search and exchange lookup are no longer wanted.
     replace_task(&SEARCH_TASK, None);
@@ -359,18 +385,10 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
         replace_task(&EXCHANGE_TASK, Some(task.abort_handle()));
     }
     ui(move |mut b| {
+        clear_item(b.as_mut());
         b.as_mut().set_title(title);
-        b.as_mut().set_ninja(q(""));
-        b.as_mut().set_ninja_detail(q(""));
-        b.as_mut().set_exchange(q(""));
         b.as_mut().set_map_info(map);
-        b.as_mut().set_spec(q(""));
         b.as_mut().set_overlay_state(q("loading"));
-        b.as_mut().set_listings(q("[]"));
-        b.as_mut().set_trade_url(q(""));
-        b.as_mut().set_suggestion(q(""));
-        b.as_mut().set_price_note(q(""));
-        b.as_mut().set_info_url(q(""));
         b.as_mut().set_overlay_visible(true);
     });
     let info = q(item_info_url(&item, &cfg).await);

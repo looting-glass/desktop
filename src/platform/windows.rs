@@ -355,7 +355,7 @@ pub async fn copy_item() -> Result<Copied> {
             }
         }
     }
-    bail!("The game didn't copy anything — is the cursor over an item and the game focused?")
+    bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
 }
 
 /// Return keyboard focus to the game after the overlay closes.

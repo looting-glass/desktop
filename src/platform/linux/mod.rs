@@ -118,7 +118,7 @@ pub async fn copy_item() -> Result<Copied> {
             return Ok(Copied { text: now, window });
         }
     }
-    anyhow::bail!("The game didn't copy anything — is the cursor over an item and the game focused?")
+    anyhow::bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
 }
 
 /// Focus the game and send it the chat line `line_for` gives for its window (`chat::chat_steps`),
