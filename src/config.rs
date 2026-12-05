@@ -79,10 +79,12 @@ pub struct GameConfig {
     pub league: String,
     /// Trades pinned in the currency window, in the order pinned.
     pub currency_pins: Vec<CurrencyPin>,
-    /// 0.8.0 kept map check marks per game (`[poe1.map_mods]`); read once and moved to
-    /// `Config::map_check` on load, never written back.
+    /// The map check's marked map (PoE 1) or waystone (PoE 2) mods.
+    pub map_check: MapMarks,
+    /// 0.8.0's name for `map_check` (`[poe1.map_mods]`); read once and moved on load, never
+    /// written back.
     #[serde(default, skip_serializing)]
-    pub map_mods: Option<MapCheckConfig>,
+    pub map_mods: Option<MapMarks>,
 }
 
 /// A trade pinned in the currency window: what you have and what you want, as Currency
@@ -105,24 +107,41 @@ impl GameConfig {
 
 impl Default for GameConfig {
     fn default() -> Self {
-        Self { league: "Standard".into(), currency_pins: Vec::new(), map_mods: None }
+        Self { league: "Standard".into(), currency_pins: Vec::new(), map_check: MapMarks::default(), map_mods: None }
     }
 }
 
-/// Map check (PoE 1 maps): mods marked as unrunnable ("deadly") or best avoided ("annoying"), as
-/// templates with numbers replaced by `#` ("Monsters reflect #% of Elemental Damage"), so a mark
-/// covers every roll of the mod.
+/// The map check: a price check on a PoE 1 map or PoE 2 waystone also lists its mods, coloured
+/// by the player's marks (`GameConfig::map_check`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct MapCheckConfig {
     pub enabled: bool,
-    pub deadly: Vec<String>,
-    pub annoying: Vec<String>,
+    /// 0.9 to 0.11 kept PoE 1's marks here; read once and moved to `[poe1.map_check]` on load,
+    /// never written back.
+    #[serde(flatten, skip_serializing)]
+    pub old_marks: MapMarks,
 }
 
 impl Default for MapCheckConfig {
     fn default() -> Self {
-        Self { enabled: true, deadly: Vec::new(), annoying: Vec::new() }
+        Self { enabled: true, old_marks: MapMarks::default() }
+    }
+}
+
+/// One game's map mods marked as unrunnable ("deadly") or best avoided ("annoying"), as templates
+/// with numbers replaced by `#` ("Monsters reflect #% of Elemental Damage"), so a mark covers
+/// every roll of the mod.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct MapMarks {
+    pub deadly: Vec<String>,
+    pub annoying: Vec<String>,
+}
+
+impl MapMarks {
+    pub fn is_empty(&self) -> bool {
+        self.deadly.is_empty() && self.annoying.is_empty()
     }
 }
 
@@ -394,17 +413,19 @@ impl Config {
         }
     }
 
-    /// 0.8.0's PoE 1 map marks (`[poe1.map_mods]`) become `[map_check]`. The map check is PoE 1
-    /// only now, so PoE 2 waystone marks are dropped.
+    /// Marks from older versions move to their game's `map_check`: 0.9 to 0.11's `[map_check]`
+    /// (PoE 1's) and 0.8.0's `[poe1.map_mods]` and `[poe2.map_mods]`. Where a game already has
+    /// marks, the newer ones stay.
     fn migrate_map_marks(mut self) -> Self {
-        let old = self.poe1.map_mods.take();
-        self.poe2.map_mods = None;
-        if let Some(old) = old
-            && self.map_check.deadly.is_empty()
-            && self.map_check.annoying.is_empty()
-        {
-            self.map_check.deadly = old.deadly;
-            self.map_check.annoying = old.annoying;
+        let from_map_check = std::mem::take(&mut self.map_check.old_marks);
+        for (game, older) in [(Game::Poe1, Some(from_map_check)), (Game::Poe2, None)] {
+            let cfg = self.game_cfg_mut(game);
+            let from_map_mods = cfg.map_mods.take();
+            if let Some(marks) = [older, from_map_mods].into_iter().flatten().find(|m| !m.is_empty())
+                && cfg.map_check.is_empty()
+            {
+                cfg.map_check = marks;
+            }
         }
         self
     }
@@ -523,17 +544,7 @@ mod tests {
         assert!(c.map_check.enabled, "map check is on by default");
         let off: Config = toml::from_str("[map_check]\nenabled = false\n").unwrap();
         assert!(!off.map_check.enabled);
-        // 0.8.0 kept marks per game; PoE 1's move to [map_check], PoE 2's are dropped.
-        let old: Config = toml::from_str(
-            "[poe1.map_mods]\ndeadly = [\"Monsters reflect #% of Elemental Damage\"]\n[poe2.map_mods]\nannoying = [\"x\"]\n",
-        )
-        .unwrap();
-        let old = old.migrate_map_marks();
-        assert_eq!(old.map_check.deadly, vec!["Monsters reflect #% of Elemental Damage"]);
-        assert!(old.map_check.annoying.is_empty() && old.map_check.enabled);
-        let saved = toml::to_string(&old).unwrap();
-        assert!(!saved.contains("map_mods"), "old keys aren't written back: {saved}");
-        assert_eq!(old.poe1.league, "Standard");
+        assert_eq!(c.poe1.league, "Standard");
         let off: Config = toml::from_str("[updates]\ncheck = false\n").unwrap();
         assert!(!off.updates.check);
     }
@@ -572,6 +583,37 @@ mod tests {
         let own: ShortcutsConfig = toml::from_str("chat-1 = \"Ctrl+F6\"\n").unwrap();
         let saved: ShortcutsConfig = toml::from_str(&toml::to_string(&own).unwrap()).unwrap();
         assert_eq!(saved.keys("chat-1", None), "Ctrl+F6", "a chat command's keys by its id, through a save");
+    }
+
+    #[test]
+    fn map_marks_are_kept_per_game() {
+        let c: Config = toml::from_str(
+            "[map_check]\nenabled = true\n[poe1.map_check]\ndeadly = [\"a\"]\n[poe2.map_check]\nannoying = [\"b\"]\n",
+        )
+        .unwrap();
+        let c = c.migrate_map_marks();
+        assert_eq!((c.poe1.map_check.deadly.clone(), c.poe2.map_check.annoying.clone()), (vec!["a".to_string()], vec!["b".to_string()]));
+        assert!(c.poe1.map_check.annoying.is_empty() && c.poe2.map_check.deadly.is_empty());
+    }
+
+    #[test]
+    fn map_marks_from_older_versions_move_to_their_game() {
+        // 0.9–0.11 kept PoE 1's marks in [map_check].
+        let c: Config = toml::from_str("[map_check]\nenabled = false\ndeadly = [\"Monsters reflect #% of Elemental Damage\"]\n").unwrap();
+        let c = c.migrate_map_marks();
+        assert_eq!(c.poe1.map_check.deadly, vec!["Monsters reflect #% of Elemental Damage"]);
+        assert!(!c.map_check.enabled, "the switch stays where it was");
+        let saved: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
+        assert!(saved.map_check.old_marks.is_empty(), "[map_check] marks aren't written back");
+        // 0.8.0 kept them per game, in [poe1.map_mods] and [poe2.map_mods].
+        let c: Config = toml::from_str("[poe1.map_mods]\ndeadly = [\"x\"]\n[poe2.map_mods]\nannoying = [\"y\"]\n").unwrap();
+        let c = c.migrate_map_marks();
+        assert_eq!((c.poe1.map_check.deadly.clone(), c.poe2.map_check.annoying.clone()), (vec!["x".to_string()], vec!["y".to_string()]));
+        let saved = toml::to_string(&c).unwrap();
+        assert!(!saved.contains("map_mods") && !saved.contains("[map_check]\nenabled = true\ndeadly"), "old keys aren't written back: {saved}");
+        // Newer marks win over older ones.
+        let c: Config = toml::from_str("[map_check]\ndeadly = [\"old\"]\n[poe1.map_check]\ndeadly = [\"new\"]\n").unwrap();
+        assert_eq!(c.migrate_map_marks().poe1.map_check.deadly, vec!["new"]);
     }
 
     #[test]

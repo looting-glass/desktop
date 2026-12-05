@@ -419,14 +419,16 @@ Window {
                 }
 
                 // ── Filters ──────────────────────────────────────────
-                // Map check (PoE 1, shown above a map's price check): its mods coloured by the
-                // player's marks. Clicking a mod
-                // cycles it neutral → annoying → deadly → neutral; marks are stored in `[map_check]`.
+                // Map check (PoE 1 maps, PoE 2 waystones, shown above the price check): its mods
+                // coloured by the player's marks. Clicking a mod cycles it neutral → annoying →
+                // deadly → neutral; each game's marks are stored in its `[poe1|poe2.map_check]`.
                 ColumnLayout {
                     id: mapView
                     readonly property var m: {
                         try { return Backend.mapInfo ? JSON.parse(Backend.mapInfo) : null } catch (e) { return null }
                     }
+                    // The stash search from the deadly marks; null while it's being built.
+                    readonly property var search: m && m.search ? m.search : null
                     function levelColor(level) {
                         return level === "deadly" ? theme.danger : level === "annoying" ? theme.caution : pal.windowText
                     }
@@ -444,14 +446,28 @@ Window {
                         }
                         Chip { visible: mapView.m && mapView.m.corrupted; text: "Corrupted"; warn: true }
                     }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            readonly property int deadly: mapView.m ? mapView.m.deadly : 0
+                            readonly property int annoying: mapView.m ? mapView.m.annoying : 0
+                            text: deadly > 0 ? deadly + (deadly === 1 ? " deadly mod" : " deadly mods") + (annoying > 0 ? " · " + annoying + " annoying" : "")
+                                : annoying > 0 ? annoying + (annoying === 1 ? " annoying mod" : " annoying mods")
+                                : "No marked mods"
+                            font.bold: deadly + annoying > 0
+                            color: deadly > 0 ? theme.danger : annoying > 0 ? theme.caution : theme.faintText
+                            Layout.fillWidth: true
+                        }
+                        // A stash search for everything without your deadly mods (`stash_search.rs`).
+                        CopyButton { appTheme: theme; label: "Copy stash search"; copied: mapView.search ? mapView.search.text : "" }
+                    }
                     Label {
-                        readonly property int deadly: mapView.m ? mapView.m.deadly : 0
-                        readonly property int annoying: mapView.m ? mapView.m.annoying : 0
-                        text: deadly > 0 ? deadly + (deadly === 1 ? " deadly mod" : " deadly mods") + (annoying > 0 ? " · " + annoying + " annoying" : "")
-                            : annoying > 0 ? annoying + (annoying === 1 ? " annoying mod" : " annoying mods")
-                            : "No marked mods"
-                        font.bold: deadly + annoying > 0
-                        color: deadly > 0 ? theme.danger : annoying > 0 ? theme.caution : theme.faintText
+                        visible: mapView.search !== null && mapView.search.warn
+                        text: mapView.search ? mapView.search.notice : ""
+                        font.pointSize: 8
+                        color: theme.caution
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
                     }
                     Repeater {
                         model: mapView.m ? mapView.m.mods : []

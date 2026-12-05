@@ -102,6 +102,10 @@ pub mod qobject {
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         fn mark_map_mod(self: &Backend, mod_template: &QString, level: &QString);
+        /// Build the stash search excluding `deadly` (a JSON list of templates) for game
+        /// `game` (its index in `Game::ALL`); it arrives through `stash_search_ready`.
+        #[qinvokable]
+        fn copy_stash_search(self: &Backend, game: i32, deadly: &QString);
         /// A window reached a point a measuring run waits for: "shown", "result", "hidden",
         /// "settings" or "manual".
         #[qinvokable]
@@ -143,6 +147,9 @@ pub mod qobject {
         /// Open a link in the default browser (hotkey actions; QML calls Qt.openUrlExternally).
         #[qsignal]
         fn open_url(self: Pin<&mut Backend>, url: QString);
+        /// The stash search `copy_stash_search` asked for, as JSON (`text`, `notice`, `warn`).
+        #[qsignal]
+        fn stash_search_ready(self: Pin<&mut Backend>, search: QString);
     }
 
     impl cxx_qt::Threading for Backend {}
@@ -471,6 +478,16 @@ impl qobject::Backend {
 
     fn mark_map_mod(&self, mod_template: &QString, level: &QString) {
         send_event(Event::MarkMapMod(mod_template.to_string(), level.to_string()));
+    }
+
+    fn copy_stash_search(&self, game: i32, deadly: &QString) {
+        let Some(&game) = usize::try_from(game).ok().and_then(|i| Game::ALL.get(i)) else {
+            return log::error!("no game {game}");
+        };
+        match serde_json::from_str::<Vec<String>>(&deadly.to_string()) {
+            Ok(deadly) => send_event(Event::StashSearch(game, deadly)),
+            Err(e) => log::error!("bad deadly mods from Settings: {e}"),
+        }
     }
 
     fn open_settings_window(self: Pin<&mut Self>) {

@@ -1,0 +1,30 @@
+Item Class: Waystones
+Rarity: Rare
+Destiny Solitude
+Waystone (Tier 15)
+--------
+Revives Available: 0 (augmented)
+Item Rarity: +31% (augmented)
+Pack Size: +26% (augmented)
+Monster Effectiveness: +13% (augmented)
+Waystone Drop Chance: +105% (augmented)
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Penetrating" (Tier: 1) }
+Monster Damage Penetrates 14(12-14)% Elemental Resistances
+{ Prefix Modifier "Fleeting" (Tier: 1) }
+Monsters have 12(10-15)% increased Attack, Cast and Movement Speed
+{ Prefix Modifier "Destructive" (Tier: 1) }
+Monsters have 228(200-240)% increased Critical Hit Chance
+Monsters have +25(21-25)% Critical Damage Bonus
+{ Prefix Modifier "Profane" (Tier: 1) }
+Monsters deal 19(15-19)% of Damage as Extra Chaos
+{ Prefix Modifier "Thunderous" (Tier: 1) }
+Monsters deal 15(15-19)% of Damage as Extra Lightning
+{ Prefix Modifier "Impacting" (Tier: 1) }
+Monsters have 100(90-100)% increased Stun Buildup
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
+--------
+Corrupted
