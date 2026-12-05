@@ -1,8 +1,9 @@
 //! The binds Hyprland has loaded for our shortcuts, from `hyprctl binds -j`: whether the ones
 //! our file sets are among them (so its `source` line is in place), and which shortcuts are also
-//! bound somewhere else, such as by hand in the user's own config.
+//! bound somewhere else, such as by hand in the user's own config. The reply doesn't say which
+//! file a bind came from, so ours are told apart by their description (`binds_file::description`).
 
-use super::binds_file::Bind;
+use super::binds_file::{self, Bind};
 use super::hypr_keys::HyprKeys;
 use crate::platform::linux::APP_ID;
 use crate::shortcut_list::Shortcut;
@@ -13,13 +14,23 @@ use anyhow::{Context, Result};
 struct Entry {
     modmask: u32,
     key: String,
+    #[serde(default)]
+    description: String,
     dispatcher: String,
     arg: String,
 }
 
+/// A loaded bind of one of our shortcuts.
+#[derive(Debug, PartialEq)]
+struct Loaded {
+    bind: Bind,
+    /// It has our description, so it comes from our file.
+    ours: bool,
+}
+
 /// Hyprland's binds of our shortcuts.
 #[derive(Debug, PartialEq)]
-pub struct LoadedBinds(Vec<Bind>);
+pub struct LoadedBinds(Vec<Loaded>);
 
 impl LoadedBinds {
     /// Our shortcuts' binds in the reply of `hyprctl binds -j`.
@@ -32,31 +43,28 @@ impl LoadedBinds {
                 .filter(|e| e.dispatcher == "global")
                 .filter_map(|e| {
                     let id = e.arg.strip_prefix(&prefix)?;
-                    Some(Bind { id: id.into(), keys: HyprKeys { modmask: e.modmask, key: e.key } })
+                    Some(Loaded {
+                        ours: e.description == binds_file::description(id),
+                        bind: Bind { id: id.into(), keys: HyprKeys { modmask: e.modmask, key: e.key } },
+                    })
                 })
                 .collect(),
         ))
     }
 
-    /// Every bind in `ours` is loaded, so Hyprland sources our file. False when `ours` is empty:
-    /// a file without binds can't tell.
+    /// Every bind of our file (`ours`) is loaded from it, so the user's config sources it. True
+    /// when the file binds nothing: there's nothing to load, so nothing to ask the user for.
     pub fn loads_all(&self, ours: &[Bind]) -> bool {
-        !ours.is_empty() && ours.iter().all(|bind| self.0.iter().any(|loaded| same(loaded, bind)))
+        ours.iter().all(|bind| self.0.iter().any(|loaded| loaded.ours && same_keys(&loaded.bind, bind)))
     }
 
-    /// The ids of shortcuts bound beyond `ours`, in the order Hyprland lists them: each loaded
-    /// bind that isn't one of ours, such as a hand-written line from before Settings could set
-    /// the keys, which would make the key fire twice.
-    pub fn bound_elsewhere(&self, ours: &[Bind]) -> Vec<String> {
-        let mut unmatched: Vec<&Bind> = ours.iter().collect();
+    /// The ids of shortcuts bound outside our file, once each in the order Hyprland lists them,
+    /// such as by a hand-written line from before Settings could set the keys.
+    pub fn bound_elsewhere(&self) -> Vec<String> {
         let mut elsewhere: Vec<String> = Vec::new();
-        for loaded in &self.0 {
-            match unmatched.iter().position(|bind| same(loaded, bind)) {
-                Some(i) => {
-                    unmatched.remove(i);
-                }
-                None if !elsewhere.contains(&loaded.id) => elsewhere.push(loaded.id.clone()),
-                None => {}
+        for loaded in self.0.iter().filter(|loaded| !loaded.ours) {
+            if !elsewhere.contains(&loaded.bind.id) {
+                elsewhere.push(loaded.bind.id.clone());
             }
         }
         elsewhere
@@ -64,7 +72,8 @@ impl LoadedBinds {
 }
 
 /// What Settings says about the shortcuts in `ids` bound elsewhere, naming them as `shortcuts`
-/// describes them; empty for none.
+/// describes them; empty for none. Before the file is set up as well as after, a key bound both
+/// there and in the user's config would do the action twice.
 pub fn bound_elsewhere_warning(ids: &[String], shortcuts: &[Shortcut]) -> String {
     let names: Vec<&str> = shortcuts.iter().filter(|s| ids.contains(&s.id)).map(|s| s.description.as_str()).collect();
     let (those, their, them) = match names.as_slice() {
@@ -73,7 +82,7 @@ pub fn bound_elsewhere_warning(ids: &[String], shortcuts: &[Shortcut]) -> String
         _ => ("those binds", "their", "them"),
     };
     format!(
-        "Your Hyprland config also binds {}. Remove {those} from your own config, or {their} keys may do {them} twice.",
+        "Your own Hyprland config binds {}. With Looting Glass's file loaded too, {their} keys may do {them} twice, so remove {those} from your config.",
         listed(&names)
     )
 }
@@ -88,7 +97,7 @@ fn listed(names: &[&str]) -> String {
 
 /// The same shortcut on the same keys. Hyprland reports the key as the config spells it, and
 /// xkb names don't depend on case ("d" is "D").
-fn same(a: &Bind, b: &Bind) -> bool {
+fn same_keys(a: &Bind, b: &Bind) -> bool {
     a.id == b.id && a.keys.modmask == b.keys.modmask && a.keys.key.eq_ignore_ascii_case(&b.keys.key)
 }
 
@@ -96,9 +105,16 @@ fn same(a: &Bind, b: &Bind) -> bool {
 mod tests {
     use super::*;
 
-    fn entry(modmask: u32, key: &str, dispatcher: &str, arg: &str) -> String {
+    /// A bind of shortcut `id` as `hyprctl binds -j` lists it, from our file when `ours`.
+    fn entry(modmask: u32, key: &str, id: &str, ours: bool) -> String {
+        let description = if ours { binds_file::description(id) } else { String::new() };
+        raw(modmask, key, "global", &format!("dev.lootingglass.LootingGlass:{id}"), &description)
+    }
+
+    fn raw(modmask: u32, key: &str, dispatcher: &str, arg: &str, description: &str) -> String {
+        let has_description = !description.is_empty();
         format!(
-            r#"{{"locked":false,"mouse":false,"release":false,"repeat":false,"longPress":false,"non_consuming":false,"has_description":false,"modmask":{modmask},"submap":"","key":"{key}","keycode":0,"catch_all":false,"description":"","dispatcher":"{dispatcher}","arg":"{arg}"}}"#
+            r#"{{"locked":false,"mouse":false,"release":false,"repeat":false,"longPress":false,"non_consuming":false,"has_description":{has_description},"modmask":{modmask},"submap":"","key":"{key}","keycode":0,"catch_all":false,"description":"{description}","dispatcher":"{dispatcher}","arg":"{arg}"}}"#
         )
     }
 
@@ -106,63 +122,61 @@ mod tests {
         LoadedBinds::parse(&format!("[{}]", entries.join(","))).unwrap()
     }
 
-    fn ours(id: &str, modmask: u32, key: &str) -> Bind {
+    fn file_bind(id: &str, modmask: u32, key: &str) -> Bind {
         Bind { id: id.into(), keys: HyprKeys { modmask, key: key.into() } }
-    }
-
-    fn global(id: &str) -> String {
-        format!("dev.lootingglass.LootingGlass:{id}")
     }
 
     #[test]
     fn only_our_global_shortcuts_count() {
         let loaded = reply(&[
-            entry(64, "Q", "killactive", ""),
-            entry(4, "D", "global", &global("price-check")),
-            entry(4, "X", "global", "org.other.App:price-check"),
+            raw(64, "Q", "killactive", "", ""),
+            entry(4, "D", "price-check", true),
+            raw(4, "X", "global", "org.other.App:price-check", ""),
         ]);
-        assert_eq!(loaded, LoadedBinds(vec![ours("price-check", 4, "D")]));
+        assert_eq!(loaded, LoadedBinds(vec![Loaded { bind: file_bind("price-check", 4, "D"), ours: true }]));
     }
 
     #[test]
-    fn our_file_is_sourced_when_all_its_binds_are_loaded() {
-        let file = [ours("price-check", 4, "D"), ours("currency", 5, "D")];
-        let loaded = reply(&[entry(4, "d", "global", &global("price-check")), entry(5, "D", "global", &global("currency"))]);
-        assert!(loaded.loads_all(&file));
-        assert!(!reply(&[entry(4, "D", "global", &global("price-check"))]).loads_all(&file), "currency is missing");
+    fn our_file_is_sourced_when_all_its_binds_are_loaded_from_it() {
+        let file = [file_bind("price-check", 4, "D"), file_bind("currency", 5, "D")];
+        assert!(reply(&[entry(4, "d", "price-check", true), entry(5, "D", "currency", true)]).loads_all(&file));
+        assert!(!reply(&[entry(4, "D", "price-check", true)]).loads_all(&file), "currency is missing");
         assert!(!reply(&[]).loads_all(&file));
-        assert!(!loaded.loads_all(&[]), "nothing to tell from");
+    }
+
+    #[test]
+    fn a_hand_written_bind_on_the_same_keys_is_not_our_file() {
+        let file = [file_bind("price-check", 4, "D")];
+        let loaded = reply(&[entry(4, "D", "price-check", false)]);
+        assert!(!loaded.loads_all(&file), "so Settings still shows the source line");
+        assert_eq!(loaded.bound_elsewhere(), ["price-check"]);
     }
 
     #[test]
     fn a_key_changed_in_settings_but_not_reloaded_is_not_loaded() {
-        let loaded = reply(&[entry(4, "D", "global", &global("price-check"))]);
-        assert!(!loaded.loads_all(&[ours("price-check", 4, "F")]));
+        assert!(!reply(&[entry(4, "D", "price-check", true)]).loads_all(&[file_bind("price-check", 4, "F")]));
     }
 
     #[test]
-    fn binds_beyond_our_file_are_named_once() {
-        let file = [ours("price-check", 4, "D")];
+    fn a_file_without_binds_needs_nothing_loaded() {
+        assert!(reply(&[]).loads_all(&[]));
+    }
+
+    #[test]
+    fn binds_outside_our_file_are_named_once() {
         let loaded = reply(&[
-            entry(4, "D", "global", &global("price-check")),
-            entry(4, "D", "global", &global("price-check")),
-            entry(0, "F1", "global", &global("hideout")),
-            entry(0, "F2", "global", &global("hideout")),
+            entry(4, "D", "price-check", true),
+            entry(4, "D", "price-check", false),
+            entry(0, "F1", "hideout", false),
+            entry(0, "F2", "hideout", false),
         ]);
-        assert_eq!(loaded.bound_elsewhere(&file), ["price-check", "hideout"]);
+        assert_eq!(loaded.bound_elsewhere(), ["price-check", "hideout"]);
     }
 
     #[test]
     fn our_own_binds_alone_are_not_bound_elsewhere() {
-        let file = [ours("price-check", 4, "D"), ours("currency", 5, "D")];
-        let loaded = reply(&[entry(4, "D", "global", &global("price-check")), entry(5, "D", "global", &global("currency"))]);
-        assert!(loaded.bound_elsewhere(&file).is_empty());
-    }
-
-    #[test]
-    fn before_our_file_every_bind_is_elsewhere() {
-        let loaded = reply(&[entry(4, "D", "global", &global("price-check"))]);
-        assert_eq!(loaded.bound_elsewhere(&[]), ["price-check"]);
+        let loaded = reply(&[entry(4, "D", "price-check", true), entry(4, "F", "price-check", true)]);
+        assert!(loaded.bound_elsewhere().is_empty(), "even an old key of ours, before a reload");
     }
 
     #[test]
@@ -172,11 +186,11 @@ mod tests {
         assert_eq!(warn(&[]), "");
         assert_eq!(
             warn(&["price-check"]),
-            "Your Hyprland config also binds Price check hovered item. Remove that bind from your own config, or its keys may do it twice."
+            "Your own Hyprland config binds Price check hovered item. With Looting Glass's file loaded too, its keys may do it twice, so remove that bind from your config."
         );
         assert_eq!(
             warn(&["hideout", "price-check", "currency"]),
-            "Your Hyprland config also binds Price check hovered item, Currency prices and Go to hideout. Remove those binds from your own config, or their keys may do them twice."
+            "Your own Hyprland config binds Price check hovered item, Currency prices and Go to hideout. With Looting Glass's file loaded too, their keys may do them twice, so remove those binds from your config."
         );
     }
 

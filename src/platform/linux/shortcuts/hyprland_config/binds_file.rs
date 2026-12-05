@@ -29,9 +29,17 @@ pub fn contents(syntax: &dyn Syntax, shortcuts: &[Shortcut], keys: &ShortcutsCon
     .map(|line| format!("{comment} {line}"));
     let binds = bound(shortcuts, keys).map(|(shortcut, keys)| {
         let global = format!("{APP_ID}:{}", shortcut.id);
-        super::super::commented(&syntax.bind(Some(&keys.trigger()), &global), comment, shortcut)
+        let bind = syntax.described_bind(&keys.trigger(), &global, &description(&shortcut.id));
+        super::super::commented(&bind, comment, shortcut)
     });
     header.into_iter().chain(binds).map(|line| line + "\n").collect()
+}
+
+/// How the file describes its bind of shortcut `id`, which marks it as ours in `hyprctl binds -j`.
+/// The id rather than the shortcut's own description: a chat line of the user's could hold a
+/// comma, which ends the description in a `bindd` line.
+pub fn description(id: &str) -> String {
+    format!("Looting Glass: {id}")
 }
 
 /// Whether the file needs writing, and Hyprland reloading: when `contents` differ from what's in
@@ -93,9 +101,9 @@ mod tests {
             "\
 # Looting Glass's shortcuts. Looting Glass writes this file from its Settings → Shortcuts
 # and replaces it when they change, so set the keys there instead of here.
-bind = CTRL, D, global, dev.lootingglass.LootingGlass:price-check   # Price check hovered item
-bind = CTRL SHIFT, D, global, dev.lootingglass.LootingGlass:currency   # Currency prices
-bind = CTRL, comma, global, dev.lootingglass.LootingGlass:hideout   # Go to hideout
+bindd = CTRL, D, Looting Glass: price-check, global, dev.lootingglass.LootingGlass:price-check   # Price check hovered item
+bindd = CTRL SHIFT, D, Looting Glass: currency, global, dev.lootingglass.LootingGlass:currency   # Currency prices
+bindd = CTRL, comma, Looting Glass: hideout, global, dev.lootingglass.LootingGlass:hideout   # Go to hideout
 "
         );
     }
@@ -108,7 +116,7 @@ bind = CTRL, comma, global, dev.lootingglass.LootingGlass:hideout   # Go to hide
             "\
 -- Looting Glass's shortcuts. Looting Glass writes this file from its Settings → Shortcuts
 -- and replaces it when they change, so set the keys there instead of here.
-hl.bind(\"CTRL + D\", hl.dsp.global(\"dev.lootingglass.LootingGlass:price-check\"))   -- Price check hovered item
+hl.bind(\"CTRL + D\", hl.dsp.global(\"dev.lootingglass.LootingGlass:price-check\"), { description = \"Looting Glass: price-check\" })   -- Price check hovered item
 "
         );
     }

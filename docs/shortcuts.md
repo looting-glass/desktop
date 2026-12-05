@@ -101,8 +101,9 @@ source = /home/you/.config/hypr/lootingglass.conf     # hyprland.conf (up to Hyp
 ```
 
 Then click a shortcut, press the keys you want (Esc cancels, Backspace clears) and Save. Looting
-Glass writes the whole file again and has Hyprland reload, when the keys changed. It checks with
-`hyprctl binds -j` that Hyprland has loaded its binds, and shows the line again while it hasn't.
+Glass writes the whole file again and has Hyprland reload, when the keys changed. Each of its
+binds has a description (`Looting Glass: price-check`), by which it checks with
+`hyprctl binds -j` that Hyprland has loaded them; it shows the line again while it hasn't.
 The keys are kept in Looting Glass's config (`[hyprland]` in [Configuration](configuration.md)),
 so a deleted file is written again; changes made in the file by hand are overwritten.
 

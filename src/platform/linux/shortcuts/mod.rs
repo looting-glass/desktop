@@ -91,7 +91,7 @@ impl Shortcuts {
             }
             Self::HyprlandConfig => {
                 // Written again if it went missing while we weren't running.
-                if let Err(e) = hyprland_config::sync().await {
+                if let Err(e) = hyprland_config::restore().await {
                     log::warn!("Hyprland shortcut file: {e:#}");
                 }
                 portal::run(tx).await
@@ -165,7 +165,7 @@ impl Shortcuts {
                 ShortcutCheck {
                     id: id.into(),
                     key,
-                    keys: if key == 0 { String::new() } else { qt_keys::key_text(key) },
+                    keys: qt_keys::key_text(key),
                     conflict,
                     ..Default::default()
                 }

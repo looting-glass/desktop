@@ -8,8 +8,12 @@ const ALT: i32 = 0x0800_0000;
 const META: i32 = 0x1000_0000;
 const KEYPAD: i32 = 0x2000_0000;
 
-/// "Meta+Ctrl+Alt+Shift+F7"-style text for a Qt key combination, like KDE shows it.
+/// "Meta+Ctrl+Alt+Shift+F7"-style text for a Qt key combination, like KDE shows it, or empty for
+/// none (0).
 pub fn key_text(combo: i32) -> String {
+    if combo == 0 {
+        return String::new();
+    }
     let mut parts: Vec<String> = [(META, "Meta"), (CTRL, "Ctrl"), (ALT, "Alt"), (SHIFT, "Shift")]
         .iter()
         .filter(|(m, _)| combo & m != 0)
@@ -58,5 +62,6 @@ mod tests {
         assert_eq!(key_text(0x0100_0030), "F1");
         assert_eq!(key_text(CTRL | 0x20), "Ctrl+Space");
         assert_eq!(key_text(KEYPAD | 0x35), "5");
+        assert_eq!(key_text(0), "", "none");
     }
 }

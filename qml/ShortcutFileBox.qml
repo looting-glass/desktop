@@ -7,7 +7,7 @@ import QtQuick.Layouts
 // shortcuts the user's own config binds as well.
 ColumnLayout {
     id: box
-    // The window's AppTheme, for the warning and faded colours.
+    // The window's AppTheme, for the warning colour.
     required property var appTheme
     // `ShortcutFile` from the shortcut list.
     property var file: ({ path: "", set_up: false, source_line: "", bound_elsewhere: "" })

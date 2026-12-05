@@ -38,6 +38,9 @@ pub trait Syntax: Sync {
     /// A line binding the portal shortcut `global` ("app id:shortcut id") to `trigger`, a key in
     /// the portal's notation ("CTRL+SHIFT+F7"), or a placeholder line without one.
     fn bind(&self, trigger: Option<&str>, global: &str) -> String;
+    /// A line binding `global` to `trigger` with a `description`, which `hyprctl binds -j` reports
+    /// back: it tells the binds of Looting Glass's file from the user's own.
+    fn described_bind(&self, trigger: &str, global: &str, description: &str) -> String;
     /// The line that makes the user's config load `file`, given the folder their config is in.
     fn source(&self, file: &Path, config_dir: &Path) -> String;
 }

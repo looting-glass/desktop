@@ -37,20 +37,25 @@ impl HyprKeys {
     }
 }
 
-/// Hyprland's modifier bits and names, in the order a trigger lists them.
-const MODIFIERS: [(u32, &str); 4] = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")];
+// Hyprland's modifier bits.
+const SHIFT: u32 = 1;
+const CTRL: u32 = 4;
+const ALT: u32 = 8;
+const SUPER: u32 = 64;
+
+/// The modifiers' bits and names, in the order a trigger lists them.
+const MODIFIERS: [(u32, &str); 4] = [(SUPER, "SUPER"), (CTRL, "CTRL"), (ALT, "ALT"), (SHIFT, "SHIFT")];
 
 /// The bit of a modifier as Settings writes it ("Ctrl"), or as `[shortcuts]` on Windows also
 /// takes it ("Control", "Win").
 fn modifier(name: &str) -> Option<u32> {
-    let hyprland = match name.trim().to_ascii_lowercase().as_str() {
-        "meta" | "super" | "win" => "SUPER",
-        "ctrl" | "control" => "CTRL",
-        "alt" => "ALT",
-        "shift" => "SHIFT",
+    Some(match name.trim().to_ascii_lowercase().as_str() {
+        "meta" | "super" | "win" => SUPER,
+        "ctrl" | "control" => CTRL,
+        "alt" => ALT,
+        "shift" => SHIFT,
         _ => return None,
-    };
-    MODIFIERS.iter().find(|(_, n)| *n == hyprland).map(|(bit, _)| *bit)
+    })
 }
 
 /// The xkb name of a key as Settings writes it (`qt_keys::key_text`): "D", "F7", "PgUp", ",".
@@ -137,6 +142,7 @@ mod tests {
 
     #[test]
     fn modifiers_become_hyprlands_mask() {
+        // As `hyprctl binds -j` reports them: Shift 1, Ctrl 4, Alt 8, Super 64.
         assert_eq!(keys("Ctrl+D"), Some((4, "D".into())));
         assert_eq!(keys("Meta+Ctrl+Alt+Shift+F7"), Some((64 | 4 | 8 | 1, "F7".into())));
         assert_eq!(keys("F12"), Some((0, "F12".into())));

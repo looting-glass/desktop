@@ -31,6 +31,11 @@ impl Syntax for Lua {
         if trigger.is_some() { bind } else { format!("-- {bind}") }
     }
 
+    /// The description is one of the bind's flags, in the table after the dispatcher.
+    fn described_bind(&self, trigger: &str, global: &str, description: &str) -> String {
+        format!(r#"hl.bind("{}", hl.dsp.global("{global}"), {{ description = "{description}" }})"#, keys(Some(trigger)))
+    }
+
     /// `require`, which Hyprland watches for changes, takes a module name relative to the config
     /// folder. Other files are run with `dofile`; the path goes in a long string, which needs no
     /// escaping.
@@ -87,6 +92,14 @@ mod tests {
         let dir = Path::new("/home/me/.config/hypr");
         assert_eq!(Lua.source(Path::new("/home/me/dots/lg.lua"), dir), "dofile([[/home/me/dots/lg.lua]])");
         assert_eq!(Lua.source(&dir.join("looting.glass.lua"), dir), "dofile([[/home/me/.config/hypr/looting.glass.lua]])", "a dot would read as a folder");
+    }
+
+    #[test]
+    fn described_binds_carry_their_description() {
+        assert_eq!(
+            Lua.described_bind("CTRL+D", "app:price-check", "Looting Glass: price-check"),
+            r#"hl.bind("CTRL + D", hl.dsp.global("app:price-check"), { description = "Looting Glass: price-check" })"#
+        );
     }
 
     #[test]

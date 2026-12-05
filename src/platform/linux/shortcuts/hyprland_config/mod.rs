@@ -15,7 +15,7 @@ use crate::config::{Config, HyprlandConfig};
 use crate::platform::linux::APP_ID;
 use crate::platform::linux::hyprland::{self, Syntax};
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutFile, ShortcutList};
-use crate::shortcut_list::{self, Shortcut};
+use crate::shortcut_list;
 use anyhow::{Context, Result};
 use hypr_keys::HyprKeys;
 use loaded_binds::LoadedBinds;
@@ -35,26 +35,27 @@ pub fn bind_help(syntax: &dyn Syntax) -> BindHelp {
 }
 
 /// Our shortcuts for Settings. Until the file is set up, as the user binds them by hand, with
-/// the file offered; after, with their keys to record, written to the file whenever it's missing.
+/// the file offered; after, with their keys to record.
 pub async fn list() -> ShortcutList {
     let syntax = hyprland::syntax().await;
     let cfg = crate::config();
     let shortcuts = shortcut_list::all(&cfg.chat.commands);
+    let loaded = loaded_binds().await;
+    let bound_elsewhere = loaded_binds::bound_elsewhere_warning(&loaded.as_ref().map(LoadedBinds::bound_elsewhere).unwrap_or_default(), &shortcuts);
     let Some(file) = &cfg.hyprland.file else {
-        let mut list = super::portal_list(bind_help(syntax)).await;
         let path = file_path::suggested(syntax, &config_dir());
-        list.file = Some(shortcut_file(&path, false, String::new(), &shortcuts, &[]).await);
-        return list;
+        let file = ShortcutFile { path: file_path::shown(&path, &home()), bound_elsewhere, ..Default::default() };
+        return ShortcutList { file: Some(file), ..super::portal_list(bind_help(syntax)).await };
     };
-    let error = sync().await.err().map(|e| format!("{e:#}")).unwrap_or_default();
+    let error = restore().await.err().map(|e| format!("{e:#}")).unwrap_or_default();
     let binds = binds_file::binds(&shortcuts, &cfg.hyprland.keys);
-    let source_line = syntax.source(file, &config_dir());
+    let loads_all = loaded.is_some_and(|loaded| loaded.loads_all(&binds));
+    let shown = file_path::shown(file, &home());
     ShortcutList {
         editable_here: true,
         bind_help: BindHelp {
             text: format!(
-                "Click a shortcut and press the keys you want (Esc cancels, Backspace clears). Save writes them to {} and reloads Hyprland.",
-                file_path::shown(file, &home())
+                "Click a shortcut and press the keys you want (Esc cancels, Backspace clears). Save writes them to {shown} and reloads Hyprland."
             ),
             ..Default::default()
         },
@@ -63,33 +64,29 @@ pub async fn list() -> ShortcutList {
             cfg.hyprland.keys.keys(id, shortcut.and_then(|s| s.default_keys))
         }),
         error,
-        file: Some(shortcut_file(file, true, source_line, &shortcuts, &binds).await),
+        file: Some(ShortcutFile {
+            path: shown,
+            set_up: true,
+            source_line: if loads_all { String::new() } else { syntax.source(file, &config_dir()) },
+            bound_elsewhere,
+        }),
     }
 }
 
-/// The file at `path` for Settings, with what `hyprctl binds -j` says about the `binds` it
-/// holds: `source_line` is shown until they're loaded.
-async fn shortcut_file(path: &Path, set_up: bool, source_line: String, shortcuts: &[Shortcut], binds: &[binds_file::Bind]) -> ShortcutFile {
-    let loaded = match hyprland::binds().await.and_then(|json| LoadedBinds::parse(&json)) {
+/// What `hyprctl binds -j` says about our shortcuts, or None when Hyprland couldn't be asked.
+async fn loaded_binds() -> Option<LoadedBinds> {
+    match hyprland::binds().await.and_then(|json| LoadedBinds::parse(&json)) {
         Ok(loaded) => Some(loaded),
         Err(e) => {
             log::warn!("hyprctl binds: {e:#}");
             None
         }
-    };
-    let loads_all = loaded.as_ref().is_some_and(|loaded| loaded.loads_all(binds));
-    let elsewhere = loaded.map(|loaded| loaded.bound_elsewhere(binds)).unwrap_or_default();
-    ShortcutFile {
-        path: file_path::shown(path, &home()),
-        set_up,
-        source_line: if loads_all { String::new() } else { source_line },
-        bound_elsewhere: loaded_binds::bound_elsewhere_warning(&elsewhere, shortcuts),
     }
 }
 
 /// How a recorded key reads, or why Hyprland can't bind it.
 pub fn check(id: &str, key: i32) -> ShortcutCheck {
-    let keys = if key == 0 { String::new() } else { key_text(key) };
+    let keys = key_text(key);
     let refused = if key != 0 && HyprKeys::parse(&keys).is_none() {
         format!("Hyprland has no name for {keys}, so it can't be a shortcut there.")
     } else {
@@ -103,7 +100,7 @@ pub fn check(id: &str, key: i32) -> ShortcutCheck {
 pub async fn set(keys: &[(String, i32)]) -> Result<()> {
     save(|hyprland| {
         for (id, key) in keys {
-            hyprland.keys.set(id, if *key == 0 { String::new() } else { key_text(*key) });
+            hyprland.keys.set(id, key_text(*key));
         }
     })
     .await?;
@@ -117,25 +114,46 @@ pub async fn use_file(text: &str) -> Result<()> {
     sync().await
 }
 
-/// Write the file when its binds changed or it's missing, and have Hyprland reload. Nothing
-/// before it's set up.
-pub async fn sync() -> Result<()> {
-    // One write at a time, each from the config as it is by then, so the last one wins.
-    static WRITING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _turn = WRITING.lock().await;
-    let cfg = crate::config();
-    let Some(file) = &cfg.hyprland.file else {
+/// Write the file again if it's missing, such as deleted by hand. Hyprland watches the files its
+/// config sources, so it loads it again by itself.
+pub async fn restore() -> Result<()> {
+    let Some(file) = crate::config().hyprland.file else {
         return Ok(());
     };
-    let contents = binds_file::contents(hyprland::syntax().await, &shortcut_list::all(&cfg.chat.commands), &cfg.hyprland.keys);
-    // Unreadable counts as missing: the file is ours, written whole.
-    let on_disk = tokio::fs::read_to_string(file).await.ok();
-    if !binds_file::changed(on_disk.as_deref(), &contents) {
+    if tokio::fs::try_exists(&file).await.unwrap_or(false) {
         return Ok(());
     }
-    write(file, &contents).await.with_context(|| format!("Couldn't write {}", file.display()))?;
-    log::info!("wrote {}", file.display());
+    write_current(&file).await
+}
+
+/// After a save: write the file when its binds changed, and have Hyprland reload.
+pub async fn sync() -> Result<()> {
+    let Some(file) = crate::config().hyprland.file else {
+        return Ok(());
+    };
+    // Unreadable counts as missing: the file is ours, written whole.
+    let on_disk = tokio::fs::read_to_string(&file).await.ok();
+    if !binds_file::changed(on_disk.as_deref(), &current_contents().await) {
+        return Ok(());
+    }
+    write_current(&file).await?;
     hyprland::reload().await
+}
+
+/// The file's contents for the config as it is now.
+async fn current_contents() -> String {
+    let cfg = crate::config();
+    binds_file::contents(hyprland::syntax().await, &shortcut_list::all(&cfg.chat.commands), &cfg.hyprland.keys)
+}
+
+/// Write the file from the config as it is by its turn: one write at a time, so a later save's
+/// binds can't be overwritten by an earlier one's.
+async fn write_current(file: &Path) -> Result<()> {
+    static WRITING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _turn = WRITING.lock().await;
+    write(file, &current_contents().await).await.with_context(|| format!("Couldn't write {}", file.display()))?;
+    log::info!("wrote {}", file.display());
+    Ok(())
 }
 
 async fn write(file: &Path, contents: &str) -> Result<()> {

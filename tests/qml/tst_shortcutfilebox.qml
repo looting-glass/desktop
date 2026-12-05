@@ -12,7 +12,6 @@ Item {
     QtObject {
         id: looks
         property color caution: "orange"
-        property color secondaryText: "gray"
     }
 
     property var copied: []
