@@ -7,7 +7,7 @@ The global shortcuts work anywhere, in the game too. How to set them depends on 
 | Action | Default | Id |
 |---|---|---|
 | Price check hovered item | Ctrl+D | `price-check` |
-| Switch between PoE 1 and PoE 2 | unassigned | `toggle-game` |
+| Switch between PoE 1 and PoE 2, for when the price check [can't tell](usage.md#price-check) | unassigned | `toggle-game` |
 | Open settings | unassigned | `settings` |
 | Open manual price check | unassigned | `manual-check` |
 | Show currency exchange prices | Ctrl+Shift+D | `currency` |
