@@ -110,7 +110,8 @@ ApplicationWindow {
     // waystones), edited in `cfg` and saved with Save.
     property int mapRev: 0
     readonly property bool mapsForPoe2: game.currentIndex === 1
-    function mapMods() { mapRev; return cfg ? (mapsForPoe2 ? cfg.poe2 : cfg.poe1).map_check : null }
+    // Null while `cfg` is still `{}`, before the config has loaded.
+    function mapMods() { mapRev; return (mapsForPoe2 ? cfg.poe2 : cfg.poe1)?.map_check ?? null }
     // The search Copy stash search asked for: onto the clipboard, with what to do with it.
     Connections {
         target: Backend
