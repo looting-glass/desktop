@@ -43,6 +43,7 @@ Item {
             copy.copied = "~price 4 exalted"
             mouseClick(copy)
             compare(copy.copiedTexts, ["~price 4 exalted"])
+            verify(copy.hoverEnabled)
         }
     }
 }

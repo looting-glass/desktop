@@ -654,7 +654,7 @@ Window {
                 // ── Results ──────────────────────────────────────────
                 // The status, Search and the links stay on screen from one check to the next
                 // rather than following `hasSpec`, which resets on every check: hiding and
-                // showing their buttons would repaint them with a new palette (see LinkButton).
+                // showing their buttons would repaint them with a new palette (see ResultButton).
                 ColumnLayout {
                     visible: Backend.overlayState !== "error"
                     Layout.fillWidth: true
@@ -683,7 +683,7 @@ Window {
                             highlighted: editable.changed
                             // Takes the focus when pressed (unlike the buttons around it), so a min or
                             // max still being typed is applied before the search goes out. Stays
-                            // enabled while a search runs, for the same reason as LinkButton; the
+                            // enabled while a search runs, for the same reason as ResultButton; the
                             // spinner and "Searching…" beside it show that it's busy, and a press
                             // meanwhile is sent once the running search is done.
                             onClicked: {
@@ -692,9 +692,9 @@ Window {
                             }
                         }
                     }
-                    // What to list the item at, from the fresh listings (`suggest.rs`).
+                    // What to list the item at, from the fresh listings (`suggest.rs`). Kept in the
+                    // layout while empty, so the buttons below don't move when it arrives.
                     Label {
-                        visible: text !== ""
                         text: Backend.suggestion
                         font.bold: Backend.priceNote !== ""
                         color: Backend.priceNote !== "" ? pal.windowText : theme.secondaryText

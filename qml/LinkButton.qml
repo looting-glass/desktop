@@ -11,8 +11,10 @@ ResultButton {
     // How the link is opened; a test puts its own in place of the browser.
     property var openUrl: url => Qt.openUrlExternally(url)
     ready: url !== ""
-    Accessible.description: ready ? "" : "No link yet"
-    onClicked: if (ready) openUrl(url)
+    notReadyDescription: "No link yet"
+    // The icon's own margin makes up the rest.
+    rightPadding: 10
+    onTriggered: openUrl(url)
     contentItem: RowLayout {
         spacing: 4
         Label { text: linkBtn.label; color: linkBtn.labelColor }

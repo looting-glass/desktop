@@ -417,10 +417,11 @@ async fn run_search(spec: trade::Spec) {
     }
     match res {
         Ok(mut r) => {
-            // One moment for both the faint rows and the suggestion, so they agree.
+            // One moment for both the faint rows and the suggestion, so they agree; items priced
+            // elsewhere (currency, cards, gems) get neither.
             let now = chrono::Utc::now();
-            for listing in &mut r.listings {
-                listing.stale = listing.asking.as_ref().is_some_and(|a| suggest::is_stale(a.listed, now));
+            if spec.suggest_price {
+                trade::mark_stale(&mut r.listings, now);
             }
             let listings = q(serde_json::to_string(&r.listings).unwrap_or_default());
             let msg = q(format!("Matched: {}", r.total));

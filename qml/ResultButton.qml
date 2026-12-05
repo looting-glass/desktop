@@ -13,10 +13,16 @@ Button {
     property string label
     // There's something to do.
     property bool ready
+    // What a screen reader says while there's nothing to do yet.
+    property string notReadyDescription
+    // A click while `ready`.
+    signal triggered()
     readonly property color labelColor: ready ? palette.buttonText : appTheme.secondaryText
     focusPolicy: Qt.NoFocus
     hoverEnabled: ready
+    Accessible.description: ready ? "" : notReadyDescription
     // The Breeze style doesn't pad a custom contentItem; add normal button padding.
     leftPadding: 12
-    rightPadding: 10
+    rightPadding: 12
+    onClicked: if (ready) triggered()
 }

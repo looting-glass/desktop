@@ -160,7 +160,8 @@ pub struct Spec {
     pub filters: Vec<Filter>,
     /// Whether the listings say what to list the item at (`suggest`). Not for currency,
     /// divination cards and gems: they sell in stacks or by level, and poe.ninja and the bulk
-    /// exchange price them already.
+    /// exchange price them already. Off in a spec without it.
+    #[serde(default)]
     pub suggest_price: bool,
 }
 
@@ -272,6 +273,14 @@ fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
         corrupted: r["item"]["corrupted"].as_bool().unwrap_or(false),
         stale: false,
         asking,
+    }
+}
+
+/// Mark the listings listed so long ago that they're faint and left out of the suggested price
+/// (`suggest::is_stale`), as of `now`.
+pub fn mark_stale(listings: &mut [Listing], now: DateTime<Utc>) {
+    for listing in listings {
+        listing.stale = listing.asking.as_ref().is_some_and(|a| crate::suggest::is_stale(a.listed, now));
     }
 }
 
@@ -1068,6 +1077,16 @@ mod tests {
         assert_eq!((l.price.as_str(), l.age.as_str(), l.ilvl), ("4 exalted", "3h", Some(81)));
         let listed = DateTime::parse_from_rfc3339("2026-12-05T09:00:00Z").unwrap().to_utc();
         assert_eq!(l.asking, Some(Asking { amount: 4.0, currency: "exalted".into(), listed }));
+    }
+
+    #[test]
+    fn listings_over_a_week_old_are_marked_stale() {
+        let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
+        let at = |listed: &str| json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": listed } });
+        let mut listings = vec![listing(&at("2026-11-20T12:00:00Z"), now), listing(&at("2026-12-04T12:00:00Z"), now), listing(&json!({}), now)];
+        mark_stale(&mut listings, now);
+        let stale: Vec<bool> = listings.iter().map(|l| l.stale).collect();
+        assert_eq!(stale, [true, false, false], "15 days, 1 day, no listed time");
     }
 
     #[test]

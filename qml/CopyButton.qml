@@ -9,9 +9,8 @@ ResultButton {
     // How the text is copied; a test puts its own in place of the clipboard.
     property var copyText: text => clipboard.put(text)
     ready: copied !== ""
-    rightPadding: 12
-    Accessible.description: ready ? "" : "Nothing to copy yet"
-    onClicked: if (ready) copyText(copied)
+    notReadyDescription: "Nothing to copy yet"
+    onTriggered: copyText(copied)
     contentItem: Label { text: copyBtn.label; color: copyBtn.labelColor }
     ToolTip.visible: hovered && ready
     ToolTip.text: copied
