@@ -27,6 +27,27 @@ pub struct Shortcut {
     /// The key it gets unless the player picks one, in the portal's notation ("CTRL+D").
     pub default_keys: Option<&'static str>,
     pub kind: Kind,
+    pub scope: Scope,
+}
+
+/// Where a shortcut takes its keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scope {
+    /// Only while the game (or Looting Glass's overlay) is in front: it acts on the game, and
+    /// elsewhere its keys stay the other programs' (F5 reloads a web page).
+    Game,
+    /// Everywhere, such as opening a window of Looting Glass's.
+    Anywhere,
+}
+
+// Windows registers hotkeys by it; on Linux the portal's sessions do the same (`portal::Layout`).
+#[cfg(any(windows, test))]
+impl Scope {
+    /// Whether a shortcut of this scope takes its keys now.
+    pub fn active(self, game_in_front: bool) -> bool {
+        self == Scope::Anywhere || game_in_front
+    }
 }
 
 /// What sort of shortcut it is, for how Settings shows it.
@@ -42,13 +63,14 @@ pub enum Kind {
 
 /// Every shortcut, the player's own chat commands (`own`) last.
 pub fn all(own: &[OwnCommand]) -> Vec<Shortcut> {
-    let fixed = FIXED.iter().map(|&(id, description, section, ref event, default_keys)| Shortcut {
-        id: id.into(),
-        description: description.into(),
-        section,
-        event: event.clone(),
-        default_keys,
+    let fixed = FIXED.iter().map(|f| Shortcut {
+        id: f.id.into(),
+        description: f.description.into(),
+        section: f.section,
+        event: f.event.clone(),
+        default_keys: f.default_keys,
         kind: Kind::App,
+        scope: f.scope,
     });
     let built_in = chat::BUILT_IN.iter().map(|c| {
         let only_in = match c.games {
@@ -62,19 +84,37 @@ pub fn all(own: &[OwnCommand]) -> Vec<Shortcut> {
 }
 
 fn chat_shortcut(id: &str, description: &str, kind: Kind) -> Shortcut {
-    Shortcut { id: id.into(), description: description.into(), section: Section::ChatCommands, event: Event::Chat(id.into()), default_keys: None, kind }
+    Shortcut {
+        id: id.into(),
+        description: description.into(),
+        section: Section::ChatCommands,
+        event: Event::Chat(id.into()),
+        default_keys: None,
+        kind,
+        scope: Scope::Game,
+    }
 }
 
-/// The shortcuts that aren't chat commands: (id, description, section, event, default keys).
-const FIXED: &[(&str, &str, Section, Event, Option<&str>)] = &[
-    ("price-check", "Price check hovered item", Section::PriceCheck, Event::PriceCheck, Some("CTRL+D")),
-    ("item-info", "Open hovered item on poedb or the wiki", Section::PriceCheck, Event::OpenItemInfo, None),
-    ("hide-overlay", "Hide price overlay", Section::PriceCheck, Event::HideOverlay, None),
-    ("toggle-game", "Switch between PoE 1 and PoE 2", Section::PriceCheck, Event::ToggleGame, None),
-    ("paste-stash-search", "Paste stash search", Section::PriceCheck, Event::PasteStashSearch, None),
-    ("currency", "Currency prices", Section::Windows, Event::OpenCurrency, Some("CTRL+SHIFT+D")),
-    ("manual-check", "Manual price check", Section::Windows, Event::OpenManual, None),
-    ("settings", "Looting Glass settings", Section::Windows, Event::OpenSettings, None),
+/// A shortcut that isn't a chat command, as `FIXED` lists it.
+struct Fixed {
+    id: &'static str,
+    description: &'static str,
+    section: Section,
+    event: Event,
+    default_keys: Option<&'static str>,
+    scope: Scope,
+}
+
+/// The shortcuts that aren't chat commands.
+const FIXED: &[Fixed] = &[
+    Fixed { id: "price-check", description: "Price check hovered item", section: Section::PriceCheck, event: Event::PriceCheck, default_keys: Some("CTRL+D"), scope: Scope::Game },
+    Fixed { id: "item-info", description: "Open hovered item on poedb or the wiki", section: Section::PriceCheck, event: Event::OpenItemInfo, default_keys: None, scope: Scope::Game },
+    Fixed { id: "hide-overlay", description: "Hide price overlay", section: Section::PriceCheck, event: Event::HideOverlay, default_keys: None, scope: Scope::Anywhere },
+    Fixed { id: "toggle-game", description: "Switch between PoE 1 and PoE 2", section: Section::PriceCheck, event: Event::ToggleGame, default_keys: None, scope: Scope::Anywhere },
+    Fixed { id: "paste-stash-search", description: "Paste stash search", section: Section::PriceCheck, event: Event::PasteStashSearch, default_keys: None, scope: Scope::Game },
+    Fixed { id: "currency", description: "Currency prices", section: Section::Windows, event: Event::OpenCurrency, default_keys: Some("CTRL+SHIFT+D"), scope: Scope::Anywhere },
+    Fixed { id: "manual-check", description: "Manual price check", section: Section::Windows, event: Event::OpenManual, default_keys: None, scope: Scope::Anywhere },
+    Fixed { id: "settings", description: "Looting Glass settings", section: Section::Windows, event: Event::OpenSettings, default_keys: None, scope: Scope::Anywhere },
 ];
 
 #[cfg(test)]
@@ -120,6 +160,24 @@ mod tests {
         assert_eq!(find("price-check").kind, Kind::App);
         assert_eq!(find("paste-stash-search").event, Event::PasteStashSearch);
         assert_eq!(find("paste-stash-search").default_keys, None, "unassigned, like the chat commands");
+    }
+
+    #[test]
+    fn shortcuts_that_act_on_the_game_work_only_while_it_is_in_front() {
+        let list = all(&own());
+        let in_game: Vec<&str> = list.iter().filter(|s| s.scope == Scope::Game).map(|s| s.id.as_str()).collect();
+        assert_eq!(
+            in_game,
+            ["price-check", "item-info", "paste-stash-search", "hideout", "kingsmarch", "menagerie", "exit", "chat-3"],
+            "the window ones (currency, manual check, settings, switch game, hide overlay) work anywhere"
+        );
+    }
+
+    #[test]
+    fn game_shortcuts_take_their_keys_only_while_the_game_is_in_front() {
+        assert!(Scope::Game.active(true));
+        assert!(!Scope::Game.active(false), "F5 reloads the web page then");
+        assert!(Scope::Anywhere.active(true) && Scope::Anywhere.active(false));
     }
 
     #[test]

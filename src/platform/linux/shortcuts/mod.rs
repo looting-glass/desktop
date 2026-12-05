@@ -4,6 +4,7 @@
 //! commands.
 
 mod command;
+mod game_focus;
 mod hyprland_config;
 mod kglobalaccel;
 mod portal;
@@ -97,6 +98,26 @@ impl Shortcuts {
             Self::KGlobalAccel => {
                 // 0.8/0.9 had a separate map check shortcut; maps are now checked by the price check.
                 let _ = kglobalaccel::forget("map-check").await;
+                // Bound before the game's focus is applied to them.
+                portal::bind(portal::Layout::ByScope).await?;
+                // Changes go through a channel to one task, so they're applied in order: a quick
+                // alt-tab out and back mustn't end with the game's shortcuts off in the game.
+                let (changed, mut changes) = tokio::sync::watch::channel(true);
+                tokio::spawn(async move {
+                    while changes.changed().await.is_ok() {
+                        let in_front = *changes.borrow_and_update();
+                        portal::set_game_in_front(in_front).await;
+                    }
+                });
+                tokio::spawn(async move {
+                    let watched = game_focus::watch(|in_front| {
+                        log::debug!("game {}", if in_front { "in front" } else { "in the background" });
+                        changed.send_replace(in_front);
+                    });
+                    if let Err(e) = watched.await {
+                        log::warn!("watching whether the game is in front, so its shortcuts stay on: {e:#}");
+                    }
+                });
                 portal::run(tx).await
             }
             Self::HyprlandConfig => {
@@ -127,6 +148,7 @@ impl Shortcuts {
             Self::KGlobalAccel => match kglobalaccel::list().await {
                 Ok(bound) => ShortcutList {
                     editable_here: true,
+                    game_only: true,
                     bind_help: kglobalaccel::bind_help(),
                     rows: rows(|id| {
                         let keys = bound.iter().find(|(i, ..)| i == id).map(|(.., k)| k.as_slice()).unwrap_or_default();

@@ -5,9 +5,8 @@
 //! KWin does not reliably refocus the game (it may pick a window on another output), and
 //! Wayland clients cannot activate other windows themselves.
 
-use crate::detect::STEAM_APPS;
 use crate::platform::GameWindow;
-use crate::platform::linux::GAME_TITLE;
+use crate::platform::linux::kwin;
 use anyhow::{Context, Result};
 use ashpd::zbus::message::Type;
 use ashpd::zbus::{Connection, MessageStream};
@@ -27,10 +26,10 @@ const REPORT_WAIT: Duration = Duration::from_millis(300);
 /// window when that's the game (with both games open, it's the one being played), and always
 /// reports, with empty strings when there's no game window.
 fn script(reply_to: &str) -> String {
-    let steam_apps = STEAM_APPS.map(|(id, _)| id).join("|");
+    let is_game = kwin::is_game_function();
     format!(
         r#"
-const isGame = w => /{GAME_TITLE}/.test(w.caption) || /pathofexile|steam_app_({steam_apps})$/i.test(w.resourceClass);
+{is_game}
 const active = workspace.activeWindow;
 const w = active && isGame(active) ? active : workspace.windowList().find(isGame);
 if (w && active !== w) workspace.activeWindow = w;
@@ -44,42 +43,18 @@ pub async fn focus_game() -> Option<GameWindow> {
 }
 
 async fn run() -> Result<Option<GameWindow>> {
+    // One run at a time: each unloads the script by name before loading it, which would pull it
+    // out from under another run still waiting for its report.
+    static RUNNING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one_at_a_time = RUNNING.lock().await;
     let conn = Connection::session().await?;
     let reply_to = conn.unique_name().context("no unique bus name")?.to_string();
     // Listen before the script runs, so its report can't arrive first.
     let reports = MessageStream::from(&conn);
-    let path = dirs::state_dir()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("lootingglass/focus-game.js");
-    std::fs::create_dir_all(path.parent().unwrap())?;
-    std::fs::write(&path, script(&reply_to))?;
-    // A previous run may have left the script loaded; unload so loadScript returns a fresh id.
-    unload(&conn).await;
-    let reply = conn
-        .call_method(
-            Some("org.kde.KWin"),
-            "/Scripting",
-            Some("org.kde.kwin.Scripting"),
-            "loadScript",
-            &(path.to_string_lossy().as_ref(), SCRIPT_NAME),
-        )
-        .await
-        .context("loadScript")?;
-    let id: i32 = reply.body().deserialize()?;
-    let script_path = format!("/Scripting/Script{id}");
-    conn.call_method(Some("org.kde.KWin"), script_path.as_str(), Some("org.kde.kwin.Script"), "run", &())
-        .await
-        .context("run")?;
+    kwin::run(&conn, SCRIPT_NAME, &script(&reply_to)).await?;
     let window = tokio::time::timeout(REPORT_WAIT, report(&conn, reports)).await;
-    unload(&conn).await;
+    kwin::unload(&conn, SCRIPT_NAME).await;
     window.context("no report from the KWin script")
-}
-
-/// Unload our script, if it's loaded. Failing is fine: then it wasn't.
-async fn unload(conn: &Connection) {
-    let _ = conn
-        .call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(SCRIPT_NAME,))
-        .await;
 }
 
 /// The window in the script's `Report(class, caption)` call, answered so KWin doesn't wait on it;

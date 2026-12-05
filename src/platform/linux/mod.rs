@@ -13,6 +13,7 @@ mod fixtures;
 mod focus;
 mod hyprland;
 mod keys;
+mod kwin;
 mod notify;
 mod overlay;
 mod select;

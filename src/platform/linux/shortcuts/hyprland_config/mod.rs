@@ -53,6 +53,8 @@ pub async fn list() -> ShortcutList {
     let shown = file_path::shown(file, &home());
     ShortcutList {
         editable_here: true,
+        // Hyprland's binds stay global: it has no way to switch them with the window in front.
+        game_only: false,
         bind_help: BindHelp {
             text: format!(
                 "Click a shortcut and press the keys you want (Esc cancels, Backspace clears). Save writes them to {shown} and reloads Hyprland."

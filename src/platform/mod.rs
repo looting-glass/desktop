@@ -72,6 +72,9 @@ pub struct ShortcutList {
     pub error: String,
     /// Hyprland: the file of binds Looting Glass writes, which the user's config sources.
     pub file: Option<ShortcutFile>,
+    /// The game shortcuts (`Scope::Game`) take their keys only while the game is in front (KDE,
+    /// Windows); elsewhere every shortcut is global.
+    pub game_only: bool,
 }
 
 /// The file Looting Glass binds its shortcuts in (Hyprland), as Settings shows it.
@@ -124,6 +127,8 @@ pub struct ShortcutRow {
     pub only_in: String,
     /// One of the player's own chat commands, which Settings lists from the config to edit.
     pub own: bool,
+    /// It acts on the game (`Scope::Game`).
+    pub in_game: bool,
     /// "Ctrl+D", or empty when unassigned.
     pub keys: String,
 }
@@ -137,6 +142,7 @@ impl ShortcutRow {
         };
         ShortcutRow {
             own: shortcut.kind == Kind::OwnChat,
+            in_game: shortcut.scope == crate::shortcut_list::Scope::Game,
             line: line.into(),
             only_in: only_in.into(),
             id: shortcut.id,
