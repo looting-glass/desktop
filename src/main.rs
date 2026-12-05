@@ -280,15 +280,35 @@ async fn set_game(g: Game) -> Config {
 }
 
 async fn price_check() {
-    ui(|b| b.set_overlay_visible(false));
-    // Let focus return to the game if the overlay had it.
+    // An open overlay stays on screen, saying it's copying, and only lets go of the keyboard: an
+    // empty screen for the half second the copy takes reads as a check that hasn't started.
+    let copying = Copying::start();
+    // Long enough for the compositor to take the keyboard from the overlay (a frame or two).
     tokio::time::sleep(Duration::from_millis(80)).await;
-
-    let copied = match platform::copy_item().await {
+    let copied = platform::copy_item().await;
+    drop(copying);
+    let copied = match copied {
         Ok(c) => c,
         Err(e) => return show_no_item(format!("{e:#}")),
     };
     check_text(copied.text, copied.window.as_ref()).await;
+}
+
+/// The overlay's `copying` state for as long as this lives: cleared however the copy ends, a panic
+/// included, so the overlay is never left without the keyboard.
+struct Copying;
+
+impl Copying {
+    fn start() -> Copying {
+        ui(|b| b.set_copying(true));
+        Copying
+    }
+}
+
+impl Drop for Copying {
+    fn drop(&mut self) {
+        ui(|b| b.set_copying(false));
+    }
 }
 
 /// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
