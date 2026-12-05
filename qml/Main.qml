@@ -44,6 +44,11 @@ Window {
     readonly property alias spec: editable.spec
     readonly property alias rev: editable.rev
     readonly property alias hasSpec: editable.hasSpec
+    // A search can go out: there are filters to search with and none is running.
+    readonly property bool canSearch: hasSpec && Backend.overlayState !== "loading"
+    // Search was pressed while a search ran: it goes out once that one is done, so the press
+    // isn't lost (still one search per press).
+    property bool searchWaiting: false
     property bool expanded: true
     readonly property var rows: {
         try { return JSON.parse(Backend.listings || "[]") } catch (e) { return [] }
@@ -77,8 +82,18 @@ Window {
 
     Connections {
         target: Backend
-        function onSpecChanged() { editable.load(Backend.spec) }
-        function onOverlayStateChanged() { if (Backend.overlayState === "result") editable.listed() }
+        function onSpecChanged() {
+            // A new item: a Search pressed for the previous one's filters no longer applies.
+            win.searchWaiting = false
+            editable.load(Backend.spec)
+        }
+        function onOverlayStateChanged() {
+            if (Backend.overlayState === "result") editable.listed()
+            if (win.searchWaiting && win.canSearch) {
+                win.searchWaiting = false
+                editable.search()
+            }
+        }
     }
 
     // Close when clicking back into the game. KWin may briefly take focus away right after
@@ -185,33 +200,6 @@ Window {
             radius: 3
             color: win.accent
             opacity: parent.pressed ? 0.8 : parent.containsMouse ? 0.45 : 0
-        }
-    }
-
-    // Opens a page in the browser: text first, then a small "opens externally" icon with a tight gap.
-    component LinkButton: Button {
-        id: linkBtn
-        property string url
-        // Not `text`: the Breeze style would paint that itself, on top of the label below.
-        property string label
-        focusPolicy: Qt.NoFocus
-        // The Breeze style doesn't pad a custom contentItem; add normal button padding.
-        leftPadding: 12
-        rightPadding: 10
-        enabled: url !== ""
-        onClicked: Qt.openUrlExternally(url)
-        contentItem: RowLayout {
-            spacing: 4
-            opacity: linkBtn.enabled ? 1 : 0.5
-            Label { text: linkBtn.label; color: pal.buttonText }
-            IconImage {
-                name: theme.desktopIcons ? "external-link-symbolic" : ""
-                source: "qrc:/lootingglass/icons/external-link.svg"
-                color: pal.buttonText
-                sourceSize: Qt.size(14, 14)
-                Layout.preferredWidth: 14
-                Layout.preferredHeight: 14
-            }
         }
     }
 
@@ -389,7 +377,7 @@ Window {
                         spacing: 2
                         RowLayout {
                             Label { text: "Bulk exchange"; font.pointSize: 8; font.bold: true; color: theme.secondaryText; Layout.fillWidth: true }
-                            LinkButton { label: "Exchange"; url: exBox.ex ? exBox.ex.url : "" }
+                            LinkButton { appTheme: theme; label: "Exchange"; url: exBox.ex ? exBox.ex.url : "" }
                         }
                         Label {
                             text: exBox.ex ? exBox.ex.best + " each" : ""
@@ -616,46 +604,69 @@ Window {
                 }
 
                 // ── Results ──────────────────────────────────────────
-                // The status takes the room the buttons leave and is cut short rather than
-                // widening the card, which would shift every row while a search runs.
-                RowLayout {
-                    visible: win.hasSpec
+                // The status, Search and the links stay on screen from one check to the next
+                // rather than following `hasSpec`, which resets on every check: hiding and
+                // showing their buttons would repaint them with a new palette (see ResultButton).
+                ColumnLayout {
+                    visible: Backend.overlayState !== "error"
                     Layout.fillWidth: true
+                    spacing: 6
+                    // The status takes the room the buttons leave and is cut short rather than
+                    // widening the card, which would shift every row while a search runs.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: Backend.overlayState === "loading"
+                                  ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…"
+                                     : win.hasSpec ? "Searching…" : "Preparing…")
+                                  : editable.changed ? "Filters changed"
+                                  : (Backend.overlayState === "result" ? Backend.message : "")
+                            color: theme.secondaryText
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
+                        Button {
+                            text: "Search"
+                            icon.name: theme.desktopIcons ? "view-refresh" : ""
+                            icon.color: win.iconTint
+                            icon.source: "qrc:/lootingglass/icons/refresh.svg"
+                            // Lit while the listings are for older filters.
+                            highlighted: editable.changed
+                            // Takes the focus when pressed (unlike the buttons around it), so a min or
+                            // max still being typed is applied before the search goes out. Stays
+                            // enabled while a search runs, for the same reason as ResultButton; the
+                            // spinner and "Searching…" beside it show that it's busy, and a press
+                            // meanwhile is sent once the running search is done.
+                            onClicked: {
+                                if (win.canSearch) editable.search()
+                                else if (win.hasSpec) win.searchWaiting = true
+                            }
+                        }
+                    }
+                    // What to list the item at, from the fresh listings (`suggest.rs`). Kept in the
+                    // layout while empty, so the buttons below don't move when it arrives.
                     Label {
-                        text: Backend.overlayState === "loading"
-                              ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…" : "Searching…")
-                              : editable.changed ? "Filters changed"
-                              : (Backend.overlayState === "result" ? Backend.message : "")
-                        color: theme.secondaryText
-                        elide: Text.ElideRight
+                        text: Backend.suggestion
+                        font.bold: Backend.priceNote !== ""
+                        color: Backend.priceNote !== "" ? pal.windowText : theme.secondaryText
+                        wrapMode: Text.Wrap
                         Layout.fillWidth: true
                     }
-                    BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
-                    Button {
-                        text: "Search"
-                        icon.name: theme.desktopIcons ? "view-refresh" : ""
-                        icon.color: win.iconTint
-                        icon.source: "qrc:/lootingglass/icons/refresh.svg"
-                        // Lit while the listings are for older filters.
-                        highlighted: editable.changed
-                        // Takes the focus when pressed (unlike the buttons around it), so a min or
-                        // max still being typed is applied before the search goes out.
-                        enabled: Backend.overlayState !== "loading"
-                        onClicked: editable.search()
-                    }
-                }
-                RowLayout {
-                    visible: win.hasSpec
-                    Layout.fillWidth: true
-                    Item { Layout.fillWidth: true }
-                    LinkButton {
-                        visible: Backend.infoUrl !== ""
-                        label: Backend.infoLabel
-                        url: Backend.infoUrl
-                    }
-                    LinkButton {
-                        label: "Trade"
-                        url: Backend.tradeUrl
+                    RowLayout {
+                        Layout.fillWidth: true
+                        CopyButton { appTheme: theme; label: "Copy price note"; copied: Backend.priceNote }
+                        Item { Layout.fillWidth: true }
+                        LinkButton {
+                            appTheme: theme
+                            label: Backend.infoLabel
+                            url: Backend.infoUrl
+                        }
+                        LinkButton {
+                            appTheme: theme
+                            label: "Trade"
+                            url: Backend.tradeUrl
+                        }
                     }
                 }
 
@@ -670,18 +681,25 @@ Window {
                 Repeater {
                     model: win.rows
                     delegate: Rectangle {
+                        id: listingRow
                         required property var modelData
                         required property int index
+                        // Listed over a week ago: faint, and left out of the suggested price.
+                        readonly property color textColor: modelData.stale ? theme.faintText : pal.windowText
                         Layout.fillWidth: true
                         implicitHeight: rl.implicitHeight + 6
                         // Zebra stripes from the text colour: alternateBase is unusable on Windows.
                         color: index % 2 ? Qt.rgba(pal.windowText.r, pal.windowText.g, pal.windowText.b, 0.05) : "transparent"
+                        HoverHandler { id: rowHover; enabled: listingRow.modelData.stale }
+                        // The window's one shared tooltip, rather than one per row.
+                        ToolTip.visible: rowHover.hovered
+                        ToolTip.text: "Listed over a week ago, so it's left out of the suggested price"
                         RowLayout {
                             id: rl
                             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                            Label { text: modelData.price; font.bold: true; Layout.preferredWidth: 120; elide: Text.ElideRight }
-                            Label { text: modelData.ilvl ? modelData.ilvl : "—"; Layout.preferredWidth: 36 }
-                            Label { text: modelData.age; color: theme.secondaryText; Layout.preferredWidth: 56 }
+                            Label { text: modelData.price; color: listingRow.textColor; font.bold: !modelData.stale; Layout.preferredWidth: 120; elide: Text.ElideRight }
+                            Label { text: modelData.ilvl ? modelData.ilvl : "—"; color: listingRow.textColor; Layout.preferredWidth: 36 }
+                            Label { text: modelData.age; color: modelData.stale ? theme.faintText : theme.secondaryText; Layout.preferredWidth: 56 }
                             Label {
                                 text: modelData.seller
                                 elide: Text.ElideRight

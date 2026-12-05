@@ -22,8 +22,8 @@ game it's for by itself, from the game window: its Steam app id, or its title ("
 "Path of Exile 2"). Where Looting Glass can't see the game window (the manual check, or a desktop
 whose Focus is *none* in [Desktops](desktops.md)), an item only one game has decides: maps,
 divination cards, blueprints and contracts are PoE 1's, waystones and charms PoE 2's. Otherwise
-it's the game you picked last. Either way the game it found becomes the current one, and the
-overlay's first chip shows which game and league it searched.
+it's the game you picked last. Either way the game it found becomes the current one, which the
+overlay's first chip shows with its league.
 
 Pick the game yourself from the tray menu, in *Settings → Game*, or with the
 *Switch between PoE 1 and PoE 2* [shortcut](shortcuts.md), for the times it can't tell.
@@ -76,6 +76,29 @@ unit and a link to the same exchange search.
 
 Listings show price, item level, listing age and seller. *Trade* opens the full search on
 pathofexile.com.
+
+### Suggested price
+
+Above the listings, Looting Glass suggests what to list your item at, such as *List at about
+4 exalted, from 5 recent listings*. *Copy price note* copies it as `~price 4 exalted`, ready
+for a premium stash tab or the item's note. Currency, divination cards and gems get none: they
+sell in stacks or by level, and poe.ninja and the bulk exchange price them already.
+
+The suggestion comes from the listings the price check already fetched, with no extra requests
+to the trade site. Only the currency rates are fetched, from GGG's public Currency Exchange
+history, at most once an hour:
+
+- **Stale listings are left out.** A listing more than a week old most likely won't sell: an
+  AFK seller, or a price set as bait. It stays in the list, faint, and hovering it says why.
+- **The middle of the five cheapest.** Of the fresh listings, cheapest first, the suggestion
+  is the median of the first five, so one undercutter or mistyped price can't set it, and it
+  stays at the low end, where items sell.
+- **In the most common currency.** It's in the currency most of those five ask in. The others
+  are converted at the Currency Exchange's rates for the latest hour; one in a currency
+  without a rate is left out.
+- **Rounded** to two significant figures: 12.4 becomes 12, and 1,234 becomes 1,200.
+- **Too few to say.** With fewer than three fresh listings to compare, it says so instead of
+  guessing.
 
 ## Manual check
 

@@ -5,12 +5,14 @@
 
 mod history;
 mod latest;
+mod listing;
 mod names;
 pub mod pins;
 mod route;
 pub mod search;
 
 pub use latest::Latest;
+pub use listing::listing_rates;
 pub use route::Route;
 
 use crate::config::{Config, Game};

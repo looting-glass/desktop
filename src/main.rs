@@ -24,6 +24,7 @@ mod pseudo;
 mod ratelimit;
 mod renderer;
 mod shortcut_list;
+mod suggest;
 mod theme;
 mod trade;
 mod update;
@@ -169,6 +170,8 @@ fn show_error(msg: String) {
         b.as_mut().set_message(q(msg));
         b.as_mut().set_listings(q("[]"));
         b.as_mut().set_trade_url(q(""));
+        b.as_mut().set_suggestion(q(""));
+        b.as_mut().set_price_note(q(""));
         b.as_mut().set_overlay_visible(true);
     });
 }
@@ -324,12 +327,12 @@ async fn item_info_url(item: &item::Item, cfg: &Config) -> String {
 async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Config {
     let cfg = config();
     log::debug!("game window {window:?}, item class {:?}", item.class);
-    match detect::game(window, item) {
-        Some(game) if game != cfg.game => {
+    match detect::switch_to(window, item, cfg.game) {
+        Some(game) => {
             log::info!("switching to {} (game window {window:?}, item class {:?})", game.short(), item.class);
             set_game(game).await
         }
-        _ => cfg,
+        None => cfg,
     }
 }
 
@@ -394,6 +397,8 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
         b.as_mut().set_overlay_state(q("loading"));
         b.as_mut().set_listings(q("[]"));
         b.as_mut().set_trade_url(q(""));
+        b.as_mut().set_suggestion(q(""));
+        b.as_mut().set_price_note(q(""));
         b.as_mut().set_info_url(q(""));
         b.as_mut().set_overlay_visible(true);
     });
@@ -410,18 +415,33 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
 
 async fn run_search(spec: trade::Spec) {
     let generation = CHECK_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    ui(|b| b.set_overlay_state(q("loading")));
+    ui(|mut b| {
+        b.as_mut().set_overlay_state(q("loading"));
+        // The suggestion was for the previous filters.
+        b.as_mut().set_suggestion(q(""));
+        b.as_mut().set_price_note(q(""));
+    });
     let cfg = config();
-    let task = tokio::spawn(async move { trade::search(&spec, &cfg).await });
+    let task = tokio::spawn({
+        let (spec, cfg) = (spec.clone(), cfg.clone());
+        async move { trade::search(&spec, &cfg).await }
+    });
     replace_task(&SEARCH_TASK, Some(task.abort_handle()));
     let Ok(res) = task.await else {
         return; // cancelled: a newer search or check replaced it
     };
-    if CHECK_GEN.load(Ordering::SeqCst) != generation {
+    let current = || CHECK_GEN.load(Ordering::SeqCst) == generation;
+    if !current() {
         return; // a newer search superseded this one
     }
     match res {
-        Ok(r) => {
+        Ok(mut r) => {
+            // One moment for both the faint rows and the suggestion, so they agree; items priced
+            // elsewhere (currency, cards, gems) get neither.
+            let now = chrono::Utc::now();
+            if spec.suggest_price {
+                trade::mark_stale(&mut r.listings, now);
+            }
             let listings = q(serde_json::to_string(&r.listings).unwrap_or_default());
             let msg = q(format!("Matched: {}", r.total));
             let url = q(r.url);
@@ -431,6 +451,17 @@ async fn run_search(spec: trade::Spec) {
                 b.as_mut().set_trade_url(url);
                 b.as_mut().set_overlay_state(q("result"));
             });
+            // After the listings are on screen: the exchange rates can take a moment once an hour.
+            if spec.suggest_price {
+                let suggestion = suggest_price(&r.listings, &spec, &cfg, now).await;
+                if current() {
+                    let (text, note) = (q(suggestion.text()), q(suggestion.price_note().unwrap_or_default()));
+                    ui(move |mut b| {
+                        b.as_mut().set_suggestion(text);
+                        b.as_mut().set_price_note(note);
+                    });
+                }
+            }
         }
         Err(e) => {
             log::warn!("search failed: {e:#}");
@@ -441,6 +472,18 @@ async fn run_search(spec: trade::Spec) {
             });
         }
     }
+}
+
+/// What to list the item at, from the listings just fetched, as of `now`. Listings in different
+/// currencies are compared at the Currency Exchange's latest hourly rates; without them, only the
+/// most common currency counts.
+async fn suggest_price(listings: &[trade::Listing], spec: &trade::Spec, cfg: &Config, now: chrono::DateTime<chrono::Utc>) -> suggest::Suggestion {
+    let rates = market::listing_rates(spec.game, &spec.league, &cfg.user_agent())
+        .await
+        .inspect_err(|e| log::warn!("exchange rates for the suggested price: {e:#}"))
+        .ok();
+    let asking: Vec<suggest::Asking> = listings.iter().filter_map(|l| l.asking.clone()).collect();
+    suggest::suggest(&asking, |from, to| rates.as_ref()?.rate(from, to), now)
 }
 
 /// How Qt is set up before the first window opens, decided in Rust and applied by
