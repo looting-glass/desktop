@@ -15,7 +15,7 @@ free edges to resize it; double-click the bottom edge to fit it to its content a
 another monitor to move it there: it then opens on that monitor from then on. To move it with the
 keyboard, click the handle or Tab to it, then use the arrow keys: 10 pixels a press, 50 with Shift.
 To keep it open while you play, click the pin next to ✕: it then stays until you press ✕ or Esc,
-and remembers that setting.
+and remembers that setting. The button before the pin opens Settings.
 
 Path of Exile 1 and 2 are both supported, each with its own league. A price check works out which
 game it's for by itself, from the game window: its Steam app id, or its title ("Path of Exile" or
