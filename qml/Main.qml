@@ -104,9 +104,31 @@ Window {
         if (active) {
             wasActive = true
             activeSince = Date.now()
-        } else if (wasActive && visible) {
+        } else if (wasActive && visible && !Backend.copying) {
             if (Date.now() - activeSince < 600) requestActivate()
             else if (Backend.snapshotDir === "" && !Backend.measuring && !Backend.pinned) Backend.hideOverlay()
+        }
+    }
+    // While the game copies an item, the keyboard is the game's (cpp/main.cpp reads this); the
+    // overlay takes it back afterwards, so Esc and Space work on the new result.
+    readonly property bool wantsKeyboard: !Backend.copying
+    Connections {
+        target: Backend
+        function onCopyingChanged() {
+            if (Backend.copying || !win.visible) return
+            win.requestActivate()
+            keyboardBack.restart()
+        }
+    }
+    // Not every desktop lets a window take the keyboard back when it asks (wlroots layer shells
+    // may not, nor Windows for a window in the background). Then it's shown again, which does:
+    // otherwise Esc wouldn't close it, nor would a click into the game.
+    Timer {
+        id: keyboardBack
+        interval: 200
+        onTriggered: if (win.visible && !win.active) {
+            Backend.overlayVisible = false
+            Backend.overlayVisible = true
         }
     }
     onVisibleChanged: {
@@ -651,7 +673,8 @@ Window {
                     RowLayout {
                         Layout.fillWidth: true
                         Label {
-                            text: Backend.overlayState === "loading"
+                            text: Backend.copying ? "Copying the item…"
+                                  : Backend.overlayState === "loading"
                                   ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…"
                                      : win.hasSpec ? "Searching…" : "Preparing…")
                                   : editable.changed ? "Filters changed"
@@ -660,7 +683,7 @@ Window {
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
-                        BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
+                        BusyIndicator { visible: Backend.copying || Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
                         Button {
                             text: "Search"
                             icon.name: theme.desktopIcons ? "view-refresh" : ""

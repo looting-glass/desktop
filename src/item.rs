@@ -290,10 +290,10 @@ pub fn parse(text: &str) -> Option<Item> {
                 } else if let Some(v) = line.strip_prefix("Critical Strike Chance: ").or(line.strip_prefix("Critical Hit Chance: ")) {
                     w.crit = first_float(v);
                 }
-                if let Some((p, key)) = DEFENCES.iter().find(|(p, _)| line.starts_with(p)) {
-                    if let Some(v) = leading_num(&line[p.len()..]) {
-                        it.props.push((key, v as f64));
-                    }
+                if let Some((p, key)) = DEFENCES.iter().find(|(p, _)| line.starts_with(p))
+                    && let Some(v) = leading_num(&line[p.len()..])
+                {
+                    it.props.push((key, v as f64));
                 }
             } else if (!line.contains(": ") || line.starts_with("Added Small Passive Skills grant: ")) && !is_requirements {
                 let mut m = parse_mod(line);

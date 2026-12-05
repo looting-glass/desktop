@@ -18,6 +18,9 @@ pub mod qobject {
         #[qml_element]
         #[qml_singleton]
         #[qproperty(bool, overlay_visible)]
+        /// The game is copying the hovered item for a price check: the overlay stays on screen but
+        /// leaves the keyboard to the game, which Ctrl+C has to reach.
+        #[qproperty(bool, copying)]
         #[qproperty(QString, overlay_state)]
         /// Seconds left of a trade rate-limit wait, shown in the loading row; 0 when not waiting.
         #[qproperty(i32, rate_wait)]
@@ -84,8 +87,12 @@ pub mod qobject {
         fn configure_shortcuts(self: &Backend);
         #[qinvokable]
         fn refresh_shortcuts(self: &Backend);
+        /// Bind shortcuts to keys: a JSON object of Qt key combinations (0 = none) by id.
         #[qinvokable]
-        fn set_shortcut(self: &Backend, id: &QString, key: i32);
+        fn bind_shortcuts(self: &Backend, keys: &QString);
+        /// Keep the shortcuts' binds in a file at `path`, which the desktop's config sources.
+        #[qinvokable]
+        fn use_shortcut_file(self: &Backend, path: &QString);
         #[qinvokable]
         fn check_shortcut(self: &Backend, id: &QString, key: i32);
         #[qinvokable]
@@ -168,6 +175,7 @@ use std::sync::{Mutex, OnceLock};
 #[derive(Default)]
 pub struct BackendRust {
     overlay_visible: bool,
+    copying: bool,
     overlay_state: QString,
     rate_wait: i32,
     rate_warning: QString,
@@ -229,7 +237,7 @@ static UI: OnceLock<Mutex<cxx_qt::CxxQtThread<qobject::Backend>>> = OnceLock::ne
 pub fn ui(f: impl FnOnce(Pin<&mut qobject::Backend>) + Send + 'static) {
     if let Some(t) = UI.get() {
         let f: UiFn = Box::new(f);
-        let _ = t.lock().unwrap().queue(move |b| f(b));
+        let _ = t.lock().unwrap().queue(f);
     }
 }
 
@@ -359,17 +367,21 @@ impl qobject::Backend {
         rt().spawn(refresh_shortcuts());
     }
 
-    /// Bind a Qt key combination (0 = none) to a shortcut, then show the updated list.
-    fn set_shortcut(&self, id: &QString, key: i32) {
-        let id = id.to_string();
-        rt().spawn(async move {
-            let err = match crate::platform::set_shortcut(&id, key).await {
-                Ok(()) => String::new(),
-                Err(e) => format!("{e:#}"),
-            };
-            ui(move |b| b.set_shortcut_error(q(err)));
-            refresh_shortcuts().await;
-        });
+    /// Bind shortcuts to Qt key combinations (0 = none), then show the updated list.
+    fn bind_shortcuts(&self, keys: &QString) {
+        let keys: Vec<(String, i32)> = match serde_json::from_str::<std::collections::BTreeMap<String, i32>>(&keys.to_string()) {
+            Ok(keys) => keys.into_iter().collect(),
+            Err(e) => {
+                log::error!("bind_shortcuts: {e}");
+                return;
+            }
+        };
+        shortcut_task(async move { crate::platform::set_shortcuts(&keys).await });
+    }
+
+    fn use_shortcut_file(&self, path: &QString) {
+        let path = path.to_string();
+        shortcut_task(async move { crate::platform::use_shortcut_file(&path).await });
     }
 
     /// Text and conflicts for a recorded key combination; the answer arrives as `shortcut_check`.
@@ -538,6 +550,18 @@ impl qobject::Backend {
 #[allow(unused)]
 fn _assert(b: &qobject::Backend) -> &BackendRust {
     b.rust()
+}
+
+/// Run a change to the shortcuts, then show its error, if any, and the updated list.
+fn shortcut_task(change: impl std::future::Future<Output = anyhow::Result<()>> + Send + 'static) {
+    rt().spawn(async move {
+        let err = match change.await {
+            Ok(()) => String::new(),
+            Err(e) => format!("{e:#}"),
+        };
+        ui(move |b| b.set_shortcut_error(q(err)));
+        refresh_shortcuts().await;
+    });
 }
 
 async fn refresh_shortcuts() {

@@ -130,7 +130,7 @@ See [Updates](updates.md).
 ## Shortcuts (Windows)
 
 ```toml
-[shortcuts]              # Windows only; on Linux, shortcuts belong to the desktop
+[shortcuts]              # Windows only; on Linux, shortcuts belong to the desktop (Hyprland: below)
 price-check = "Ctrl+D"   # by shortcut id; one not listed keeps its default
 toggle-game = ""
 hideout = "F5"
@@ -139,6 +139,20 @@ chat-1 = "Ctrl+F6"
 
 An empty value leaves the action unassigned. The ids are in [Shortcuts](shortcuts.md); keys
 written as `price_check` by Looting Glass 0.11 and older still work.
+
+## Shortcuts (Hyprland)
+
+```toml
+[hyprland]               # Hyprland only, once its shortcut file is set up in Settings
+file = "/home/you/.config/hypr/lootingglass.lua"   # the file Looting Glass writes its binds to
+
+[hyprland.keys]          # by shortcut id, like [shortcuts] on Windows
+price-check = "Ctrl+D"
+hideout = "F5"
+```
+
+Settings → Shortcuts writes both: see [Shortcuts](shortcuts.md#hyprland-experimental). An empty
+value leaves the action unassigned; one not listed keeps its default.
 
 ## Chat commands
 

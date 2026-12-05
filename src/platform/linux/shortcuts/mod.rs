@@ -1,14 +1,15 @@
 //! Global hotkeys: registered through the GlobalShortcuts portal where there is one (on KDE
-//! also listed and edited in our own settings window through kglobalaccel), and elsewhere bound
-//! by the user to `lootingglass trigger <id>` commands.
+//! also listed and edited in our own settings window through kglobalaccel, on Hyprland in a file
+//! of binds its config sources), and elsewhere bound by the user to `lootingglass trigger <id>`
+//! commands.
 
 mod command;
 mod hyprland_config;
 mod kglobalaccel;
 mod portal;
+mod qt_keys;
 
 use super::facts::Facts;
-use super::hyprland;
 use super::select::Role;
 use crate::Event;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutList, ShortcutRow};
@@ -25,7 +26,8 @@ pub enum Shortcuts {
     /// KDE: the portal's shortcuts, read and edited here through kglobalaccel (a decorator over
     /// `Portal`).
     KGlobalAccel,
-    /// Hyprland: the portal's shortcuts, bound by the user in its config.
+    /// Hyprland: the portal's shortcuts, bound in its config by the user or in a file of ours
+    /// that it sources.
     HyprlandConfig,
     /// The portal's shortcuts, edited in the desktop's own shortcut settings.
     Portal,
@@ -59,8 +61,18 @@ fn event_in(shortcuts: &[Shortcut], id: &str) -> Option<Event> {
     shortcuts.iter().find(|shortcut| shortcut.id == id).map(|shortcut| shortcut.event.clone())
 }
 
-fn find(id: &str) -> Option<Shortcut> {
-    shortcuts().into_iter().find(|shortcut| shortcut.id == id)
+/// The `keys` of shortcuts that are among `shortcuts`, with them. A key recorded for one of the
+/// player's chat commands that was deleted before Save is left out, and logged.
+fn known<'a>(shortcuts: &'a [Shortcut], keys: &[(String, i32)]) -> Vec<(&'a Shortcut, i32)> {
+    keys.iter()
+        .filter_map(|(id, key)| {
+            let shortcut = shortcuts.iter().find(|shortcut| shortcut.id == *id);
+            if shortcut.is_none() {
+                log::warn!("not setting keys for {id}, which is no longer a shortcut");
+            }
+            Some((shortcut?, *key))
+        })
+        .collect()
 }
 
 /// `id` is one of `shortcuts`; otherwise an error that lists them.
@@ -87,7 +99,14 @@ impl Shortcuts {
                 let _ = kglobalaccel::forget("map-check").await;
                 portal::run(tx).await
             }
-            Self::HyprlandConfig | Self::Portal => portal::run(tx).await,
+            Self::HyprlandConfig => {
+                // Written again if it went missing while we weren't running.
+                if let Err(e) = hyprland_config::restore().await {
+                    log::warn!("Hyprland shortcut file: {e:#}");
+                }
+                portal::run(tx).await
+            }
+            Self::Portal => portal::run(tx).await,
             Self::Command => command::run(tx).await,
         }
     }
@@ -111,48 +130,71 @@ impl Shortcuts {
                     bind_help: kglobalaccel::bind_help(),
                     rows: rows(|id| {
                         let keys = bound.iter().find(|(i, ..)| i == id).map(|(.., k)| k.as_slice()).unwrap_or_default();
-                        keys.iter().map(|k| kglobalaccel::key_text(*k)).collect::<Vec<_>>().join(", ")
+                        keys.iter().map(|k| qt_keys::key_text(*k)).collect::<Vec<_>>().join(", ")
                     }),
-                    error: String::new(),
+                    ..Default::default()
                 },
                 Err(e) => {
                     log::info!("kglobalaccel unavailable, using the portal's shortcut editor: {e:#}");
                     portal_list(portal::bind_help()).await
                 }
             },
-            Self::HyprlandConfig => portal_list(hyprland_config::bind_help(hyprland::syntax().await)).await,
+            Self::HyprlandConfig => hyprland_config::list().await,
             Self::Portal => portal_list(portal::bind_help()).await,
             // The keys live in the window manager's config, which we don't read.
             Self::Command => ShortcutList { bind_help: command::bind_help(), rows: rows(|_| String::new()), ..Default::default() },
         }
     }
 
-    /// Bind `key` (a Qt key combination, 0 = none) to shortcut `id`, taking it from another
-    /// shortcut that uses it.
-    pub async fn set(self, id: &str, key: i32) -> Result<()> {
-        if self != Self::KGlobalAccel {
-            bail!("This desktop's shortcuts can't be changed from Looting Glass.");
+    /// Bind each shortcut id in `keys` to its key (a Qt key combination, 0 = none), taking a
+    /// key from another shortcut that uses it where the desktop can.
+    pub async fn set(self, keys: &[(String, i32)]) -> Result<()> {
+        let all = shortcuts();
+        let keys = known(&all, keys);
+        match self {
+            Self::KGlobalAccel => {
+                // Each key on its own: one that fails doesn't keep the rest from being set.
+                let mut first_error = None;
+                for (shortcut, key) in keys {
+                    if let Err(e) = kglobalaccel::set(&shortcut.id, &shortcut.description, key, true).await {
+                        log::warn!("setting shortcut {}: {e:#}", shortcut.id);
+                        first_error.get_or_insert(e);
+                    }
+                }
+                first_error.map_or(Ok(()), Err)
+            }
+            Self::HyprlandConfig => hyprland_config::set(&keys).await,
+            Self::Portal | Self::Command => bail!("This desktop's shortcuts can't be changed from Looting Glass."),
         }
-        let Some(shortcut) = find(id) else {
-            bail!("unknown shortcut {id}");
-        };
-        kglobalaccel::set(id, &shortcut.description, key, true).await
     }
 
     /// How `key` reads ("Ctrl+D") and who else uses it, before it's saved.
     pub async fn check(self, id: &str, key: i32) -> ShortcutCheck {
-        if self != Self::KGlobalAccel {
-            return unchecked(id, key);
+        match self {
+            Self::KGlobalAccel => {
+                let conflict = match kglobalaccel::conflict(id, key).await {
+                    Ok(c) => c.unwrap_or_default(),
+                    Err(e) => format!("Couldn't check the key: {e:#}"),
+                };
+                ShortcutCheck {
+                    id: id.into(),
+                    key,
+                    keys: qt_keys::key_text(key),
+                    conflict,
+                    ..Default::default()
+                }
+            }
+            Self::HyprlandConfig => hyprland_config::check(id, key),
+            // Nothing records keys there.
+            Self::Portal | Self::Command => ShortcutCheck { id: id.into(), key, ..Default::default() },
         }
-        let conflict = match kglobalaccel::conflict(id, key).await {
-            Ok(c) => c.unwrap_or_default(),
-            Err(e) => format!("Couldn't check the key: {e:#}"),
-        };
-        ShortcutCheck {
-            id: id.into(),
-            key,
-            keys: if key == 0 { String::new() } else { kglobalaccel::key_text(key) },
-            conflict,
+    }
+
+    /// Keep the shortcuts' binds in the file at the place the user chose (`path`, "~/" for home).
+    pub async fn use_file(self, path: &str) -> Result<()> {
+        match self {
+            Self::HyprlandConfig => hyprland_config::use_file(path).await,
+            Self::KGlobalAccel | Self::Portal | Self::Command => bail!("This desktop doesn't keep shortcuts in a file of Looting Glass's."),
         }
     }
 
@@ -177,7 +219,14 @@ impl Shortcuts {
                     }
                 }
             }
-            Self::HyprlandConfig | Self::Portal => {
+            Self::HyprlandConfig => {
+                portal::rebind().await;
+                // A deleted chat command's bind leaves the file.
+                if let Err(e) = hyprland_config::sync().await {
+                    log::warn!("Hyprland shortcut file: {e:#}");
+                }
+            }
+            Self::Portal => {
                 portal::rebind().await;
             }
             // The window manager runs `lootingglass trigger <id>`, which looks the id up anew.
@@ -193,20 +242,20 @@ impl Shortcuts {
     }
 }
 
-/// A recorded key, passed back as it is where nothing can check it.
-fn unchecked(id: &str, key: i32) -> ShortcutCheck {
-    ShortcutCheck { id: id.into(), key, ..Default::default() }
-}
-
 /// One row per shortcut, in settings order, with the keys `keys_of` gives for its id.
 fn rows(keys_of: impl Fn(&str) -> String) -> Vec<ShortcutRow> {
     crate::platform::shortcut_rows(&crate::config().chat.commands, |shortcut| keys_of(&shortcut.id))
 }
 
-/// Config lines for our shortcuts, one per shortcut in settings order, each with its
-/// description as a comment that starts with `comment` ("#", or "--" in Lua).
-fn snippet(comment: &str, line: impl Fn(&Shortcut) -> String) -> String {
-    shortcuts().iter().map(|shortcut| format!("{}   {comment} {}", line(shortcut), shortcut.description)).collect::<Vec<_>>().join("\n")
+/// Config lines for `shortcuts`, one each in their order (`commented`).
+fn snippet<'a>(shortcuts: impl IntoIterator<Item = &'a Shortcut>, comment: &str, line: impl Fn(&Shortcut) -> String) -> String {
+    shortcuts.into_iter().map(|shortcut| commented(&line(shortcut), comment, shortcut)).collect::<Vec<_>>().join("\n")
+}
+
+/// A config line for `shortcut`, with its description as a comment that starts with `comment`
+/// ("#", or "--" in Lua).
+fn commented(line: &str, comment: &str, shortcut: &Shortcut) -> String {
+    format!("{line}   {comment} {}", shortcut.description)
 }
 
 /// The portal's shortcuts and their keys, with `bind_help` saying how to bind them.
@@ -239,6 +288,14 @@ mod tests {
         for id in ["", "map-check", "Price-Check", "price-check\n", "chat-1"] {
             assert!(event_in(&list, id).is_none(), "{id:?}");
         }
+    }
+
+    #[test]
+    fn keys_of_deleted_shortcuts_are_left_out_and_the_rest_kept() {
+        let list = shortcut_list::all(&[]);
+        let keys = [("chat-1".to_string(), 0x0100_0034), ("price-check".to_string(), 0x0400_0046), ("hideout".to_string(), 0)];
+        let kept: Vec<(&str, i32)> = known(&list, &keys).into_iter().map(|(shortcut, key)| (shortcut.id.as_str(), key)).collect();
+        assert_eq!(kept, [("price-check", 0x0400_0046), ("hideout", 0)]);
     }
 
     #[test]

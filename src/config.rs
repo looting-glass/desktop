@@ -215,31 +215,51 @@ pub struct Config {
     /// they are bound in the desktop's shortcut settings through the GlobalShortcuts portal.
     #[cfg(windows)]
     pub shortcuts: ShortcutsConfig,
+    /// Hyprland: the file Looting Glass writes its shortcuts' binds to, and their keys. Left out
+    /// of the file until it's set up in *Settings → Shortcuts*.
+    #[cfg(target_os = "linux")]
+    #[serde(skip_serializing_if = "HyprlandConfig::is_unset")]
+    pub hyprland: HyprlandConfig,
 }
 
-/// Hotkeys Looting Glass registers itself (Windows), as "Ctrl+Shift+D"-style strings by shortcut
-/// id (`shortcut_list`); empty is unassigned, and a shortcut not listed has its default keys.
+/// Hyprland's shortcuts, which Looting Glass binds in a file the user's config sources.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct HyprlandConfig {
+    /// Where the binds go, chosen when it's set up, such as `~/.config/hypr/lootingglass.lua`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<PathBuf>,
+    pub keys: ShortcutsConfig,
+}
+
+#[cfg(target_os = "linux")]
+impl HyprlandConfig {
+    fn is_unset(&self) -> bool {
+        *self == HyprlandConfig::default()
+    }
+}
+
+/// Keys Looting Glass binds itself (Windows hotkeys, and Hyprland's in a file of its own), as
+/// "Ctrl+Shift+D"-style strings by shortcut id (`shortcut_list`); empty is unassigned, and a
+/// shortcut not listed has its default keys.
 /// Before chat commands these were fields named like the ids with `_` (`price_check`), which
 /// still read.
-#[cfg(any(windows, test))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(from = "std::collections::BTreeMap<String, String>")]
 pub struct ShortcutsConfig(std::collections::BTreeMap<String, String>);
 
-#[cfg(any(windows, test))]
 impl From<std::collections::BTreeMap<String, String>> for ShortcutsConfig {
     fn from(keys: std::collections::BTreeMap<String, String>) -> Self {
         ShortcutsConfig(keys.into_iter().map(|(id, keys)| (id.replace('_', "-"), keys)).collect())
     }
 }
 
-#[cfg(any(windows, test))]
 fn title_case(word: &str) -> String {
     let mut chars = word.chars();
     chars.next().map(|first| first.to_uppercase().chain(chars.flat_map(char::to_lowercase)).collect()).unwrap_or_default()
 }
 
-#[cfg(any(windows, test))]
 impl ShortcutsConfig {
     /// The keys of shortcut `id`, given its default in the portal's notation ("CTRL+D").
     pub fn keys(&self, id: &str, default: Option<&str>) -> String {
@@ -248,6 +268,11 @@ impl ShortcutsConfig {
             // "CTRL+SHIFT+D" as the settings field spells it: "Ctrl+Shift+D".
             None => default.map(|keys| keys.split('+').map(title_case).collect::<Vec<_>>().join("+")).unwrap_or_default(),
         }
+    }
+
+    /// Give shortcut `id` these keys, or none with an empty string.
+    pub fn set(&mut self, id: &str, keys: String) {
+        self.0.insert(id.into(), keys);
     }
 }
 
@@ -374,6 +399,8 @@ impl Default for Config {
             contact: String::new(),
             #[cfg(windows)]
             shortcuts: ShortcutsConfig::default(),
+            #[cfg(target_os = "linux")]
+            hyprland: HyprlandConfig::default(),
         }
     }
 }
@@ -466,8 +493,13 @@ impl Config {
     /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
     /// the config as it was when it opened. The overlay is placed by moving it and currency is
     /// pinned in its own window, so a move or a pin made while Settings was open would be lost.
+    /// Hyprland's shortcut file and keys are set up and saved on their own, from the shortcut list.
     pub fn keep_unedited(&mut self, live: &Config) {
         self.overlay = live.overlay.clone();
+        #[cfg(target_os = "linux")]
+        {
+            self.hyprland = live.hyprland.clone();
+        }
         for g in Game::ALL {
             self.game_cfg_mut(g).currency_pins = live.game_cfg(g).currency_pins.clone();
         }
@@ -516,6 +548,29 @@ mod tests {
         g.pin_currency(pin("chaos", "div"), false);
         g.pin_currency(pin("mirror", "div"), false);
         assert_eq!(g.currency_pins, [pin("ex", "div"), pin("div", "ex")]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn saving_settings_keeps_the_hyprland_shortcuts_saved_meanwhile() {
+        let mut live = Config::default();
+        live.hyprland.file = Some("/home/me/.config/hypr/lootingglass.conf".into());
+        live.hyprland.keys.set("price-check", "Ctrl+F".into());
+        let mut saved = Config::default();
+        saved.keep_unedited(&live);
+        assert_eq!(saved.hyprland, live.hyprland);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn hyprland_shortcuts_stay_out_of_the_file_until_set_up() {
+        assert!(!toml::to_string(&Config::default()).unwrap().contains("hyprland"));
+        let mut c = Config::default();
+        c.hyprland.file = Some("/home/me/.config/hypr/lootingglass.lua".into());
+        c.hyprland.keys.set("hideout", "F5".into());
+        let text = toml::to_string_pretty(&c).unwrap();
+        assert!(text.contains("[hyprland]\nfile = \"/home/me/.config/hypr/lootingglass.lua\""), "{text}");
+        assert_eq!(toml::from_str::<Config>(&text).unwrap().hyprland, c.hyprland);
     }
 
     #[test]
@@ -636,9 +691,7 @@ mod tests {
 
     #[test]
     fn config_round_trips_through_toml() {
-        let mut c = Config::default();
-        c.game = Game::Poe2;
-        c.trade.max_results = 7;
+        let c = Config { game: Game::Poe2, trade: TradeConfig { max_results: 7, ..TradeConfig::default() }, ..Config::default() };
         let back: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
         assert_eq!(back.game, Game::Poe2);
         assert_eq!(back.trade.max_results, 7);

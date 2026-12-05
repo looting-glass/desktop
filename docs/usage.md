@@ -163,8 +163,8 @@ to run, without checking maps one by one. To use it:
 Paste it before your next price check: a price check copies the item over it.
 
 Or skip the copying: give *Paste stash search* keys in *Settings → Shortcuts* (it has none to
-start with). With the stash's (or a vendor's) search box open (Ctrl+F), one press pastes the search from your
-deadly marks straight into it, and your clipboard keeps what it held.
+start with). With the stash's (or a vendor's) search box open (Ctrl+F), one press pastes the search
+from your deadly marks straight into it, and your clipboard keeps what it held.
 
 The search names each deadly mod by the shortest part of its text that's nowhere else on a safe
 map: not in another mod, a base name or the lines every map shows. A part can still turn up in a

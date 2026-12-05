@@ -67,8 +67,9 @@ impl Price {
 
 /// Prices by lowercase item name.
 pub type Table = HashMap<String, Price>;
-static CACHE: LazyLock<Mutex<HashMap<(Game, String), (Instant, std::sync::Arc<Table>)>>> =
-    LazyLock::new(Default::default);
+/// Each league's table, with when it was fetched.
+type LeagueTables = HashMap<(Game, String), (Instant, std::sync::Arc<Table>)>;
+static CACHE: LazyLock<Mutex<LeagueTables>> = LazyLock::new(Default::default);
 
 static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client")
@@ -126,10 +127,10 @@ fn icon_url(path: &str) -> String {
 /// Every price poe.ninja has for the league, fetched at most every 15 minutes.
 pub async fn table(game: Game, league: &str, ua: &str) -> std::sync::Arc<Table> {
     let key = (game, league.to_string());
-    if let Some((at, t)) = CACHE.lock().unwrap().get(&key) {
-        if at.elapsed() < TTL {
-            return t.clone();
-        }
+    if let Some((at, t)) = CACHE.lock().unwrap().get(&key)
+        && at.elapsed() < TTL
+    {
+        return t.clone();
     }
     let types = match game {
         Game::Poe1 => POE1_TYPES,

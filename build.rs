@@ -24,6 +24,7 @@ fn main() {
             "qml/SectionHeader.qml",
             "qml/KeyButton.qml",
             "qml/ShortcutKeys.qml",
+            "qml/ShortcutFileBox.qml",
             "qml/ResultButton.qml",
             "qml/LinkButton.qml",
             "qml/CopyButton.qml",

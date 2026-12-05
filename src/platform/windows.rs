@@ -140,8 +140,12 @@ pub async fn shortcut_list() -> super::ShortcutList {
     }
 }
 
-pub async fn set_shortcut(_id: &str, _key: i32) -> anyhow::Result<()> {
+pub async fn set_shortcuts(_keys: &[(String, i32)]) -> anyhow::Result<()> {
     anyhow::bail!("Windows hotkeys are set in the settings fields")
+}
+
+pub async fn use_shortcut_file(_path: &str) -> anyhow::Result<()> {
+    anyhow::bail!("Windows hotkeys are kept in Looting Glass's own config")
 }
 
 pub async fn block_shortcuts(_on: bool) {}
@@ -363,7 +367,7 @@ pub async fn copy_item() -> Result<Copied> {
             }
         }
     }
-    bail!("The game didn't copy anything — is the cursor over an item and the game focused?")
+    bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
 }
 
 /// Return keyboard focus to the game after the overlay closes.

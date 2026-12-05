@@ -5,7 +5,10 @@ import QtQuick
 // request per edit would soon run into the trade API's rate limits.
 QtObject {
     property var spec: null
-    readonly property bool hasSpec: spec !== null
+    // Set in step with `spec` by load(): off while the spec changes, so a binding guarded by it
+    // never reads into a null spec or a filter row the new spec doesn't have. A binding on
+    // `spec !== null` could run after the bindings it guards, which then read `filters` of null.
+    property bool hasSpec: false
     // Bumps on every edit, so bindings that read into the spec refresh.
     property int rev: 0
     // The edit the listings on screen were found with, and the one being searched for now.
@@ -20,7 +23,10 @@ QtObject {
 
     // A new price check's spec ("" for none), which Rust is already searching.
     function load(json) {
-        spec = json ? JSON.parse(json) : null
+        const next = json ? JSON.parse(json) : null
+        hasSpec = false
+        spec = next
+        hasSpec = next !== null
         rev++
         listedRev = searchingRev = rev
     }

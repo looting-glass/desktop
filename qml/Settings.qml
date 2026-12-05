@@ -30,7 +30,8 @@ ApplicationWindow {
         foldedSections = f
     }
     // How shortcut keys are set here: "type" where Looting Glass registers them itself (Windows),
-    // "record" where it edits the desktop's (KDE), "show" where the desktop's editor or config does.
+    // "record" where it edits the desktop's (KDE) or writes them for it (Hyprland), "show" where the
+    // desktop's editor or config does.
     readonly property string shortcutKeysMode: {
         if (ownShortcuts) return "type"
         try { return JSON.parse(Backend.shortcuts || "{}").editable_here ? "record" : "show" } catch (e) { return "show" }
@@ -48,6 +49,9 @@ ApplicationWindow {
     function ownCommands() { chatRev; return cfg && cfg.chat ? cfg.chat.commands : [] }
     function addOwnCommand() { cfg.chat.commands.push({ id: "", line: "" }); chatRev++ }
     function removeOwnCommand(i) { cfg.chat.commands.splice(i, 1); chatRev++ }
+    // Into `cfg` itself: a Repeater's `modelData` is a copy of the array's element, so editing it
+    // left the line empty, and Save dropped the command.
+    function setOwnCommandLine(i, line) { cfg.chat.commands[i].line = line }
     readonly property var infoSites: ["poedb", "wiki"]
 
     function leaguesFor(key) {
@@ -80,7 +84,7 @@ ApplicationWindow {
         Backend.refreshLeagues()
         Backend.refreshShortcuts()
     }
-    // Shortcuts page (KDE): recorded keys wait here until Save; Close discards them.
+    // Shortcuts page (KDE, Hyprland): recorded keys wait here until Save; Close discards them.
     // id -> { key, keys: "Ctrl+D" (empty = none), conflict: who else uses it }
     property var pendingShortcuts: ({})
     function stageShortcut(id, key, keys, conflict) {
@@ -101,7 +105,10 @@ ApplicationWindow {
         function onShortcutCheckChanged() {
             try {
                 const c = JSON.parse(Backend.shortcutCheck)
-                win.stageShortcut(c.id, c.key, c.keys, c.conflict)
+                if (c.refused !== "")
+                    Backend.shortcutError = c.refused
+                else
+                    win.stageShortcut(c.id, c.key, c.keys, c.conflict)
             } catch (e) {}
         }
     }
@@ -110,7 +117,8 @@ ApplicationWindow {
     // waystones), edited in `cfg` and saved with Save.
     property int mapRev: 0
     readonly property bool mapsForPoe2: game.currentIndex === 1
-    function mapMods() { mapRev; return cfg ? (mapsForPoe2 ? cfg.poe2 : cfg.poe1).map_check : null }
+    // Null while `cfg` is still `{}`, before the config has loaded.
+    function mapMods() { mapRev; return (mapsForPoe2 ? cfg.poe2 : cfg.poe1)?.map_check ?? null }
     // The search Copy stash search asked for: onto the clipboard, with what to do with it.
     Connections {
         target: Backend
@@ -163,8 +171,11 @@ ApplicationWindow {
             chatRev++
         }
         // After the config, so a chat command added here is known by its id.
+        const keys = {}
         for (const id in pendingShortcuts)
-            Backend.setShortcut(id, pendingShortcuts[id].key)
+            keys[id] = pendingShortcuts[id].key
+        if (Object.keys(keys).length > 0)
+            Backend.bindShortcuts(JSON.stringify(keys))
         pendingShortcuts = {}
         saveStatus.text = err === "" ? "Saved." : "Error: " + err
         return err === ""
@@ -450,6 +461,20 @@ ApplicationWindow {
                             }
                         }
 
+                        // Hyprland: the file Looting Glass binds the keys in.
+                        Loader {
+                            id: fileBox
+                            active: scPage.sc !== null && scPage.sc.file !== null
+                            visible: active
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 6
+                            sourceComponent: ShortcutFileBox {
+                                width: fileBox.width
+                                appTheme: theme
+                                file: scPage.sc.file
+                                onUseFile: path => Backend.useShortcutFile(path)
+                            }
+                        }
                         Label {
                             text: scPage.bindHelp.text
                             wrapMode: Text.Wrap
@@ -527,7 +552,7 @@ ApplicationWindow {
                                                     text: own.modelData.line
                                                     placeholderText: "/afk back in 5"
                                                     font.family: "monospace"
-                                                    onTextEdited: own.modelData.line = text
+                                                    onTextEdited: win.setOwnCommandLine(own.index, text)
                                                     Layout.fillWidth: true
                                                 }
                                                 BoundKeys {
