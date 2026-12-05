@@ -41,6 +41,13 @@ Other trade tools on the same connection count towards the same limits.
 
 The downloads aren't code-signed yet. Click *More info → Run anyway*.
 
+## "Settings reset to the defaults"
+
+Looting Glass couldn't read `config.toml`, usually after a hand edit with a typo. It started with the
+default settings and kept your file beside it as `config.toml.broken`, in the folder *Settings →
+About* names. Fix the line the notification mentions and rename the file back to `config.toml`, or
+set things again in Settings.
+
 ## Something else
 
 Run Looting Glass from a terminal with debug output:
