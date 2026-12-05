@@ -18,6 +18,14 @@ pub enum Rarity {
     Other,
 }
 
+impl Rarity {
+    /// Sold by its name alone, so poe.ninja and the bulk exchange price it. Other items are priced
+    /// by their rolls, through the trade search.
+    pub fn has_market_prices(self) -> bool {
+        matches!(self, Rarity::Currency | Rarity::DivinationCard | Rarity::Normal | Rarity::Gem | Rarity::Other)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModKind {
     Explicit,
@@ -368,6 +376,17 @@ fn parse_mod(line: &str) -> Mod {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn items_sold_by_their_name_get_market_prices() {
+        use Rarity::*;
+        for rarity in [Currency, DivinationCard, Normal, Gem, Other] {
+            assert!(rarity.has_market_prices(), "{rarity:?}");
+        }
+        for rarity in [Magic, Rare, Unique] {
+            assert!(!rarity.has_market_prices(), "{rarity:?}: priced by their rolls, through the trade search");
+        }
+    }
 
     const RING: &str = "Item Class: Rings\nRarity: Rare\nDusk Loop\nRuby Ring\n--------\nRequirements:\nLevel: 40\n--------\nItem Level: 75\n--------\n+29% to Fire Resistance (implicit)\n--------\n+52 to maximum Life\nAdds 3 to 7 Fire Damage to Attacks\n--------\nCorrupted\n";
 
