@@ -1,0 +1,47 @@
+//! The overlay's view on screen. Every change to what it shows about an item goes through here:
+//! the `OverlayView` is changed and set on the QML Backend whole, on the Qt thread, so a field
+//! can't be left from the item before. The Backend's setters skip a value that hasn't changed, so
+//! QML hears only about the fields that did.
+
+use crate::bridge::{q, qobject::Backend, ui};
+use crate::overlay_view::OverlayView;
+use std::pin::Pin;
+use std::sync::{LazyLock, Mutex};
+
+/// The view as it's set on the Backend. Changed only on the Qt thread, in `ui`, so changes apply
+/// in the order they're made there.
+static SHOWN: LazyLock<Mutex<OverlayView>> = LazyLock::new(Mutex::default);
+
+/// Change the view and open the overlay with it.
+pub fn show(change: impl FnOnce(&mut OverlayView) + Send + 'static) {
+    ui(|mut b| {
+        set(b.as_mut(), change);
+        b.set_overlay_visible(true);
+    });
+}
+
+/// Change the view, open or not. A change for an item that may no longer be shown checks that in
+/// `change`, on the Qt thread, where a newer item is set up, so it can't slip in between.
+pub fn update(change: impl FnOnce(&mut OverlayView) + Send + 'static) {
+    ui(|b| set(b, change));
+}
+
+fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
+    let mut view = SHOWN.lock().unwrap();
+    change(&mut view);
+    b.as_mut().set_message(q(&view.message));
+    b.as_mut().set_title(q(&view.title));
+    b.as_mut().set_map_info(q(&view.map_info));
+    b.as_mut().set_spec(q(&view.spec));
+    b.as_mut().set_info_url(q(&view.info_url));
+    b.as_mut().set_ninja(q(&view.ninja));
+    b.as_mut().set_ninja_detail(q(&view.ninja_detail));
+    b.as_mut().set_exchange(q(&view.exchange));
+    b.as_mut().set_listings(q(&view.listings));
+    b.as_mut().set_trade_url(q(&view.trade_url));
+    b.as_mut().set_suggestion(q(&view.suggestion));
+    b.as_mut().set_price_note(q(&view.price_note));
+    // Last: QML acts on a new state (a result, a search waiting for the last one to finish) with
+    // the fields that go with it.
+    b.as_mut().set_overlay_state(q(view.state.name()));
+}

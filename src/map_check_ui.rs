@@ -7,7 +7,7 @@ use crate::config::{Config, Game, MapMarks};
 use crate::generation::Generation;
 use crate::item::{self, Item};
 use crate::stash_search::{self, HOW_TO, StashSearch};
-use crate::{mapcheck, trade};
+use crate::{mapcheck, overlay, trade};
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -82,11 +82,11 @@ fn view_json(item: &Item, marks: &MapMarks, search: Option<SearchView>) -> Strin
 
 async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, generation: u64) {
     let search = SearchView::of(build(game, marks.deadly.clone(), &ua).await);
-    let json = q(view_json(&item, &marks, Some(search)));
+    let json = view_json(&item, &marks, Some(search));
     // Compared on the Qt thread, where views are set, so a newer one can't slip in between.
-    ui(move |b| {
+    overlay::update(move |view| {
         if VIEWS.is_current(generation) {
-            b.set_map_info(json);
+            view.map_info = json;
         }
     });
 }
@@ -100,8 +100,8 @@ pub async fn mark(template: &str, level: &str) {
         crate::config()
     });
     if let Some(item) = item::parse(&text) {
-        let json = q(show_for(game, &item, &text, &cfg));
-        ui(move |b| b.set_map_info(json));
+        let json = show_for(game, &item, &text, &cfg);
+        overlay::update(|view| view.map_info = json);
     }
 }
 
