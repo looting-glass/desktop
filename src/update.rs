@@ -8,6 +8,7 @@
 
 use crate::bridge::{q, ui};
 use crate::config::Config;
+use crate::http;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -16,6 +17,10 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 const LATEST: &str = "https://api.github.com/repos/looting-glass/desktop/releases/latest";
+/// How long asking GitHub for the latest release may take.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long downloading a release may take: it's tens of megabytes.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(120);
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// Suffix for files a Windows zip update moved aside; deleted on the next start.
 const OLD_SUFFIX: &str = ".update-old";
@@ -177,20 +182,16 @@ pub fn notes(body: &str) -> String {
         .to_string()
 }
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder().timeout(Duration::from_secs(120)).build().expect("http client")
-});
-
 async fn latest(ua: &str) -> Result<Release> {
     if crate::mock::enabled() {
         let v = crate::mock::response("GET", LATEST).context("no mock release")?;
         return Ok(serde_json::from_value(v)?);
     }
-    let r = HTTP
+    let r = http::client()
         .get(LATEST)
         .header(reqwest::header::USER_AGENT, ua)
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-        .timeout(Duration::from_secs(15))
+        .timeout(CHECK_TIMEOUT)
         .send()
         .await?
         .error_for_status()?;
@@ -363,7 +364,13 @@ async fn try_install() -> Result<()> {
     let get = |u: String| {
         let ua = ua.clone();
         async move {
-            let r = HTTP.get(u).header(reqwest::header::USER_AGENT, ua).send().await?.error_for_status()?;
+            let r = http::client()
+                .get(u)
+                .header(reqwest::header::USER_AGENT, ua)
+                .timeout(DOWNLOAD_TIMEOUT)
+                .send()
+                .await?
+                .error_for_status()?;
             anyhow::Ok(r.bytes().await?)
         }
     };

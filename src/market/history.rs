@@ -4,11 +4,12 @@
 //! once an hour as GGG asks. Only the current league's pairs are kept.
 
 use crate::config::Game;
+use crate::http;
 use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const HOUR: u64 = 3600;
@@ -120,12 +121,13 @@ fn url(game: Game, hour: u64) -> String {
     format!("https://web.poecdn.com/api/currency-exchange{realm}/{hour}")
 }
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder().timeout(Duration::from_secs(20)).build().expect("http client")
-});
+/// How long an hour's history may take to load: it's over a megabyte, more than the other
+/// lookups fetch.
+const TIMEOUT: Duration = Duration::from_secs(20);
 
 async fn fetch(game: Game, hour: u64, league: &str, ua: &str) -> Result<TradeHour> {
-    let reply = crate::devcache::json(HTTP.get(url(game, hour)).header("User-Agent", ua), |req| async move {
+    let req = http::client().get(url(game, hour)).header("User-Agent", ua).timeout(TIMEOUT);
+    let reply = crate::devcache::json(req, |req| async move {
         let bytes = req.send().await?.error_for_status()?.bytes().await?;
         // Over a megabyte of JSON: parse it off the async runtime.
         Ok(tokio::task::spawn_blocking(move || serde_json::from_slice::<Value>(&bytes)).await??)

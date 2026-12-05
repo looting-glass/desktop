@@ -3,8 +3,9 @@
 //! (`/api/trade/exchange/<league>`, `/api/trade2/exchange/poe2/<league>`).
 
 use crate::config::{Game, urlencode};
+use crate::http;
 use crate::number;
-use crate::trade::{HTTP, send};
+use crate::trade::send;
 use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -20,7 +21,7 @@ const SHOWN: usize = 4;
 async fn ids(game: Game, ua: &str) -> Result<&'static HashMap<String, String>> {
     IDS[game as usize]
         .get_or_try_init(|| async {
-            let v = send(HTTP.get(format!("{}/data/static", game.api())), ua).await?;
+            let v = send(http::client().get(format!("{}/data/static", game.api())), ua).await?;
             Ok::<_, anyhow::Error>(
                 v["result"]
                     .as_array()
@@ -125,7 +126,7 @@ async fn search(game: Game, league: &str, status: &str, have: &str, want: &str, 
         "engine": "new",
     });
     let url = format!("{}/exchange/{}{}", game.api(), game.realm_path(), urlencode(league));
-    let v = send(HTTP.post(url).json(&body), ua).await?;
+    let v = send(http::client().post(url).json(&body), ua).await?;
     let search_id = v["id"].as_str().context("exchange returned no id")?;
     let mut offers: Vec<Offer> = v["result"]
         .as_object()

@@ -14,6 +14,7 @@ mod links;
 mod exchange;
 mod game_paste;
 mod generation;
+mod http;
 mod map_check_ui;
 mod mapcheck;
 mod market;

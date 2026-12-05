@@ -2,6 +2,7 @@
 //! Same API shape for both games: `/{poe1|poe2}/api/economy/exchange/current/overview`.
 
 use crate::config::{Game, urlencode};
+use crate::http;
 use crate::number;
 use anyhow::Result;
 use serde_json::Value;
@@ -71,9 +72,8 @@ pub type Table = HashMap<String, Price>;
 type LeagueTables = HashMap<(Game, String), (Instant, std::sync::Arc<Table>)>;
 static CACHE: LazyLock<Mutex<LeagueTables>> = LazyLock::new(Default::default);
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client")
-});
+/// How long a poe.ninja request may take.
+const TIMEOUT: Duration = Duration::from_secs(15);
 
 async fn fetch_type(game: Game, league: &str, kind: &str, ua: &str) -> Result<Vec<(String, Price)>> {
     let seg = match game {
@@ -84,7 +84,8 @@ async fn fetch_type(game: Game, league: &str, kind: &str, ua: &str) -> Result<Ve
         "https://poe.ninja/{seg}/api/economy/exchange/current/overview?league={}&type={kind}",
         urlencode(league)
     );
-    let v = crate::devcache::json(HTTP.get(url).header("User-Agent", ua), |req| async move {
+    let req = http::client().get(url).header("User-Agent", ua).timeout(TIMEOUT);
+    let v = crate::devcache::json(req, |req| async move {
         Ok(req.send().await?.error_for_status()?.json::<Value>().await?)
     })
     .await?;
