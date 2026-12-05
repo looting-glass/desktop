@@ -145,6 +145,41 @@ impl MapMarks {
     }
 }
 
+/// The player's own chat commands (`chat.rs` has the built-in ones).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ChatConfig {
+    pub commands: Vec<OwnCommand>,
+    /// The number in the last id handed out, so a deleted command's id is never reused: a key
+    /// still bound to it in a window manager's config must not send another command.
+    pub last_id: u32,
+}
+
+impl ChatConfig {
+    /// Give the commands added in Settings or by hand (without an id yet) their ids, and drop the
+    /// ones left empty. Returns whether anything changed, which then needs saving.
+    pub fn assign_ids(&mut self) -> bool {
+        let before = self.commands.len();
+        self.commands.retain(|c| !c.line.trim().is_empty());
+        let mut changed = self.commands.len() != before;
+        for command in self.commands.iter_mut().filter(|c| c.id.is_empty()) {
+            self.last_id += 1;
+            command.id = format!("chat-{}", self.last_id);
+            changed = true;
+        }
+        changed
+    }
+}
+
+/// A chat line the player made a shortcut for, such as `/afk back in 5`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct OwnCommand {
+    /// "chat-1": the name the desktop and `lootingglass trigger` know its shortcut by.
+    #[serde(default)]
+    pub id: String,
+    pub line: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
@@ -173,6 +208,7 @@ pub struct Config {
     pub updates: UpdatesConfig,
     pub links: LinksConfig,
     pub map_check: MapCheckConfig,
+    pub chat: ChatConfig,
     /// Optional contact info appended to the User-Agent (GGG asks API clients to identify themselves).
     pub contact: String,
     /// Global hotkeys, on platforms where Looting Glass registers them itself (Windows). On Linux
@@ -181,31 +217,36 @@ pub struct Config {
     pub shortcuts: ShortcutsConfig,
 }
 
-/// Hotkeys as "Ctrl+Shift+D"-style strings; empty = unassigned.
-#[cfg(windows)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ShortcutsConfig {
-    pub price_check: String,
-    pub toggle_game: String,
-    pub manual_check: String,
-    pub currency: String,
-    pub settings: String,
-    pub hide_overlay: String,
-    pub item_info: String,
+/// Hotkeys Looting Glass registers itself (Windows), as "Ctrl+Shift+D"-style strings by shortcut
+/// id (`shortcut_list`); empty is unassigned, and a shortcut not listed has its default keys.
+/// Before chat commands these were fields named like the ids with `_` (`price_check`), which
+/// still read.
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(from = "std::collections::BTreeMap<String, String>")]
+pub struct ShortcutsConfig(std::collections::BTreeMap<String, String>);
+
+#[cfg(any(windows, test))]
+impl From<std::collections::BTreeMap<String, String>> for ShortcutsConfig {
+    fn from(keys: std::collections::BTreeMap<String, String>) -> Self {
+        ShortcutsConfig(keys.into_iter().map(|(id, keys)| (id.replace('_', "-"), keys)).collect())
+    }
 }
 
-#[cfg(windows)]
-impl Default for ShortcutsConfig {
-    fn default() -> Self {
-        Self {
-            price_check: "Ctrl+D".into(),
-            toggle_game: String::new(),
-            manual_check: String::new(),
-            currency: "Ctrl+Shift+D".into(),
-            settings: String::new(),
-            hide_overlay: String::new(),
-            item_info: String::new(),
+#[cfg(any(windows, test))]
+fn title_case(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map(|first| first.to_uppercase().chain(chars.flat_map(char::to_lowercase)).collect()).unwrap_or_default()
+}
+
+#[cfg(any(windows, test))]
+impl ShortcutsConfig {
+    /// The keys of shortcut `id`, given its default in the portal's notation ("CTRL+D").
+    pub fn keys(&self, id: &str, default: Option<&str>) -> String {
+        match self.0.get(id) {
+            Some(keys) => keys.clone(),
+            // "CTRL+SHIFT+D" as the settings field spells it: "Ctrl+Shift+D".
+            None => default.map(|keys| keys.split('+').map(title_case).collect::<Vec<_>>().join("+")).unwrap_or_default(),
         }
     }
 }
@@ -329,6 +370,7 @@ impl Default for Config {
             updates: UpdatesConfig::default(),
             links: LinksConfig::default(),
             map_check: MapCheckConfig::default(),
+            chat: ChatConfig::default(),
             contact: String::new(),
             #[cfg(windows)]
             shortcuts: ShortcutsConfig::default(),
@@ -347,10 +389,22 @@ impl Config {
     pub fn load() -> Self {
         Self::migrate_from_old_names();
         match std::fs::read_to_string(Self::path()) {
-            Ok(s) => toml::from_str::<Self>(&s).map(Self::migrate_map_marks).unwrap_or_else(|e| {
-                log::error!("invalid config, using defaults: {e}");
-                Self::default()
-            }),
+            Ok(s) => match toml::from_str::<Self>(&s) {
+                Ok(c) => {
+                    let mut c = c.migrate_map_marks();
+                    // Chat commands added by hand get their ids before anything binds them.
+                    if c.chat.assign_ids()
+                        && let Err(e) = c.save()
+                    {
+                        log::error!("saving config: {e}");
+                    }
+                    c
+                }
+                Err(e) => {
+                    log::error!("invalid config, using defaults: {e}");
+                    Self::default()
+                }
+            },
             Err(_) => {
                 let c = Self::default();
                 let _ = c.save();
@@ -493,6 +547,42 @@ mod tests {
         assert_eq!(c.poe1.league, "Standard");
         let off: Config = toml::from_str("[updates]\ncheck = false\n").unwrap();
         assert!(!off.updates.check);
+    }
+
+    #[test]
+    fn hand_added_chat_commands_get_their_own_ids() {
+        let mut c: Config = toml::from_str("[[chat.commands]]\nline = \"/afk\"\n[[chat.commands]]\nline = \"/dnd\"\n").unwrap();
+        assert!(c.chat.assign_ids(), "something to save");
+        let ids: Vec<&str> = c.chat.commands.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["chat-1", "chat-2"]);
+        assert!(!c.chat.assign_ids(), "nothing more to do");
+    }
+
+    #[test]
+    fn own_chat_command_ids_are_never_reused() {
+        let added = |line: &str| OwnCommand { id: String::new(), line: line.into() };
+        let mut chat = ChatConfig { commands: vec![added("/afk"), added("/dnd"), added("  ")], last_id: 0 };
+        chat.assign_ids();
+        let ids = |chat: &ChatConfig| chat.commands.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&chat), ["chat-1", "chat-2"], "an empty one is dropped");
+        chat.commands.retain(|c| c.id != "chat-2");
+        chat.commands.push(added("/played"));
+        chat.assign_ids();
+        assert_eq!(ids(&chat), ["chat-1", "chat-3"], "chat-2's key may still be bound somewhere");
+        let saved: Config = toml::from_str(&toml::to_string(&Config { chat, ..Config::default() }).unwrap()).unwrap();
+        assert_eq!(saved.chat.last_id, 3);
+    }
+
+    #[test]
+    fn hotkeys_by_shortcut_id_with_defaults() {
+        let old: ShortcutsConfig = toml::from_str("price_check = \"Ctrl+F\"\nitem_info = \"\"\n").unwrap();
+        assert_eq!(old.keys("price-check", Some("CTRL+D")), "Ctrl+F", "0.11's field names still read");
+        assert_eq!(old.keys("item-info", None), "", "unassigned on purpose");
+        assert_eq!(old.keys("currency", Some("CTRL+SHIFT+D")), "Ctrl+Shift+D", "not listed: its default");
+        assert_eq!(old.keys("hideout", None), "");
+        let own: ShortcutsConfig = toml::from_str("chat-1 = \"Ctrl+F6\"\n").unwrap();
+        let saved: ShortcutsConfig = toml::from_str(&toml::to_string(&own).unwrap()).unwrap();
+        assert_eq!(saved.keys("chat-1", None), "Ctrl+F6", "a chat command's keys by its id, through a save");
     }
 
     #[test]

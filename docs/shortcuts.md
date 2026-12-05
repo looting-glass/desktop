@@ -4,15 +4,53 @@ The global shortcuts work anywhere, in the game too. How to set them depends on 
 (below); the keys that work inside Looting Glass's own windows are
 [at the end](#keys-inside-the-windows).
 
+*Settings → Shortcuts* lists them in three sections:
+
 | Action | Default | Id |
 |---|---|---|
+| **Price check** | | |
 | Price check hovered item | Ctrl+D | `price-check` |
-| Switch between PoE 1 and PoE 2, for when the price check [can't tell](usage.md#price-check) | unassigned | `toggle-game` |
-| Open settings | unassigned | `settings` |
-| Open manual price check | unassigned | `manual-check` |
-| Show currency exchange prices | Ctrl+Shift+D | `currency` |
-| Hide overlay | unassigned | `hide-overlay` |
 | Open hovered item on poedb or the wiki | unassigned | `item-info` |
+| Hide price overlay | unassigned | `hide-overlay` |
+| Switch between PoE 1 and PoE 2, for when the price check [can't tell](usage.md#price-check) | unassigned | `toggle-game` |
+| **Windows** | | |
+| Currency prices | Ctrl+Shift+D | `currency` |
+| Manual price check | unassigned | `manual-check` |
+| Looting Glass settings | unassigned | `settings` |
+| **Chat commands** | | |
+| Go to hideout (`/hideout`) | unassigned | `hideout` |
+| Go to Kingsmarch (`/kingsmarch`, PoE 1) | unassigned | `kingsmarch` |
+| Go to the menagerie (`/menagerie`, PoE 1) | unassigned | `menagerie` |
+| Leave to character selection (`/exit`) | unassigned | `exit` |
+| Your own commands | unassigned | `chat-1`, `chat-2`, … |
+
+## Chat commands
+
+A chat command shortcut sends one line to the game's chat, the way Awakened PoE Trade does: the
+game takes no commands from other programs, so the line goes in as you would put it there. It
+puts the line on the clipboard and presses Enter, Ctrl+A (so the line replaces anything left in
+the chat box), Ctrl+V and Enter. Your clipboard text is put back right after; an image you had
+copied isn't, and a clipboard manager such as Klipper keeps the line in its history. One key
+press sends one line, nothing more.
+
+Close the chat before pressing a chat command key. With the chat open, the first Enter sends what
+you had typed there instead.
+
+- It's sent only once Looting Glass has found the game window and given it the focus, so the keys
+  never land in another window. Where the desktop doesn't let it do that (Focus *none* in
+  [Desktops](desktops.md)), chat commands aren't available.
+- A command only one game has, such as `/kingsmarch`, is sent only to that game, told apart by
+  its window; otherwise a notification says why nothing was sent.
+- It starts a quarter of a second after the key press, so the shortcut's own keys are let go
+  first: Enter with Ctrl still held means something else to the game. Single keys such as F5
+  work best.
+- Chat commands are new: on Windows, Hyprland, Sway and Umbriel (experimental) they haven't been
+  tried with the game yet.
+
+Add your own under *Chat commands* with *Add your own command*, such as `/afk back in 5` or
+`/dnd`, and press Save; then set its keys. Each gets an id (`chat-1`, `chat-2`, …) for the
+desktop or `lootingglass trigger`, and a deleted command's id isn't given to a new one, so a key
+still bound to it does nothing rather than send another command.
 
 On Linux the shortcuts belong to the desktop, which registers them for Looting Glass through the
 GlobalShortcuts portal. Desktops without that portal bind a key to the command

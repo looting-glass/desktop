@@ -44,10 +44,12 @@ can lose the app its access and can get players' accounts terminated. Check ever
 them before building it, and when a feature needs more than they allow, ask the maintainer
 instead of finding a way around them.
 
-- **One game action per key press.** The game gets input from us only as the copy (Ctrl+C) that
-  a shortcut sends: once per press, never started by a timer, a file or log change or what's on
-  screen, and never several game actions from one press. The clipboard is read once for that
-  press, and only for the price check the user asked for.
+- **One game command per key press.** The game gets input from us only as what a shortcut
+  sends: the copy (Ctrl+C) for a price check, or one chat line for a chat command (Enter, Ctrl+A,
+  Ctrl+V with the line on the clipboard, Enter). Once per press, never started by a timer, a file
+  or log change or what's on screen, and never several commands chained from one press: a chat
+  line is one line. The clipboard is read once for a price check's press, only for the check the
+  user asked for, and around a chat command's paste only to put the user's own text back.
 - **Beside the game, not in it.** We see the game only through what it copies to the clipboard.
   Reading or changing its memory or files is a bannable offence (Terms 7b).
 - **Documented endpoints first.** GGG supports only what their

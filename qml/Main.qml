@@ -583,64 +583,16 @@ Window {
                         // Hide folded rows entirely, so they don't leave layout spacing behind.
                         visible: first || !folded
 
-                        // Group heading with a rule, so totals and the mods they sum don't blur
-                        // together. Clicking anywhere on it folds the group away.
-                        Item {
+                        // Totals and the mods they sum get headings, so they don't blur together.
+                        SectionHeader {
                             visible: fsec.first
                             Layout.fillWidth: true
                             Layout.topMargin: fsec.index === 0 ? 0 : 6
-                            implicitHeight: headRow.implicitHeight
-                            RowLayout {
-                                id: headRow
-                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                                spacing: 6
-                                // Disclosure chevron: › folded, ⌄ unfolded, centred in its square.
-                                Item {
-                                    implicitWidth: 22
-                                    implicitHeight: 22
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: 4
-                                        color: pal.windowText
-                                        opacity: headMouse.containsMouse ? 0.12 : 0
-                                    }
-                                    IconImage {
-                                        anchors.centerIn: parent
-                                        sourceSize: Qt.size(16, 16)
-                                        color: pal.windowText
-                                        source: fsec.folded ? "qrc:/lootingglass/icons/chevron-right.svg"
-                                                            : "qrc:/lootingglass/icons/chevron-down.svg"
-                                    }
-                                }
-                                Label {
-                                    text: fsec.section
-                                    font.pointSize: 8
-                                    font.bold: true
-                                    font.capitalization: Font.AllUppercase
-                                    color: theme.secondaryText
-                                }
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 1
-                                    color: pal.windowText
-                                    opacity: 0.2
-                                }
-                                Label {
-                                    text: win.sectionCount(fsec.section)
-                                    font.pointSize: 8
-                                    color: theme.faintText
-                                }
-                            }
-                            MouseArea {
-                                id: headMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.toggleSection(fsec.section)
-                                ToolTip.visible: containsMouse
-                                ToolTip.delay: 500
-                                ToolTip.text: (fsec.folded ? "Show " : "Hide ") + fsec.section.toLowerCase()
-                            }
+                            appTheme: theme
+                            title: fsec.section
+                            detail: win.sectionCount(fsec.section)
+                            folded: fsec.folded
+                            onToggled: win.toggleSection(fsec.section)
                         }
                         FilterRow {
                             visible: !fsec.folded

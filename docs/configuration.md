@@ -131,12 +131,25 @@ See [Updates](updates.md).
 
 ```toml
 [shortcuts]              # Windows only; on Linux, shortcuts belong to the desktop
-price_check = "Ctrl+D"
-toggle_game = ""
-manual_check = ""
-settings = ""
-hide_overlay = ""
-item_info = ""
+price-check = "Ctrl+D"   # by shortcut id; one not listed keeps its default
+toggle-game = ""
+hideout = "F5"
+chat-1 = "Ctrl+F6"
 ```
 
-An empty value leaves the action unassigned. See [Shortcuts](shortcuts.md).
+An empty value leaves the action unassigned. The ids are in [Shortcuts](shortcuts.md); keys
+written as `price_check` by Looting Glass 0.11 and older still work.
+
+## Chat commands
+
+```toml
+[chat]
+last_id = 1              # the last id handed out, so a deleted command's isn't reused
+
+[[chat.commands]]        # your own chat command shortcuts
+id = "chat-1"
+line = "/afk back in 5"
+```
+
+The built-in commands (hideout, Kingsmarch, the menagerie, character selection) need no entry
+here. See [Shortcuts](shortcuts.md#chat-commands).

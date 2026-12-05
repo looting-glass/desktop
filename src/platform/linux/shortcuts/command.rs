@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn bind_help_lists_a_command_per_shortcut() {
         let snippet = bind_help().snippet;
-        assert_eq!(snippet.lines().count(), super::super::SHORTCUT_DEFS.len());
+        assert_eq!(snippet.lines().count(), super::super::shortcuts().len());
         assert_eq!(snippet.lines().next(), Some("lootingglass trigger price-check   # Price check hovered item"));
     }
 

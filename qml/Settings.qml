@@ -21,15 +21,33 @@ ApplicationWindow {
     readonly property var statuses: ["online", "any", "securable"]
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined
-    readonly property var shortcutFields: [
-        ["price_check", "Price check:"],
-        ["toggle_game", "Switch game:"],
-        ["manual_check", "Manual check:"],
-        ["currency", "Currency prices:"],
-        ["settings", "Open settings:"],
-        ["hide_overlay", "Hide overlay:"],
-        ["item_info", "Item info:"],
-    ]
+    // Settings → Shortcuts' sections (`shortcut_list::Section`), and the ones folded away.
+    readonly property var shortcutSections: [["price-check", "Price check"], ["windows", "Windows"], ["chat-commands", "Chat commands"]]
+    property var foldedSections: ({})
+    function toggleShortcutSection(key) {
+        const f = Object.assign({}, foldedSections)
+        f[key] = !f[key]
+        foldedSections = f
+    }
+    // How shortcut keys are set here: "type" where Looting Glass registers them itself (Windows),
+    // "record" where it edits the desktop's (KDE), "show" where the desktop's editor or config does.
+    readonly property string shortcutKeysMode: {
+        if (ownShortcuts) return "type"
+        try { return JSON.parse(Backend.shortcuts || "{}").editable_here ? "record" : "show" } catch (e) { return "show" }
+    }
+    // Windows: hotkeys typed here, by shortcut id, until Save.
+    property var typedKeys: ({})
+    function typeKeys(id, keys) {
+        const t = Object.assign({}, typedKeys)
+        t[id] = keys
+        typedKeys = t
+    }
+    // The player's own chat commands, edited in `cfg` and saved with Save; a new one gets its id
+    // then (`ChatConfig::assign_ids`).
+    property int chatRev: 0
+    function ownCommands() { chatRev; return cfg && cfg.chat ? cfg.chat.commands : [] }
+    function addOwnCommand() { cfg.chat.commands.push({ id: "", line: "" }); chatRev++ }
+    function removeOwnCommand(i) { cfg.chat.commands.splice(i, 1); chatRev++ }
     readonly property var infoSites: ["poedb", "wiki"]
 
     function leaguesFor(key) {
@@ -56,9 +74,8 @@ ApplicationWindow {
         appearancePage.load(cfg.appearance)
         contact.text = cfg.contact
         checkUpdates.checked = cfg.updates.check
-        if (ownShortcuts)
-            for (let i = 0; i < shortcutFields.length; i++)
-                shortcutRows.itemAt(i).value = cfg.shortcuts[shortcutFields[i][0]]
+        typedKeys = {}
+        chatRev++
         saveStatus.text = ""
         Backend.refreshLeagues()
         Backend.refreshShortcuts()
@@ -134,13 +151,20 @@ ApplicationWindow {
         c.appearance = appearancePage.appearance()
         c.contact = contact.text
         c.updates.check = checkUpdates.checked
-        if (ownShortcuts)
-            for (let i = 0; i < shortcutFields.length; i++)
-                c.shortcuts[shortcutFields[i][0]] = shortcutRows.itemAt(i).value.trim()
+        for (const id in typedKeys)
+            c.shortcuts[id] = typedKeys[id].trim()
+        const err = Backend.saveConfig(JSON.stringify(c))
+        if (err === "") {
+            // Kept when the save fails, so typed keys aren't lost to an error.
+            typedKeys = {}
+            // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
+            cfg.chat = JSON.parse(Backend.configJson()).chat
+            chatRev++
+        }
+        // After the config, so a chat command added here is known by its id.
         for (const id in pendingShortcuts)
             Backend.setShortcut(id, pendingShortcuts[id].key)
         pendingShortcuts = {}
-        const err = Backend.saveConfig(JSON.stringify(c))
         saveStatus.text = err === "" ? "Saved." : "Error: " + err
         return err === ""
     }
@@ -156,57 +180,22 @@ ApplicationWindow {
         }
     }
 
-    // A global shortcut's keys (KDE): click, then press the combination. Global shortcuts are
-    // paused meanwhile, so the keys don't also trigger what they're bound to.
-    component KeyButton: Button {
-        id: kb
+    // A shortcut's keys, wired to this window's staged edits and the backend. Global shortcuts
+    // are paused while keys are recorded, so they don't also trigger what they're bound to.
+    component BoundKeys: ShortcutKeys {
+        id: bk
         property string shortcutId
-        property string keys
-        property bool changed: false
-        property bool recording: false
-        property int mods: 0
-        readonly property int modMask: Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier
-        Layout.preferredWidth: 170
-        highlighted: recording
-        text: recording ? win.modText(mods) + "…" : (keys || "None") + (changed ? " •" : "")
-        font.bold: changed && !recording
-        onClicked: {
-            if (recording) return
-            recording = true
-            mods = 0
-            Backend.shortcutError = ""
-            Backend.blockShortcuts(true)
-            forceActiveFocus()
+        appTheme: theme
+        mode: win.shortcutKeysMode
+        pending: win.pendingShortcuts[shortcutId]
+        typedKeys: win.typedKeys[shortcutId]
+        onRecordingChanged: {
+            if (recording) Backend.shortcutError = ""
+            Backend.blockShortcuts(recording)
         }
-        function stop() {
-            if (!recording) return
-            recording = false
-            Backend.blockShortcuts(false)
-        }
-        onActiveFocusChanged: if (!activeFocus) stop()
-        Keys.onPressed: e => {
-            if (!recording) return
-            e.accepted = true
-            const m = e.modifiers & modMask
-            if ([Qt.Key_Control, Qt.Key_Shift, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_AltGr, Qt.Key_Super_L, Qt.Key_Super_R].indexOf(e.key) >= 0) {
-                mods = m
-                return
-            }
-            if (e.key === Qt.Key_Escape && m === 0) { stop(); return }
-            const clear = (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete) && m === 0
-            stop()
-            if (clear) win.stageShortcut(shortcutId, 0, "", "")
-            else Backend.checkShortcut(shortcutId, m | e.key)
-        }
-        Keys.onReleased: e => { if (recording) { mods = e.modifiers & modMask; e.accepted = true } }
-    }
-    function modText(m) {
-        const parts = []
-        if (m & Qt.MetaModifier) parts.push("Meta")
-        if (m & Qt.ControlModifier) parts.push("Ctrl")
-        if (m & Qt.AltModifier) parts.push("Alt")
-        if (m & Qt.ShiftModifier) parts.push("Shift")
-        return parts.length ? parts.join("+") + "+" : "Press keys"
+        onCombination: key => Backend.checkShortcut(bk.shortcutId, key)
+        onCleared: win.stageShortcut(bk.shortcutId, 0, "", "")
+        onTyped: text => win.typeKeys(bk.shortcutId, text)
     }
 
     function showAbout() {
@@ -253,7 +242,7 @@ ApplicationWindow {
         property string dir
         property int step: 0
         // `page` is a category name; `appearance`, if set, is shown on the Appearance page instead
-        // of the saved one.
+        // of the saved one; `height`, if set, replaces the usual 440 pixels.
         readonly property var shots: [
             { file: "settings-game.png", page: "Game" },
             { file: "settings-trade.png", page: "Trade" },
@@ -261,9 +250,11 @@ ApplicationWindow {
             // Colours unlike the built-in themes', to show a theme of your own.
             { file: "settings-custom-theme.png", page: "Appearance",
               appearance: { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8" } },
-            { file: "settings-shortcuts.png", page: "Shortcuts" },
+            // Tall enough for all three sections and a chat command of your own.
+            { file: "settings-shortcuts.png", page: "Shortcuts", height: 720 },
             { file: "settings-about.png", page: "About" }]
         function showShot(shot) {
+            win.height = shot.height || 440
             nav.currentIndex = win.visibleCategories.findIndex(c => c.name === shot.page)
             appearancePage.load(shot.appearance || win.cfg.appearance)
         }
@@ -458,103 +449,124 @@ ApplicationWindow {
                             }
                         }
 
-                        // Windows: Looting Glass registers the hotkeys itself, so they're typed here
-                        // and saved with the other settings.
-                        FormPage {
-                            visible: win.ownShortcuts
+                        Label {
+                            text: scPage.bindHelp.text
+                            wrapMode: Text.Wrap
+                            color: theme.secondaryText
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 6
+                        }
+                        // The shortcuts in sections. Where they're lines in the window manager's
+                        // config instead (Sway, Umbriel), those lines are shown below.
+                        ScrollView {
+                            visible: scPage.bindHelp.snippet === ""
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Repeater {
-                                id: shortcutRows
-                                model: win.ownShortcuts ? win.shortcutFields : []
-                                delegate: RowLayout {
-                                    required property var modelData
-                                    property alias value: field.text
-                                    Layout.columnSpan: 2
-                                    Layout.alignment: Qt.AlignRight
-                                    spacing: 12
-                                    Label { text: modelData[1] }
-                                    TextField {
-                                        id: field
-                                        placeholderText: "unassigned"
-                                        Layout.preferredWidth: 200
+                            contentWidth: availableWidth
+                            ColumnLayout {
+                                width: parent.width
+                                spacing: 4
+                                Repeater {
+                                    model: win.shortcutSections
+                                    ColumnLayout {
+                                        id: section
+                                        required property var modelData
+                                        required property int index
+                                        readonly property string key: modelData[0]
+                                        readonly property bool folded: win.foldedSections[key] === true
+                                        readonly property bool chat: key === "chat-commands"
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        SectionHeader {
+                                            appTheme: theme
+                                            title: section.modelData[1]
+                                            folded: section.folded
+                                            onToggled: win.toggleShortcutSection(section.key)
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: section.index === 0 ? 0 : 8
+                                        }
+                                        Repeater {
+                                            model: section.folded ? [] : scPage.rows.filter(r => r.section === section.key && !r.own)
+                                            RowLayout {
+                                                id: entry
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                Label { text: entry.modelData.description; elide: Text.ElideRight }
+                                                // A chat command's line, or the one game that has it.
+                                                Label {
+                                                    visible: text !== "" && entry.modelData.only_in === ""
+                                                    text: entry.modelData.line
+                                                    font.family: "monospace"
+                                                    color: theme.secondaryText
+                                                }
+                                                Label {
+                                                    visible: text !== ""
+                                                    text: entry.modelData.only_in
+                                                    font.pointSize: 8
+                                                    color: theme.caution
+                                                    leftPadding: 5
+                                                    rightPadding: 5
+                                                    background: Rectangle { color: "transparent"; border.color: theme.caution; radius: 3 }
+                                                }
+                                                Item { Layout.fillWidth: true }
+                                                BoundKeys { shortcutId: entry.modelData.id; savedKeys: entry.modelData.keys }
+                                            }
+                                        }
+                                        Repeater {
+                                            model: section.folded || !section.chat ? [] : win.ownCommands()
+                                            RowLayout {
+                                                id: own
+                                                required property var modelData
+                                                required property int index
+                                                readonly property var row: scPage.rows.find(r => r.id === modelData.id)
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                TextField {
+                                                    text: own.modelData.line
+                                                    placeholderText: "/afk back in 5"
+                                                    font.family: "monospace"
+                                                    onTextEdited: own.modelData.line = text
+                                                    Layout.fillWidth: true
+                                                }
+                                                BoundKeys {
+                                                    visible: own.modelData.id !== ""
+                                                    shortcutId: own.modelData.id
+                                                    savedKeys: own.row ? own.row.keys : ""
+                                                    action: deleteOwn
+                                                }
+                                                Label {
+                                                    visible: own.modelData.id === ""
+                                                    text: "Save, then set its keys"
+                                                    color: theme.faintText
+                                                }
+                                                Loader { active: own.modelData.id === ""; visible: active; sourceComponent: deleteOwn }
+                                                Component {
+                                                    id: deleteOwn
+                                                    ToolButton {
+                                                        icon.name: theme.desktopIcons ? "edit-delete" : ""
+                                                        icon.source: "qrc:/lootingglass/icons/delete.svg"
+                                                        ToolTip.visible: hovered
+                                                        ToolTip.text: "Delete this command"
+                                                        onClicked: win.removeOwnCommand(own.index)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Button {
+                                            visible: section.chat && !section.folded
+                                            text: "Add your own command"
+                                            icon.name: theme.desktopIcons ? "list-add" : ""
+                                            icon.source: "qrc:/lootingglass/icons/add.svg"
+                                            onClicked: win.addOwnCommand()
+                                        }
                                     }
                                 }
-                            }
-                            Item {}
-                            Label {
-                                text: scPage.bindHelp.text
-                                color: theme.secondaryText
-                                wrapMode: Text.Wrap
-                                Layout.preferredWidth: 200
                             }
                         }
-
-                        // Linux: the desktop owns global shortcuts. The shortcuts provider says how
-                        // they're bound: edited right here (KDE), in the desktop's own editor, or as
-                        // lines in the window manager's config.
                         ColumnLayout {
-                            visible: !win.ownShortcuts
                             spacing: 4
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
-
-                            Label {
-                                text: scPage.bindHelp.text
-                                wrapMode: Text.Wrap
-                                color: theme.secondaryText
-                                Layout.fillWidth: true
-                                Layout.bottomMargin: 6
-                            }
-                            Repeater {
-                                model: scPage.bindHelp.snippet === "" ? scPage.rows : []
-                                ColumnLayout {
-                                    id: scRow
-                                    required property var modelData
-                                    readonly property var pending: win.pendingShortcuts[modelData.id]
-                                    readonly property string keys: pending ? pending.keys : modelData.keys
-                                    Layout.fillWidth: true
-                                    spacing: 0
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Label {
-                                            text: scRow.modelData.description
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-                                        KeyButton {
-                                            visible: scPage.editableHere
-                                            shortcutId: scRow.modelData.id
-                                            keys: scRow.keys
-                                            changed: scRow.pending !== undefined && scRow.pending.keys !== scRow.modelData.keys
-                                        }
-                                        ToolButton {
-                                            visible: scPage.editableHere
-                                            enabled: scRow.keys !== ""
-                                            opacity: enabled ? 1 : 0
-                                            icon.name: "edit-clear"
-                                            icon.source: "qrc:/lootingglass/icons/close.svg"
-                                            ToolTip.visible: hovered
-                                            ToolTip.text: "Remove this shortcut"
-                                            onClicked: win.stageShortcut(scRow.modelData.id, 0, "", "")
-                                        }
-                                        Label {
-                                            visible: !scPage.editableHere
-                                            text: scRow.modelData.keys || "unassigned"
-                                            color: scRow.modelData.keys ? win.palette.windowText : theme.faintText
-                                        }
-                                    }
-                                    Label {
-                                        visible: scRow.pending !== undefined && scRow.pending.conflict !== ""
-                                        text: scRow.pending ? scRow.pending.keys + " is used by " + scRow.pending.conflict + ". Save moves it here." : ""
-                                        color: theme.caution
-                                        font.pointSize: 8
-                                        wrapMode: Text.Wrap
-                                        Layout.fillWidth: true
-                                    }
-                                }
-                            }
                             TextArea {
                                 visible: text !== ""
                                 readOnly: true
@@ -579,7 +591,6 @@ ApplicationWindow {
                                 onClicked: Backend.configureShortcuts()
                                 Layout.topMargin: 6
                             }
-                            Item { Layout.fillHeight: true }
                         }
                         Label {
                             visible: text !== ""

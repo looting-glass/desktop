@@ -12,65 +12,13 @@ use super::hyprland;
 use super::select::Role;
 use crate::Event;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutList, ShortcutRow};
+use crate::shortcut_list::{self, Shortcut};
 use anyhow::{Result, bail};
 
-/// One of our global shortcuts.
-struct ShortcutDef {
-    /// The name the desktop and `lootingglass trigger` know it by.
-    id: &'static str,
-    /// Shown in the desktop's settings.
-    description: &'static str,
-    /// What it asks the app to do.
-    event: Event,
-    /// The key the desktop is asked to bind it to, in the portal's notation.
-    preferred_trigger: Option<&'static str>,
+/// Every shortcut, with the player's current chat commands.
+fn shortcuts() -> Vec<Shortcut> {
+    shortcut_list::all(&crate::config().chat.commands)
 }
-
-/// Our shortcuts, in settings order.
-const SHORTCUT_DEFS: &[ShortcutDef] = &[
-    ShortcutDef {
-        id: "price-check",
-        description: "Price check hovered item",
-        event: Event::PriceCheck,
-        preferred_trigger: Some("CTRL+D"),
-    },
-    ShortcutDef {
-        id: "item-info",
-        description: "Open hovered item on poedb or the wiki",
-        event: Event::OpenItemInfo,
-        preferred_trigger: None,
-    },
-    ShortcutDef {
-        id: "toggle-game",
-        description: "Switch between PoE 1 and PoE 2",
-        event: Event::ToggleGame,
-        preferred_trigger: None,
-    },
-    ShortcutDef {
-        id: "manual-check",
-        description: "Open manual price check",
-        event: Event::OpenManual,
-        preferred_trigger: None,
-    },
-    ShortcutDef {
-        id: "currency",
-        description: "Show currency exchange prices",
-        event: Event::OpenCurrency,
-        preferred_trigger: Some("CTRL+SHIFT+D"),
-    },
-    ShortcutDef {
-        id: "settings",
-        description: "Open Looting Glass settings",
-        event: Event::OpenSettings,
-        preferred_trigger: None,
-    },
-    ShortcutDef {
-        id: "hide-overlay",
-        description: "Hide price overlay",
-        event: Event::HideOverlay,
-        preferred_trigger: None,
-    },
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shortcuts {
@@ -104,19 +52,29 @@ impl Role for Shortcuts {
 
 /// What the shortcut with this id asks the app to do.
 fn event(id: &str) -> Option<Event> {
-    find(id).map(|def| def.event.clone())
+    event_in(&shortcuts(), id)
 }
 
-fn find(id: &str) -> Option<&'static ShortcutDef> {
-    SHORTCUT_DEFS.iter().find(|def| def.id == id)
+fn event_in(shortcuts: &[Shortcut], id: &str) -> Option<Event> {
+    shortcuts.iter().find(|shortcut| shortcut.id == id).map(|shortcut| shortcut.event.clone())
+}
+
+fn find(id: &str) -> Option<Shortcut> {
+    shortcuts().into_iter().find(|shortcut| shortcut.id == id)
+}
+
+/// `id` is one of `shortcuts`; otherwise an error that lists them.
+fn check_id(shortcuts: &[Shortcut], id: &str) -> Result<()> {
+    if event_in(shortcuts, id).is_none() {
+        let ids: Vec<&str> = shortcuts.iter().map(|shortcut| shortcut.id.as_str()).collect();
+        bail!("Unknown shortcut {id:?}. Use one of: {}.", ids.join(", "));
+    }
+    Ok(())
 }
 
 /// Hand the shortcut `id` to the running instance, for `lootingglass trigger <id>`. Blocking.
 pub fn trigger(id: &str) -> Result<()> {
-    if event(id).is_none() {
-        let ids: Vec<&str> = SHORTCUT_DEFS.iter().map(|def| def.id).collect();
-        bail!("Unknown shortcut {id:?}. Use one of: {}.", ids.join(", "));
-    }
+    check_id(&shortcuts(), id)?;
     command::send(id)
 }
 
@@ -175,10 +133,10 @@ impl Shortcuts {
         if self != Self::KGlobalAccel {
             bail!("This desktop's shortcuts can't be changed from Looting Glass.");
         }
-        let Some(def) = find(id) else {
+        let Some(shortcut) = find(id) else {
             bail!("unknown shortcut {id}");
         };
-        kglobalaccel::set(id, def.description, key, true).await
+        kglobalaccel::set(id, &shortcut.description, key, true).await
     }
 
     /// How `key` reads ("Ctrl+D") and who else uses it, before it's saved.
@@ -207,6 +165,26 @@ impl Shortcuts {
         }
     }
 
+    /// The config changed: register the shortcuts anew where the player's chat commands changed
+    /// which there are.
+    pub async fn reload(self) {
+        match self {
+            Self::KGlobalAccel => {
+                // A deleted command's keys would stay bound in KDE's settings otherwise.
+                for id in portal::rebind().await {
+                    if let Err(e) = kglobalaccel::forget(&id).await {
+                        log::warn!("forgetting shortcut {id}: {e:#}");
+                    }
+                }
+            }
+            Self::HyprlandConfig | Self::Portal => {
+                portal::rebind().await;
+            }
+            // The window manager runs `lootingglass trigger <id>`, which looks the id up anew.
+            Self::Command => {}
+        }
+    }
+
     /// Open the desktop's shortcut editor.
     pub async fn configure(self) {
         if !portal::configure().await && self == Self::KGlobalAccel {
@@ -222,16 +200,13 @@ fn unchecked(id: &str, key: i32) -> ShortcutCheck {
 
 /// One row per shortcut, in settings order, with the keys `keys_of` gives for its id.
 fn rows(keys_of: impl Fn(&str) -> String) -> Vec<ShortcutRow> {
-    SHORTCUT_DEFS
-        .iter()
-        .map(|def| ShortcutRow { id: def.id.into(), description: def.description.into(), keys: keys_of(def.id) })
-        .collect()
+    crate::platform::shortcut_rows(&crate::config().chat.commands, |shortcut| keys_of(&shortcut.id))
 }
 
 /// Config lines for our shortcuts, one per shortcut in settings order, each with its
 /// description as a comment that starts with `comment` ("#", or "--" in Lua).
-fn snippet(comment: &str, line: impl Fn(&ShortcutDef) -> String) -> String {
-    SHORTCUT_DEFS.iter().map(|def| format!("{}   {comment} {}", line(def), def.description)).collect::<Vec<_>>().join("\n")
+fn snippet(comment: &str, line: impl Fn(&Shortcut) -> String) -> String {
+    shortcuts().iter().map(|shortcut| format!("{}   {comment} {}", line(shortcut), shortcut.description)).collect::<Vec<_>>().join("\n")
 }
 
 /// The portal's shortcuts and their keys, with `bind_help` saying how to bind them.
@@ -251,27 +226,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids_are_unique() {
-        let ids: std::collections::HashSet<_> = SHORTCUT_DEFS.iter().map(|def| def.id).collect();
-        assert_eq!(ids.len(), SHORTCUT_DEFS.len());
-    }
-
-    #[test]
     fn known_ids_have_their_event() {
-        assert!(matches!(event("price-check"), Some(Event::PriceCheck)));
-        assert!(matches!(event("hide-overlay"), Some(Event::HideOverlay)));
+        let list = shortcut_list::all(&[]);
+        assert!(matches!(event_in(&list, "price-check"), Some(Event::PriceCheck)));
+        assert!(matches!(event_in(&list, "hide-overlay"), Some(Event::HideOverlay)));
+        assert_eq!(event_in(&list, "hideout"), Some(Event::Chat("hideout".into())));
     }
 
     #[test]
     fn unknown_ids_have_none() {
-        for id in ["", "map-check", "Price-Check", "price-check\n"] {
-            assert!(event(id).is_none(), "{id:?}");
+        let list = shortcut_list::all(&[]);
+        for id in ["", "map-check", "Price-Check", "price-check\n", "chat-1"] {
+            assert!(event_in(&list, id).is_none(), "{id:?}");
         }
     }
 
     #[test]
-    fn trigger_rejects_unknown_ids_before_connecting() {
-        let e = trigger("pricecheck").unwrap_err().to_string();
+    fn unknown_ids_are_refused_with_the_known_ones() {
+        let e = check_id(&shortcut_list::all(&[]), "pricecheck").unwrap_err().to_string();
         assert!(e.starts_with("Unknown shortcut \"pricecheck\". Use one of: price-check, item-info,"), "{e}");
     }
 }

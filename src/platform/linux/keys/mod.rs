@@ -1,4 +1,4 @@
-//! Making the game copy the hovered item: sending it Ctrl+C.
+//! Sending keys to the game: Ctrl+C, which copies the hovered item, and chat lines.
 
 mod hyprctl;
 mod remote_desktop;
@@ -13,9 +13,17 @@ use std::time::Duration;
 /// keyboard both take.
 const KEY_LEFTCTRL: u32 = 29;
 const KEY_C: u32 = 46;
+const KEY_ENTER: u32 = 28;
+const KEY_A: u32 = 30;
+const KEY_V: u32 = 47;
 
 /// Ctrl+C as key events in order: (key, pressed).
 const COPY_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_C, true), (KEY_C, false), (KEY_LEFTCTRL, false)];
+
+/// Ctrl+A, which selects what's in the chat box: (key, pressed).
+const SELECT_ALL_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_A, true), (KEY_A, false), (KEY_LEFTCTRL, false)];
+/// Ctrl+V, which pastes the chat line over it: (key, pressed).
+const PASTE_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_V, true), (KEY_V, false), (KEY_LEFTCTRL, false)];
 
 /// Games often sample key state once per frame, so space key events out by more than a frame.
 const KEY_GAP: Duration = Duration::from_millis(25);
@@ -62,6 +70,16 @@ impl KeySender {
             Self::RemoteDesktop => {
                 tokio::spawn(remote_desktop::warm_up());
             }
+        }
+    }
+
+    /// Press a chat line's steps in the game, which has the focus.
+    pub async fn send_chat(self, steps: Vec<crate::chat::Step>) -> Result<()> {
+        match self {
+            Self::RemoteDesktop => remote_desktop::send_chat(&steps).await,
+            // Hyprland's dispatcher sends one key combination at a time, with no pauses between
+            // them, so chat lines go through its virtual keyboard like on other wlroots desktops.
+            Self::Hyprctl | Self::VirtualKeyboard => tokio::task::spawn_blocking(move || virtual_keyboard::send_chat(&steps)).await?,
         }
     }
 

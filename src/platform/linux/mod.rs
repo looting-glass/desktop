@@ -19,7 +19,7 @@ mod select;
 mod shortcuts;
 mod tray;
 
-use super::{Copied, DesktopInfo, ShortcutCheck, ShortcutList};
+use super::{Copied, DesktopInfo, GameWindow, ShortcutCheck, ShortcutList};
 use crate::Event;
 use anyhow::Result;
 use facts::Facts;
@@ -121,6 +121,24 @@ pub async fn copy_item() -> Result<Copied> {
     anyhow::bail!("The game didn't copy anything — is the cursor over an item and the game focused?")
 }
 
+/// Focus the game and send it the chat line `line_for` gives for its window (`chat::chat_steps`),
+/// pasted from the clipboard, then put the player's own clipboard text back. Nothing is sent
+/// unless the game's window was found and focused: the keys would go to whatever has the focus,
+/// sending a message or replacing text there.
+pub async fn send_chat(line_for: impl FnOnce(&GameWindow) -> Result<String>) -> Result<()> {
+    let selection = selection().await;
+    let (keys, clipboard) = (selection.keys?, selection.clipboard?);
+    if selection.focus == focus::Focus::None {
+        anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends no chat commands.");
+    }
+    let Some(window) = selection.focus.focus_game().await else {
+        anyhow::bail!("The game window wasn't found, so the chat command wasn't sent.");
+    };
+    let line = line_for(&window)?;
+    let steps = crate::chat::chat_steps(&line)?;
+    super::paste::with_line_on_clipboard(clipboard, line, keys.send_chat(steps)).await
+}
+
 pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
     selection().await.shortcuts.run(tx).await
 }
@@ -130,8 +148,10 @@ pub fn trigger(id: &str) -> Result<()> {
     shortcuts::trigger(id)
 }
 
-/// Shortcuts are bound in the desktop's settings (portal), nothing to reload.
-pub fn reload_shortcuts() {}
+/// The config changed: the player's chat commands may have, so register the shortcuts anew.
+pub async fn reload_shortcuts() {
+    selection().await.shortcuts.reload().await
+}
 
 /// How the app does each job on this desktop, for the settings window.
 pub async fn desktop_info() -> DesktopInfo {

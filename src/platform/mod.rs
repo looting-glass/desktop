@@ -10,10 +10,11 @@
 //! - `async fn set_shortcut(&str, i32)`        — bind a Qt key combination (KDE; elsewhere an error)
 //! - `async fn block_shortcuts(bool)`          — pause global shortcuts while recording keys
 //! - `async fn configure_shortcuts()`          — open the desktop's hotkey editor
-//! - `fn reload_shortcuts()`                   — config changed; re-register app-owned hotkeys
+//! - `async fn reload_shortcuts()`             — config changed; register the shortcuts anew
 //! - `fn trigger(&str) -> Result<()>`          — `lootingglass trigger <id>`: hand a shortcut to the running instance
 //! - `async fn notify(&str, &str, Option<Event>) -> bool` — desktop notification (false: none shown)
 //! - `async fn copy_item() -> Result<Copied>`  — make the game copy the hovered item, return its text and window
+//! - `async fn send_chat(line_for) -> Result<()>` — focus the game, paste the chat line given for its window
 //! - `async fn focus_game()`                   — give keyboard focus back to the game
 //! - `async fn spawn_tray(Game)` / `async fn set_tray_game(Game)` — system tray icon
 //! - `async fn set_tray_update(Option<String>)` — newer version for the tray menu ("Update to …")
@@ -97,8 +98,47 @@ pub struct ShortcutCheck {
 pub struct ShortcutRow {
     pub id: String,
     pub description: String,
+    /// The part of *Settings → Shortcuts* it's listed in.
+    pub section: crate::shortcut_list::Section,
+    /// A built-in chat command's line ("/hideout"), or empty.
+    pub line: String,
+    /// "PoE 1" for a chat command only that game has, or empty.
+    pub only_in: String,
+    /// One of the player's own chat commands, which Settings lists from the config to edit.
+    pub own: bool,
     /// "Ctrl+D", or empty when unassigned.
     pub keys: String,
+}
+
+impl ShortcutRow {
+    fn new(shortcut: crate::shortcut_list::Shortcut, keys: String) -> ShortcutRow {
+        use crate::shortcut_list::Kind;
+        let (line, only_in) = match shortcut.kind {
+            Kind::Chat { line, only_in } => (line, only_in.map(|game| game.short()).unwrap_or_default()),
+            Kind::App | Kind::OwnChat => ("", ""),
+        };
+        ShortcutRow {
+            own: shortcut.kind == Kind::OwnChat,
+            line: line.into(),
+            only_in: only_in.into(),
+            id: shortcut.id,
+            description: shortcut.description,
+            section: shortcut.section,
+            keys,
+        }
+    }
+}
+
+/// A row for each shortcut in settings order, the player's chat commands (`own`) included, with
+/// the keys `keys_of` gives it.
+fn shortcut_rows(own: &[crate::config::OwnCommand], keys_of: impl Fn(&crate::shortcut_list::Shortcut) -> String) -> Vec<ShortcutRow> {
+    crate::shortcut_list::all(own)
+        .into_iter()
+        .map(|shortcut| {
+            let keys = keys_of(&shortcut);
+            ShortcutRow::new(shortcut, keys)
+        })
+        .collect()
 }
 
 #[cfg(target_os = "linux")]
@@ -108,6 +148,7 @@ pub use linux::*;
 
 #[cfg(any(windows, test))]
 mod hotkey;
+mod paste;
 
 #[cfg(windows)]
 mod windows;

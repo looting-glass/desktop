@@ -1,13 +1,15 @@
-//! Ctrl+C through a `zwp_virtual_keyboard_v1` keyboard, which Sway, Umbriel and other
-//! wlroots-style compositors offer to any client. EXPERIMENTAL, not yet tested with the game.
+//! Keys through a `zwp_virtual_keyboard_v1` keyboard, which Sway, Umbriel, Hyprland and other
+//! wlroots-style compositors offer to any client: Ctrl+C, and chat lines. EXPERIMENTAL, not yet
+//! tested with the game.
 
-use super::{COPY_CHORD, KEY_GAP, KEY_LEFTCTRL};
+use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, KEY_LEFTCTRL, PASTE_CHORD, SELECT_ALL_CHORD};
+use crate::chat;
 use anyhow::{Context, Result};
 use rustix::fs::{MemfdFlags, memfd_create};
 use std::fs::File;
 use std::io::Write;
 use std::os::fd::AsFd;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard::KeymapFormat, wl_registry::WlRegistry, wl_seat::WlSeat};
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
@@ -35,10 +37,33 @@ const KEYMAP: &str = r#"xkb_keymap {
 };
 "#;
 
+/// The keymap for chat lines: Ctrl, A and V (for Ctrl+A and Ctrl+V) and Enter, whatever the
+/// user's layout.
+const CHAT_KEYMAP: &str = r#"xkb_keymap {
+    xkb_keycodes "lootingglass" {
+        minimum = 8;
+        maximum = 255;
+        <LCTL> = 37;
+        <RTRN> = 36;
+        <AC01> = 38;
+        <AB04> = 55;
+    };
+    xkb_types "lootingglass" { include "complete" };
+    xkb_compatibility "lootingglass" { include "complete" };
+    xkb_symbols "lootingglass" {
+        key <LCTL> { [ Control_L ] };
+        key <RTRN> { [ Return ] };
+        key <AC01> { [ a, A ] };
+        key <AB04> { [ v, V ] };
+        modifier_map Control { <LCTL> };
+    };
+};
+"#;
+
 /// Control is the third of XKB's fixed real modifiers (Shift, Lock, Control, …).
 const CONTROL_MASK: u32 = 1 << 2;
 
-/// One key event of Ctrl+C, and the modifiers it leaves held, where it changes them.
+/// One key event, and the modifiers it leaves held, where it changes them.
 #[derive(Debug, PartialEq, Eq)]
 struct Step {
     key: u32,
@@ -46,15 +71,42 @@ struct Step {
     modifiers: Option<u32>,
 }
 
-/// Ctrl+C as virtual keyboard steps. Compositors that don't track modifiers from a virtual
+/// A Ctrl chord as virtual keyboard steps. Compositors that don't track modifiers from a virtual
 /// keyboard's keys (Smithay's, for one) need them spelled out, so the game sees Ctrl held while
-/// C goes down.
-fn copy_steps() -> impl Iterator<Item = Step> {
-    COPY_CHORD.into_iter().map(|(key, pressed)| Step {
+/// the other key goes down.
+fn chord_steps(chord: [(u32, bool); 4]) -> impl Iterator<Item = Step> {
+    chord.into_iter().map(|(key, pressed)| Step {
         key,
         pressed,
         modifiers: (key == KEY_LEFTCTRL).then_some(if pressed { CONTROL_MASK } else { 0 }),
     })
+}
+
+fn copy_steps() -> impl Iterator<Item = Step> {
+    chord_steps(COPY_CHORD)
+}
+
+/// What the keyboard does next: a key event, or a pause.
+#[derive(Debug, PartialEq, Eq)]
+enum Action {
+    Key(Step),
+    Wait(Duration),
+}
+
+/// A chat line's steps as actions on `CHAT_KEYMAP`'s keys.
+fn chat_actions(steps: &[chat::Step]) -> Vec<Action> {
+    let tap = |key| [Step { key, pressed: true, modifiers: None }, Step { key, pressed: false, modifiers: None }].map(Action::Key);
+    steps
+        .iter()
+        .flat_map(|step| -> Vec<Action> {
+            match step {
+                chat::Step::Wait(pause) => vec![Action::Wait(*pause)],
+                chat::Step::Enter => tap(KEY_ENTER).into(),
+                chat::Step::SelectAll => chord_steps(SELECT_ALL_CHORD).map(Action::Key).collect(),
+                chat::Step::Paste => chord_steps(PASTE_CHORD).map(Action::Key).collect(),
+            }
+        })
+        .collect()
 }
 
 /// Nothing to receive: we only send requests.
@@ -78,17 +130,34 @@ delegate_noop!(NoEvents: ZwpVirtualKeyboardV1);
 
 /// Send Ctrl+C to the focused window. Blocking.
 pub fn send_copy() -> Result<()> {
-    let conn = Connection::connect_to_env().context("No Wayland connection to send Ctrl+C through")?;
+    send(KEYMAP, copy_steps().map(Action::Key))
+}
+
+/// Send a chat line's steps to the focused window. Blocking.
+pub fn send_chat(steps: &[chat::Step]) -> Result<()> {
+    send(CHAT_KEYMAP, chat_actions(steps).into_iter())
+}
+
+/// Carry out `actions` on a virtual keyboard with `keymap`. Blocking.
+fn send(keymap: &str, actions: impl Iterator<Item = Action>) -> Result<()> {
+    let conn = Connection::connect_to_env().context("No Wayland connection to send keys through")?;
     let (globals, mut queue) = registry_queue_init::<NoEvents>(&conn)?;
     let qh = queue.handle();
     let seat: WlSeat = globals.bind(&qh, 1..=1, ())?;
     let manager: ZwpVirtualKeyboardManagerV1 = globals.bind(&qh, 1..=1, ())?;
     let keyboard = manager.create_virtual_keyboard(&seat, &qh, ());
-    let keymap = keymap_file()?;
-    keyboard.keymap(KeymapFormat::XkbV1.into(), keymap.as_fd(), KEYMAP.len() as u32 + 1);
+    let file = keymap_file(keymap)?;
+    keyboard.keymap(KeymapFormat::XkbV1.into(), file.as_fd(), keymap.len() as u32 + 1);
 
     let start = Instant::now();
-    for step in copy_steps() {
+    for action in actions {
+        let step = match action {
+            Action::Key(step) => step,
+            Action::Wait(pause) => {
+                std::thread::sleep(pause);
+                continue;
+            }
+        };
         let time = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
         keyboard.key(time, step.key, u32::from(step.pressed));
         if let Some(depressed) = step.modifiers {
@@ -103,17 +172,17 @@ pub fn send_copy() -> Result<()> {
     Ok(())
 }
 
-/// The keymap in an anonymous file, NUL-terminated as the protocol expects.
-fn keymap_file() -> Result<File> {
+/// `keymap` in an anonymous file, NUL-terminated as the protocol expects.
+fn keymap_file(keymap: &str) -> Result<File> {
     let mut file = File::from(memfd_create("lootingglass-keymap", MemfdFlags::CLOEXEC)?);
-    file.write_all(KEYMAP.as_bytes())?;
+    file.write_all(keymap.as_bytes())?;
     file.write_all(b"\0")?;
     Ok(file)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::KEY_C;
+    use super::super::{KEY_A, KEY_C, KEY_V};
     use super::*;
 
     #[test]
@@ -128,6 +197,30 @@ mod tests {
                 step(KEY_LEFTCTRL, false, Some(0)),
             ]
         );
+    }
+
+    #[test]
+    fn chat_lines_select_all_and_paste_with_ctrl_held() {
+        let actions = chat_actions(&chat::chat_steps("/a").unwrap());
+        let key = |key, pressed, modifiers| Action::Key(Step { key, pressed, modifiers });
+        assert_eq!(
+            actions,
+            [
+                Action::Wait(chat::KEYS_LET_GO),
+                key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
+                Action::Wait(chat::CHAT_OPENS),
+                key(KEY_LEFTCTRL, true, Some(CONTROL_MASK)), key(KEY_A, true, None), key(KEY_A, false, None), key(KEY_LEFTCTRL, false, Some(0)),
+                key(KEY_LEFTCTRL, true, Some(CONTROL_MASK)), key(KEY_V, true, None), key(KEY_V, false, None), key(KEY_LEFTCTRL, false, Some(0)),
+                key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
+            ]
+        );
+    }
+
+    #[test]
+    fn chat_keymap_maps_its_keys_to_ctrl_a_v_and_enter() {
+        for (name, code) in [("LCTL", KEY_LEFTCTRL), ("RTRN", KEY_ENTER), ("AC01", KEY_A), ("AB04", KEY_V)] {
+            assert!(CHAT_KEYMAP.contains(&format!("<{name}> = {};", code + 8)), "{name}");
+        }
     }
 
     #[test]
