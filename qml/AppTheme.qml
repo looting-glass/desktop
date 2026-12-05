@@ -23,6 +23,9 @@ QtObject {
     // The desktop's icon theme (KDE) is drawn for its colour scheme, so only Breeze, which keeps
     // that scheme, uses it; Fusion gets the bundled monochrome icons, tinted with the text colour.
     readonly property bool desktopIcons: Backend.breezeStyle
+    // The `icon.color` for a button's icon: bundled icons are tinted with the text colour, the
+    // desktop's bring their own.
+    readonly property var iconTint: desktopIcons ? undefined : target.windowText
     readonly property color secondaryText: shade(look.secondaryText)
     readonly property color faintText: shade(look.faintText)
     readonly property color selectionBar: look.selectionBar || target.highlight
