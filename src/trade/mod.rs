@@ -26,7 +26,7 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 
 static DATA: [OnceCell<GameData>; 2] = [OnceCell::const_new(), OnceCell::const_new()];
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Listing {
     pub price: String,
     pub seller: String,
@@ -48,7 +48,7 @@ pub struct PriceResult {
 }
 
 /// One toggleable search criterion shown in the overlay.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Filter {
     pub id: FilterId,
     pub label: String,
@@ -136,7 +136,7 @@ impl TryFrom<String> for CorruptedSearch {
 }
 
 /// Everything needed to (re)run a search; round-trips through the overlay as JSON.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Spec {
     pub game: Game,
     pub league: String,

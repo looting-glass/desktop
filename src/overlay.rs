@@ -50,13 +50,15 @@ fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
     change(&mut view);
     b.as_mut().set_message(q(&view.message));
     b.as_mut().set_title(q(&view.title));
-    b.as_mut().set_map_info(q(&view.map_info));
-    b.as_mut().set_spec(q(&view.spec));
+    // Serialized here, once per change, so the view holds the values themselves.
+    let json = view.json();
+    b.as_mut().set_map_info(q(json.map_info));
+    b.as_mut().set_spec(q(json.spec));
     b.as_mut().set_info_url(q(&view.info_url));
     b.as_mut().set_ninja(q(&view.ninja));
     b.as_mut().set_ninja_detail(q(&view.ninja_detail));
-    b.as_mut().set_exchange(q(&view.exchange));
-    b.as_mut().set_listings(q(&view.listings));
+    b.as_mut().set_exchange(q(json.exchange));
+    b.as_mut().set_listings(q(json.listings));
     b.as_mut().set_trade_url(q(&view.trade_url));
     b.as_mut().set_suggestion(q(&view.suggestion));
     b.as_mut().set_price_note(q(&view.price_note));
