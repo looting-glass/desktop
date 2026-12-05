@@ -148,6 +148,11 @@ impl Item {
         matches!(self.class.as_str(), "Maps" | "Waystones")
     }
 
+    /// A PoE 2 waystone.
+    pub fn is_waystone(&self) -> bool {
+        self.class == "Waystones"
+    }
+
     pub fn display_name(&self) -> String {
         match &self.name {
             Some(n) => format!("{n} — {}", self.base),
@@ -456,7 +461,7 @@ mod tests {
     fn parses_maps_and_waystones() {
         // Real Ctrl+Alt+C text from the game (PoE 1 3.27, PoE 2 0.4).
         let map = parse(include_str!("../dev/map.txt")).unwrap();
-        assert!(map.is_map());
+        assert!(map.is_map() && !map.is_waystone());
         let info = map.map.clone().unwrap();
         assert_eq!(info.tier, Some(12), "from the base, Map (Tier 12)");
         let b = |l: &str, v: u32| (l.to_string(), v);
@@ -471,7 +476,7 @@ mod tests {
         assert_eq!(map.mods[1].ranges, vec![(40.0, 49.0)]);
 
         let way = parse(include_str!("../dev/waystone-poe2.txt")).unwrap();
-        assert!(way.is_map(), "the map check covers PoE 2 waystones too");
+        assert!(way.is_map() && way.is_waystone(), "the map check covers PoE 2 waystones too");
         let info = way.map.clone().unwrap();
         assert_eq!(info.tier, Some(15));
         assert_eq!(info.bonuses, vec![b("Item Rarity", 51), b("Pack Size", 18), b("Monster Rarity", 37), b("Waystone Drop Chance", 115)]);

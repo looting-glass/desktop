@@ -10,6 +10,7 @@ mod detect;
 mod dev;
 mod devcache;
 mod mock;
+mod named_enum;
 mod item;
 mod links;
 mod exchange;

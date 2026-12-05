@@ -213,7 +213,7 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Arc<Config>, 
         }
     };
     let exchange = async {
-        match exchange::lookup(game, league, &cfg.trade.status, &name, &ua).await {
+        match exchange::lookup(game, league, cfg.trade.status, &name, &ua).await {
             Ok(Some(ex)) => {
                 update_if(item, move |view| view.exchange = Some(ex));
             }
