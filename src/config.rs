@@ -636,9 +636,7 @@ mod tests {
 
     #[test]
     fn config_round_trips_through_toml() {
-        let mut c = Config::default();
-        c.game = Game::Poe2;
-        c.trade.max_results = 7;
+        let c = Config { game: Game::Poe2, trade: TradeConfig { max_results: 7, ..TradeConfig::default() }, ..Config::default() };
         let back: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
         assert_eq!(back.game, Game::Poe2);
         assert_eq!(back.trade.max_results, 7);
