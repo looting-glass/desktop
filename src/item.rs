@@ -135,9 +135,9 @@ impl Item {
         })
     }
 
-    /// A PoE 1 map: what the map check works on. (PoE 2 waystones parse too, but aren't checked.)
+    /// A PoE 1 map or PoE 2 waystone: what the map check works on.
     pub fn is_map(&self) -> bool {
-        self.class == "Maps"
+        matches!(self.class.as_str(), "Maps" | "Waystones")
     }
 
     pub fn display_name(&self) -> String {
@@ -452,7 +452,7 @@ mod tests {
         assert_eq!(map.mods[1].ranges, vec![(40.0, 49.0)]);
 
         let way = parse(include_str!("../dev/waystone-poe2.txt")).unwrap();
-        assert!(!way.is_map(), "the map check is PoE 1 only");
+        assert!(way.is_map(), "the map check covers PoE 2 waystones too");
         let info = way.map.clone().unwrap();
         assert_eq!(info.tier, Some(15));
         assert_eq!(info.bonuses, vec![b("Item Rarity", 51), b("Pack Size", 18), b("Monster Rarity", 37), b("Waystone Drop Chance", 115)]);

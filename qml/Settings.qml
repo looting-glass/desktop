@@ -80,9 +80,23 @@ ApplicationWindow {
         }
     }
 
-    // Maps page: marked PoE 1 map mods, edited in `cfg` and saved with Save.
+    // Maps page: the marked mods of the game picked on the Game page (PoE 1 maps, PoE 2
+    // waystones), edited in `cfg` and saved with Save.
     property int mapRev: 0
-    function mapMods() { mapRev; return cfg ? cfg.map_check : null }
+    readonly property bool mapsForPoe2: game.currentIndex === 1
+    function mapMods() { mapRev; return cfg ? (mapsForPoe2 ? cfg.poe2 : cfg.poe1).map_check : null }
+    // The search Copy stash search asked for: onto the clipboard, with what to do with it.
+    Connections {
+        target: Backend
+        function onStashSearchReady(json) {
+            const search = JSON.parse(json)
+            if (search.text !== "")
+                clipboard.put(search.text)
+            stashSearchNotice.text = search.notice
+            stashSearchNotice.color = search.warn ? theme.caution : theme.secondaryText
+        }
+    }
+    Clipboard { id: clipboard }
     function setMapMark(template, level) {
         const m = mapMods()
         m.deadly = m.deadly.filter(t => t !== template)
@@ -266,8 +280,8 @@ ApplicationWindow {
         { name: "Maps", icon: "nav-maps" },
         { name: "About", icon: "nav-about" },
     ]
-    // The map check is PoE 1 only: its page shows while PoE 1 is selected and the check is on.
-    readonly property var visibleCategories: categories.filter(c => c.name !== "Maps" || (game.currentIndex === 0 && mapCheckOn.checked))
+    // The Maps page shows while the map check is on.
+    readonly property var visibleCategories: categories.filter(c => c.name !== "Maps" || mapCheckOn.checked)
 
     Rectangle {
         id: page
@@ -366,11 +380,10 @@ ApplicationWindow {
                             model: ["poedb", "Community wiki"]
                             Layout.preferredWidth: 260
                         }
-                        FormLabel { text: "Map check:"; visible: game.currentIndex === 0 }
+                        FormLabel { text: "Map check:" }
                         LgCheckBox {
                             id: mapCheckOn
-                            visible: game.currentIndex === 0
-                            text: "Highlight deadly and annoying map mods"
+                            text: "Highlight deadly and annoying map and waystone mods"
                         }
                     }
 
@@ -570,9 +583,9 @@ ApplicationWindow {
 
                     ColumnLayout {
                         spacing: 8
-                        Label { text: "Marked map mods"; font.bold: true }
+                        Label { text: win.mapsForPoe2 ? "Marked waystone mods (PoE 2)" : "Marked map mods (PoE 1)"; font.bold: true }
                         Label {
-                            text: "The map check hotkey colours these mods on Path of Exile maps. Mark them from the overlay by clicking a mod, or paste a mod line here."
+                            text: "A price check on a map or waystone colours these mods. Mark them from the overlay by clicking a mod, or paste a mod line here. Each game keeps its own marks: pick the game on the Game page."
                             wrapMode: Text.Wrap
                             color: theme.secondaryText
                             Layout.fillWidth: true
@@ -635,6 +648,25 @@ ApplicationWindow {
                                     text: "No marked mods yet."
                                     color: theme.faintText
                                 }
+                            }
+                        }
+                        // A search for the game's stash or vendor (Ctrl+F) that highlights everything
+                        // without a deadly mod (`stash_search.rs`).
+                        RowLayout {
+                            spacing: 8
+                            Layout.fillWidth: true
+                            Button {
+                                text: "Copy stash search"
+                                onClicked: {
+                                    stashSearchNotice.text = ""
+                                    Backend.copyStashSearch(game.currentIndex, JSON.stringify(win.mapMods().deadly))
+                                }
+                            }
+                            Label {
+                                id: stashSearchNotice
+                                wrapMode: Text.Wrap
+                                color: theme.secondaryText
+                                Layout.fillWidth: true
                             }
                         }
                     }

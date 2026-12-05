@@ -38,6 +38,12 @@ const STATS: &[&str] = &[
     "# Added Passive Skills are Jewel Sockets",
     "1 Added Passive Skill is Prismatic Heart",
     "1 Added Passive Skill is Burning Bright",
+    // Map mods (`dev/map.txt` and one to mark), for the map check's stash search.
+    "Area has increased monster variety",
+    "#% more Monster Life",
+    "Area contains a Mirage",
+    "#% increased Magic Monsters",
+    "Monsters reflect #% of Elemental Damage",
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
 const OPTION_STATS: &[(&str, &str, &str)] = &[

@@ -1,7 +1,8 @@
-//! Map check (PoE 1 maps): a map's mods, coloured by how the player marked them (deadly /
-//! annoying / neutral). Marks are mod templates stored in the config's `[map_check]`.
+//! Map check (PoE 1 maps, PoE 2 waystones): a map's mods, coloured by how the player marked them
+//! (deadly / annoying / neutral). Marks are mod templates stored per game, in the config's
+//! `[poe1.map_check]` and `[poe2.map_check]`.
 
-use crate::config::MapCheckConfig;
+use crate::config::MapMarks;
 use crate::item::Item;
 use serde::Serialize;
 
@@ -31,7 +32,7 @@ pub struct MapView {
     pub annoying: usize,
 }
 
-pub fn level_of(template: &str, marks: &MapCheckConfig) -> &'static str {
+pub fn level_of(template: &str, marks: &MapMarks) -> &'static str {
     if marks.deadly.iter().any(|t| t == template) {
         DEADLY
     } else if marks.annoying.iter().any(|t| t == template) {
@@ -41,7 +42,7 @@ pub fn level_of(template: &str, marks: &MapCheckConfig) -> &'static str {
     }
 }
 
-pub fn view(item: &Item, marks: &MapCheckConfig) -> MapView {
+pub fn view(item: &Item, marks: &MapMarks) -> MapView {
     let info = item.map.clone().unwrap_or_default();
     let mods: Vec<MapMod> = item
         .mods
@@ -60,7 +61,7 @@ pub fn view(item: &Item, marks: &MapCheckConfig) -> MapView {
 }
 
 /// Set a mod's mark: "deadly", "annoying", or anything else to clear it.
-pub fn mark(marks: &mut MapCheckConfig, template: &str, level: &str) {
+pub fn mark(marks: &mut MapMarks, template: &str, level: &str) {
     marks.deadly.retain(|t| t != template);
     marks.annoying.retain(|t| t != template);
     match level {
@@ -78,7 +79,7 @@ mod tests {
     #[test]
     fn marks_colour_every_roll_of_a_mod() {
         let map = parse(include_str!("../dev/map.txt")).unwrap();
-        let mut marks = MapCheckConfig::default();
+        let mut marks = MapMarks::default();
         mark(&mut marks, "#% more Monster Life", DEADLY);
         mark(&mut marks, "Area contains a Mirage", ANNOYING);
         let v = view(&map, &marks);
@@ -90,13 +91,26 @@ mod tests {
     }
 
     #[test]
+    fn waystone_mods_are_marked_the_same_way() {
+        let waystone = parse(include_str!("../dev/waystone-poe2.txt")).unwrap();
+        let mut marks = MapMarks::default();
+        mark(&mut marks, "+#% Monster Elemental Resistances", DEADLY);
+        mark(&mut marks, "Monsters have #% increased Attack, Cast and Movement Speed", ANNOYING);
+        let v = view(&waystone, &marks);
+        assert_eq!((v.class.as_str(), v.tier, v.corrupted), ("Waystones", Some(15), true));
+        assert_eq!(v.mods.len(), 9, "{:?}", v.mods.iter().map(|m| &m.template).collect::<Vec<_>>());
+        assert_eq!((v.deadly, v.annoying), (1, 1));
+        assert_eq!(v.mods.last().map(|m| (m.text.as_str(), m.level)), Some(("+30% Monster Elemental Resistances", DEADLY)));
+    }
+
+    #[test]
     fn re_marking_moves_and_clears() {
         let t = "Players are Cursed with Enfeeble";
-        let mut marks = MapCheckConfig::default();
+        let mut marks = MapMarks::default();
         mark(&mut marks, t, ANNOYING);
         mark(&mut marks, t, DEADLY);
         assert_eq!((marks.deadly.len(), marks.annoying.len()), (1, 0));
         mark(&mut marks, t, "");
-        assert_eq!(marks, MapCheckConfig::default());
+        assert_eq!(marks, MapMarks::default());
     }
 }

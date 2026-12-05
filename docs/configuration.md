@@ -96,11 +96,20 @@ screenshots.
 ## Map check
 
 ```toml
-[map_check]              # Path of Exile 1 maps
+[map_check]              # PoE 1 maps and PoE 2 waystones
 enabled = true
-deadly = ["Monsters reflect #% of Elemental Damage"]   # mod text, with numbers as #
+
+[poe1.map_check]         # each game's marked mods, as mod text with numbers as #
+deadly = ["Monsters reflect #% of Elemental Damage"]
+annoying = []
+
+[poe2.map_check]
+deadly = []
 annoying = []
 ```
+
+Marks kept in `[map_check]` by Looting Glass 0.9 to 0.11 move to `[poe1.map_check]` on the first
+start.
 
 ## Item info
 
