@@ -11,19 +11,26 @@ use std::time::Duration;
 
 /// Linux input event codes (`linux/input-event-codes.h`), which the portal and the virtual
 /// keyboard both take.
-const KEY_LEFTCTRL: u32 = 29;
+///
+/// Our Ctrl is the right one: the player's shortcut (Ctrl+D) usually still holds Left Ctrl. The
+/// compositor keeps one set of held keys, so our press of the same key was dropped as a repeat, or
+/// ended when the player let go of theirs, and the game got a bare C (it opens the Character
+/// panel). Sending a release of their keys first didn't help in game. Right Ctrl is a key of its
+/// own, so the game sees it go down and stay down. With Alt+D the game reads Ctrl+Alt+C, the
+/// advanced description, which `item.rs` parses as well.
+const KEY_RIGHTCTRL: u32 = 97;
 const KEY_C: u32 = 46;
 const KEY_ENTER: u32 = 28;
 const KEY_A: u32 = 30;
 const KEY_V: u32 = 47;
 
 /// Ctrl+C as key events in order: (key, pressed).
-const COPY_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_C, true), (KEY_C, false), (KEY_LEFTCTRL, false)];
+const COPY_CHORD: [(u32, bool); 4] = [(KEY_RIGHTCTRL, true), (KEY_C, true), (KEY_C, false), (KEY_RIGHTCTRL, false)];
 
 /// Ctrl+A, which selects what's in the chat box: (key, pressed).
-const SELECT_ALL_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_A, true), (KEY_A, false), (KEY_LEFTCTRL, false)];
+const SELECT_ALL_CHORD: [(u32, bool); 4] = [(KEY_RIGHTCTRL, true), (KEY_A, true), (KEY_A, false), (KEY_RIGHTCTRL, false)];
 /// Ctrl+V, which pastes the chat line over it: (key, pressed).
-const PASTE_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_V, true), (KEY_V, false), (KEY_LEFTCTRL, false)];
+const PASTE_CHORD: [(u32, bool); 4] = [(KEY_RIGHTCTRL, true), (KEY_V, true), (KEY_V, false), (KEY_RIGHTCTRL, false)];
 
 /// Games often sample key state once per frame, so space key events out by more than a frame.
 const KEY_GAP: Duration = Duration::from_millis(25);
