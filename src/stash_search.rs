@@ -8,12 +8,11 @@
 
 use crate::config::Game;
 
-/// The longest search the game takes. PoE 1's is 250 characters since 3.26 (it was 50). PoE 2's
-/// was about 50 in 2025 and looks to be 250 since 0.4, but no patch note confirms it yet.
+/// The longest search the game takes: 250 characters in both. PoE 1's since 3.26 (it was 50);
+/// PoE 2's since 0.4 (about 50 before), checked by typing into its stash search until it stopped.
 pub fn limit(game: Game) -> usize {
     match game {
-        Game::Poe1 => 250,
-        Game::Poe2 => 250,
+        Game::Poe1 | Game::Poe2 => 250,
     }
 }
 

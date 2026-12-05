@@ -151,8 +151,7 @@ The search names each deadly mod by the shortest part of its text that's nowhere
 map: not in another mod, a base name or the lines every map shows. A part can still turn up in a
 rare map's random name; that safe map then just isn't highlighted, and a deadly one never is.
 
-Path of Exile 1 takes 250 characters at most, and Path of Exile 2 is taken to do the same (not yet
-confirmed). When your deadly mods don't all fit, when one has no words of its own (its whole text
+Both games take 250 characters at most. When your deadly mods don't all fit, when one has no words of its own (its whole text
 is part of another mod's), or when a mark isn't a mod the game knows (a typo in a pasted line),
 Looting Glass says which ones the search leaves out.
 
