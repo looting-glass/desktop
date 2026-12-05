@@ -126,7 +126,8 @@ ApplicationWindow {
             const search = JSON.parse(json)
             if (search.text !== "")
                 clipboard.put(search.text)
-            stashSearchNotice.text = search.notice
+            // Copied: when and how to paste it, then anything it leaves out.
+            stashSearchNotice.text = search.text !== "" ? (search.how_to + " " + search.notice).trim() : search.notice
             stashSearchNotice.color = search.warn ? theme.caution : theme.secondaryText
         }
     }

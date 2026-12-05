@@ -481,13 +481,32 @@ Window {
                             Layout.fillWidth: true
                         }
                         // A stash search for everything without your deadly mods (`stash_search.rs`).
-                        CopyButton { appTheme: theme; label: "Copy stash search"; copied: mapView.search ? mapView.search.text : "" }
+                        CopyButton {
+                            id: stashSearchCopy
+                            appTheme: theme
+                            label: "Copy stash search"
+                            copied: mapView.search ? mapView.search.text : ""
+                        }
                     }
+                    // Once it's copied, where it goes (the game's own search box); before that, what
+                    // the search leaves out, or why there's none yet (no deadly marks), which the
+                    // dimmed button can't say.
                     Label {
-                        visible: mapView.search !== null && mapView.search.warn
-                        text: mapView.search ? mapView.search.notice : ""
+                        property bool copied: false
+                        Connections {
+                            target: stashSearchCopy
+                            function onTriggered() { parent.copied = true }
+                        }
+                        Connections {
+                            target: mapView
+                            function onMChanged() { parent.copied = false }
+                        }
+                        visible: text !== ""
+                        text: !mapView.search ? ""
+                              : copied ? (mapView.search.how_to + " " + mapView.search.notice).trim()
+                              : mapView.search.notice
                         font.pointSize: 8
-                        color: theme.caution
+                        color: mapView.search && mapView.search.warn ? theme.caution : theme.secondaryText
                         wrapMode: Text.Wrap
                         Layout.fillWidth: true
                     }
