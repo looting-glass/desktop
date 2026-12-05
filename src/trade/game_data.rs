@@ -1,0 +1,197 @@
+//! The trade site's static data for one game (`/data/stats` and `/data/items`), fetched once per
+//! run: which trade stats an item's mods are, and the base types item names are made of.
+
+use serde::de::{DeserializeOwned, Deserializer, IgnoredAny};
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::HashMap;
+
+// The replies are read as leniently as the API might change: an entry or group without what's
+// needed, or with something else in its place, is left out rather than failing the whole data,
+// and a reply that isn't what's expected at all reads as empty.
+
+/// `/data/stats`: the trade stats, in groups ("explicit", "implicit", "pseudo", …).
+#[derive(Deserialize, Default)]
+struct StatsReply {
+    #[serde(default)]
+    result: Lenient<Vec<Lenient<StatGroup>>>,
+}
+
+#[derive(Deserialize)]
+struct StatGroup {
+    #[serde(default)]
+    id: Lenient<String>,
+    #[serde(default)]
+    entries: Lenient<Vec<Lenient<StatEntry>>>,
+}
+
+#[derive(Deserialize)]
+struct StatEntry {
+    #[serde(default)]
+    id: Lenient<String>,
+    /// The mod's text with `#` for its numbers, " (Local)" after it for a local mod.
+    #[serde(default)]
+    text: Lenient<String>,
+}
+
+/// `/data/items`: every item, in groups by kind.
+#[derive(Deserialize, Default)]
+struct ItemsReply {
+    #[serde(default)]
+    result: Lenient<Vec<Lenient<ItemGroup>>>,
+}
+
+#[derive(Deserialize)]
+struct ItemGroup {
+    #[serde(default)]
+    entries: Lenient<Vec<Lenient<ItemEntry>>>,
+}
+
+#[derive(Deserialize)]
+struct ItemEntry {
+    /// Whether the entry has a name: a unique's, which base types don't have.
+    #[serde(default, rename = "name", deserialize_with = "present")]
+    named: bool,
+    #[serde(default, rename = "type")]
+    base: Lenient<String>,
+}
+
+/// A value read as `T` where it is one, and as nothing where it isn't.
+struct Lenient<T>(Option<T>);
+
+impl<T> Default for Lenient<T> {
+    fn default() -> Self {
+        Lenient(None)
+    }
+}
+
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Lenient<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Lenient(T::deserialize(Value::deserialize(deserializer)?).ok()))
+    }
+}
+
+impl<T> Lenient<Vec<Lenient<T>>> {
+    /// The items that were read, in order.
+    fn into_read(self) -> impl Iterator<Item = T> {
+        self.0.into_iter().flatten().filter_map(|item| item.0)
+    }
+}
+
+/// Whether the field is there at all, whatever its value (`null` included).
+fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    IgnoredAny::deserialize(deserializer).map(|_| true)
+}
+
+pub struct GameData {
+    /// (stat group, text with `#`) -> [(stat id, is local)]
+    stats: HashMap<(String, String), Vec<(String, bool)>>,
+    /// Known base types, longest first (for resolving magic item names).
+    bases: Vec<String>,
+}
+
+impl GameData {
+    /// The data in the replies to `/data/stats` and `/data/items`.
+    pub fn from_replies(stats: Value, items: Value) -> GameData {
+        let stats = StatsReply::deserialize(stats).unwrap_or_default();
+        let items = ItemsReply::deserialize(items).unwrap_or_default();
+        let mut by_text: HashMap<(String, String), Vec<(String, bool)>> = HashMap::new();
+        for group in stats.result.into_read() {
+            let group_id = group.id.0.unwrap_or_default();
+            for (id, text) in group.entries.into_read().filter_map(|e| Some((e.id.0?, e.text.0?))) {
+                let (text, local) = match text.strip_suffix(" (Local)") {
+                    Some(text) => (text.to_string(), true),
+                    None => (text, false),
+                };
+                by_text.entry((group_id.clone(), text)).or_default().push((id, local));
+            }
+        }
+        let mut bases: Vec<String> =
+            items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named).filter_map(|e| e.base.0).collect();
+        bases.sort_by_key(|b| std::cmp::Reverse(b.len()));
+        bases.dedup();
+        GameData { stats: by_text, bases }
+    }
+
+    /// The trade stats in `group` with the text `text` (numbers as `#`), with whether each is
+    /// the local one.
+    pub fn stats(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
+        self.stats.get(&(group.to_string(), text.to_string())).map(Vec::as_slice)
+    }
+
+    /// Whether the trade site has a stat with the id `id`.
+    pub fn knows(&self, id: &str) -> bool {
+        self.stats.values().flatten().any(|(known, _)| known == id)
+    }
+
+    /// The texts of every mod an item can show as its own (the explicit and implicit stat
+    /// groups), sorted, each once.
+    pub fn own_mod_texts(&self) -> Vec<String> {
+        let mut texts: Vec<String> = self
+            .stats
+            .keys()
+            .filter(|(group, _)| group == "explicit" || group == "implicit")
+            .map(|(_, text)| text.clone())
+            .collect();
+        texts.sort();
+        texts.dedup();
+        texts
+    }
+
+    /// Every base type, longest first, so a magic item's name is matched by the longest base in
+    /// it ("Sapphire Ring", not "Ring").
+    pub fn bases(&self) -> &[String] {
+        &self.bases
+    }
+
+    pub fn stat_count(&self) -> usize {
+        self.stats.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(text: &str) -> Value {
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn stats_are_found_by_group_and_text_and_say_whether_theyre_local() {
+        let data = GameData::from_replies(
+            json(r##"{"result": [{"id": "explicit", "label": "Explicit", "entries": [
+                {"id": "explicit.stat_1", "text": "# to Armour", "type": "explicit"},
+                {"id": "explicit.stat_2", "text": "# to Armour (Local)", "type": "explicit"},
+                {"id": "explicit.stat_3", "type": "explicit"},
+                {"id": 4, "text": "# to Evasion"},
+                "not an entry"
+            ]}, {"id": null, "entries": null}, 7]}"##),
+            json(r#"{"result": []}"#),
+        );
+        assert_eq!(data.stats("explicit", "# to Armour"), Some(&[("explicit.stat_1".to_string(), false), ("explicit.stat_2".to_string(), true)][..]));
+        assert_eq!(data.stats("implicit", "# to Armour"), None);
+        assert!(data.knows("explicit.stat_2"));
+        assert!(!data.knows("explicit.stat_3"), "no text to find it by");
+    }
+
+    #[test]
+    fn a_reply_thats_not_what_was_expected_reads_as_empty() {
+        let data = GameData::from_replies(json(r#"{"result": "maintenance"}"#), json("[]"));
+        assert_eq!((data.stat_count(), data.bases().len()), (0, 0));
+    }
+
+    #[test]
+    fn bases_are_the_unnamed_items_longest_first_each_once() {
+        let items = json(
+            r#"{"result": [
+                {"label": "Accessories", "entries": [{"type": "Ring"}, {"type": "Sapphire Ring"}, {"name": "Andvarius", "type": "Gold Ring"}]},
+                {"label": "Maps", "entries": [{"type": "Ring"}, {"type": "Map (Tier 1)", "flags": {"unique": false}}, {"text": "No type"}]},
+                {"label": "Odd", "entries": [{"name": null, "type": "Named Nothing"}, {"type": 5}]},
+                {"label": "Odder"}
+            ]}"#,
+        );
+        let data = GameData::from_replies(json(r#"{"result": []}"#), items);
+        assert_eq!(data.bases(), ["Sapphire Ring", "Map (Tier 1)", "Ring"]);
+    }
+}

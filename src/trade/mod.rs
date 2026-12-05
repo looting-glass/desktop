@@ -1,29 +1,28 @@
 //! Official trade API client (pathofexile.com/api/trade for PoE 1, /api/trade2 for PoE 2).
 
+mod filter_id;
+mod default_search;
+mod game_data;
+
+use default_search::{default_search, resolve_base};
+use game_data::GameData;
+
+pub use filter_id::{FilterId, ItemFilter};
+
 use crate::config::{Config, Game, urlencode};
 use crate::http;
-use crate::item::{Item, ModKind, Rarity};
-use crate::pseudo;
+use crate::item::Item;
 use crate::ratelimit;
 use crate::suggest::Asking;
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::time::Duration;
 use tokio::sync::OnceCell;
 
 /// How long a trade API request may take, waiting for the rate limiter not included.
 const TIMEOUT: Duration = Duration::from_secs(15);
-
-/// Static trade data per game, fetched once per run.
-struct GameData {
-    /// (stat group, text with `#`) -> [(stat id, is local)]
-    stats: HashMap<(String, String), Vec<(String, bool)>>,
-    /// Known base types, longest first (for resolving magic item names).
-    bases: Vec<String>,
-}
 
 static DATA: [OnceCell<GameData>; 2] = [OnceCell::const_new(), OnceCell::const_new()];
 
@@ -49,11 +48,9 @@ pub struct PriceResult {
 }
 
 /// One toggleable search criterion shown in the overlay.
-/// `id` is a trade stat id (`<id>|<option>` for option stats such as cluster jewel enchants), or
-/// `prop:<key>` / `misc:<key>` / `socket:<key>` / `flag:<key>` for item properties.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Filter {
-    pub id: String,
+    pub id: FilterId,
     pub label: String,
     pub tag: String,
     pub enabled: bool,
@@ -222,32 +219,9 @@ async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
                 send(http::client().get(format!("{}/data/stats", game.api())), ua),
                 send(http::client().get(format!("{}/data/items", game.api())), ua),
             )?;
-            let mut map: HashMap<(String, String), Vec<(String, bool)>> = HashMap::new();
-            for g in stats["result"].as_array().into_iter().flatten() {
-                let group = g["id"].as_str().unwrap_or_default();
-                for e in g["entries"].as_array().into_iter().flatten() {
-                    let (Some(id), Some(text)) = (e["id"].as_str(), e["text"].as_str()) else { continue };
-                    let (text, local) = match text.strip_suffix(" (Local)") {
-                        Some(t) => (t, true),
-                        None => (text, false),
-                    };
-                    map.entry((group.to_string(), text.to_string()))
-                        .or_default()
-                        .push((id.to_string(), local));
-                }
-            }
-            let mut bases: Vec<String> = items["result"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .flat_map(|g| g["entries"].as_array().into_iter().flatten())
-                .filter(|e| e.get("name").is_none())
-                .filter_map(|e| e["type"].as_str().map(str::to_string))
-                .collect();
-            bases.sort_by_key(|b| std::cmp::Reverse(b.len()));
-            bases.dedup();
-            log::info!("{} trade data: {} stats, {} bases", game.short(), map.len(), bases.len());
-            Ok(GameData { stats: map, bases })
+            let data = GameData::from_replies(stats, items);
+            log::info!("{} trade data: {} stats, {} bases", game.short(), data.stat_count(), data.bases().len());
+            Ok(data)
         })
         .await
 }
@@ -255,21 +229,12 @@ async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
 /// The texts of every mod an item can show as its own (the explicit and implicit stat groups),
 /// sorted, each once: what a stash search must tell a marked mod apart from (`stash_search`).
 pub async fn mod_texts(game: Game, ua: &str) -> Result<Vec<String>> {
-    let d = data(game, ua).await.context("Failed to load trade data")?;
-    let mut texts: Vec<String> = d
-        .stats
-        .keys()
-        .filter(|(group, _)| group == "explicit" || group == "implicit")
-        .map(|(_, text)| text.clone())
-        .collect();
-    texts.sort();
-    texts.dedup();
-    Ok(texts)
+    Ok(data(game, ua).await.context("Failed to load trade data")?.own_mod_texts())
 }
 
 /// Every base type ("Temple Map", "Waystone (Tier 15)"'s "Waystone"), which item names are made of.
 pub async fn base_types(game: Game, ua: &str) -> Result<Vec<String>> {
-    Ok(data(game, ua).await.context("Failed to load trade data")?.bases.clone())
+    Ok(data(game, ua).await.context("Failed to load trade data")?.bases().to_vec())
 }
 
 /// A listing from a fetch reply's `result` array, as of `now`. Not yet marked stale: that's decided
@@ -315,349 +280,19 @@ fn age(listed: DateTime<Utc>, now: DateTime<Utc>) -> String {
     }
 }
 
-/// Mods worth enabling by default (APT-style heuristic); everything else starts unchecked.
-const IMPORTANT: &[&str] = &[
-    "Resistance", "maximum Life", "Movement Speed", "all Attributes", "Spirit", "Level of all",
-    "maximum Energy Shield", "Critical", "increased Physical Damage", "Attack Speed", "Cast Speed",
-    "Allies in your Presence",
-];
-
-const PROP_LABELS: &[(&str, &str)] = &[
-    ("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Ward"), ("block", "Block"),
-];
-
-/// Trade-site category for an "Item Class:" value (same ids on both trade sites; game-only
-/// classes simply never appear in the other game's item text).
-fn category(class: &str) -> Option<&'static str> {
-    Some(match class {
-        "Boots" => "armour.boots",
-        "Gloves" => "armour.gloves",
-        "Helmets" => "armour.helmet",
-        "Body Armours" => "armour.chest",
-        "Shields" => "armour.shield",
-        "Quivers" => "armour.quiver",
-        "Foci" => "armour.focus",
-        "Bucklers" => "armour.buckler",
-        "Rings" => "accessory.ring",
-        "Amulets" => "accessory.amulet",
-        "Belts" => "accessory.belt",
-        "Claws" => "weapon.claw",
-        "Daggers" => "weapon.dagger",
-        "Rune Daggers" => "weapon.runedagger",
-        "One Hand Swords" => "weapon.onesword",
-        "Thrusting One Hand Swords" => "weapon.rapier",
-        "One Hand Axes" => "weapon.oneaxe",
-        "One Hand Maces" => "weapon.onemace",
-        "Sceptres" => "weapon.sceptre",
-        "Spears" => "weapon.spear",
-        "Flails" => "weapon.flail",
-        "Two Hand Swords" => "weapon.twosword",
-        "Two Hand Axes" => "weapon.twoaxe",
-        "Two Hand Maces" => "weapon.twomace",
-        "Warstaves" | "Quarterstaves" => "weapon.warstaff",
-        "Staves" => "weapon.staff",
-        "Bows" => "weapon.bow",
-        "Crossbows" => "weapon.crossbow",
-        "Wands" => "weapon.wand",
-        "Talismans" => "weapon.talisman",
-        "Jewels" | "Abyss Jewels" => "jewel",
-        "Maps" => "map",
-        "Waystones" => "map.waystone",
-        _ => return None,
-    })
-}
-
-/// The range a filter searches, either end open.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct Bounds {
-    min: Option<f64>,
-    max: Option<f64>,
-}
-
-impl Bounds {
-    /// Open at both ends: a yes/no filter.
-    const ANY: Bounds = Bounds { min: None, max: None };
-
-    fn at_least(min: f64) -> Bounds {
-        Bounds { min: Some(min), max: None }
-    }
-
-    fn exactly(value: f64) -> Bounds {
-        Bounds { min: Some(value), max: Some(value) }
-    }
-}
-
-/// The range a stat filter searches around a rolled `value`: `tolerance` percent either side,
-/// widened to whole numbers (74 at 10% is 66–82), and never below zero. Open for a value of zero
-/// or less, which has nothing to bound.
-fn span(value: f64, tolerance: u32) -> Bounds {
-    if value <= 0.0 {
-        return Bounds::ANY;
-    }
-    // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
-    // 55.000000000000007 and would round up to 56.
-    let percent = |p: f64| value * p / 100.0;
-    let t = tolerance as f64;
-    Bounds { min: Some(percent(100.0 - t).floor().max(0.0)), max: Some(percent(100.0 + t).ceil()) }
-}
-
-/// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
-/// are matched against the trade site's base list.
-fn resolve_base(item: &Item, d: &GameData) -> Option<String> {
-    match item.rarity {
-        Rarity::Magic => d.bases.iter().find(|b| item.base.contains(b.as_str())).cloned(),
-        _ => Some(item.base.clone()),
-    }
-}
-
 /// Base type for an item, or `None` when the trade data can't be loaded or doesn't know it.
 pub async fn base_type(item: &Item, cfg: &Config) -> Option<String> {
     let d = data(cfg.game, &cfg.user_agent()).await.ok()?;
     resolve_base(item, d)
 }
 
-/// Trade category for an item: cluster jewels have their own, other items go by class.
-fn item_category(item: &Item) -> Option<&'static str> {
-    if item.base.ends_with("Cluster Jewel") {
-        return Some("jewel.cluster");
-    }
-    category(&item.class)
-}
-
-/// Special-item flags each trade site can filter on (`misc_filters` yes/no options).
-fn flag_supported(game: Game, key: &str) -> bool {
-    match game {
-        Game::Poe1 => true,
-        Game::Poe2 => matches!(key, "fractured_item" | "veiled"),
-    }
-}
-
-const FLAG_LABELS: &[(&str, &str)] = &[
-    ("fractured_item", "Fractured item"), ("synthesised_item", "Synthesised item"),
-    ("searing_item", "Searing Exarch item"), ("tangled_item", "Eater of Worlds item"),
-    ("veiled", "Has a veiled mod"),
-];
-
 /// Build the default search for an item.
 pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
     let d = data(cfg.game, &cfg.user_agent()).await.context("Failed to load trade data")?;
-    let base = resolve_base(item, d);
-    let mut filters = Vec::new();
-    let f = |id: String, label: String, tag: &str, enabled: bool, bounds: Bounds| Filter {
-        id, label, tag: tag.into(), enabled, min: bounds.min, max: bounds.max, tier: None, range: None,
-    };
-
-    // The trade site compares armour/evasion/ES and physical DPS at 20% quality.
-    let quality = item.quality.unwrap_or(0) as f64;
-    let can_quality = !item.corrupted && quality < 20.0;
-    let q20 = |v: f64, inc: f64| {
-        if can_quality { (v * (120.0 + inc) / (100.0 + quality + inc)).round() } else { v.round() }
-    };
-    let local_inc = |needle: &str| -> f64 {
-        item.mods
-            .iter()
-            .filter(|m| m.template.starts_with("#% increased ") && !m.template.contains("maximum"))
-            .filter(|m| m.template.contains(needle))
-            .filter_map(|m| m.values.first())
-            .sum()
-    };
-    let qlabel = |name: &str, raw: f64, adj: f64| {
-        if adj != raw.round() { format!("{name}: {raw} (Q20: {adj})") } else { format!("{name}: {raw}") }
-    };
-
-    for (key, v) in &item.props {
-        let name = PROP_LABELS.iter().find(|(k, _)| k == key).map_or(*key, |(_, l)| *l);
-        let adj = match *key {
-            "ar" => q20(*v, local_inc("Armour")),
-            "ev" => q20(*v, local_inc("Evasion")),
-            "es" => q20(*v, local_inc("Energy Shield")),
-            _ => *v,
-        };
-        filters.push(f(format!("prop:{key}"), qlabel(name, *v, adj), "property", false, Bounds::at_least(adj)));
-    }
-
-    if let Some(w) = item.weapon.as_ref().filter(|w| w.aps > 0.0) {
-        let pdps_raw = (w.phys * w.aps).round();
-        let pdps = q20(w.phys, local_inc("Physical Damage")) * w.aps;
-        let pdps = pdps.round();
-        let edps = (w.ele * w.aps).round();
-        let cdps = (w.chaos * w.aps).round();
-        let dps = pdps + edps + cdps;
-        if w.phys > 0.0 {
-            filters.push(f("prop:pdps".into(), qlabel("Physical DPS", pdps_raw, pdps), "weapon", true, Bounds::at_least(pdps)));
-        }
-        if w.ele > 0.0 {
-            filters.push(f("prop:edps".into(), format!("Elemental DPS: {edps}"), "weapon", edps > pdps, Bounds::at_least(edps)));
-        }
-        filters.push(f("prop:dps".into(), format!("Total DPS: {dps}"), "weapon", false, Bounds::at_least(dps)));
-        filters.push(f("prop:aps".into(), format!("Attacks per Second: {:.2}", w.aps), "weapon", false, Bounds::at_least(w.aps)));
-        if w.crit > 0.0 {
-            filters.push(f("prop:crit".into(), format!("Critical Chance: {:.2}%", w.crit), "weapon", false, Bounds::at_least(w.crit)));
-        }
-    }
-    if let Some(l) = item.gem_level {
-        filters.push(f("misc:gem_level".into(), format!("Gem Level: {l}"), "property", true, Bounds::at_least(l as f64)));
-    }
-    if let (Some(q), true) = (item.quality, item.rarity == Rarity::Gem) {
-        filters.push(f("misc:quality".into(), format!("Quality: {q}%"), "property", false, Bounds::at_least(q as f64)));
-    }
-    if let (Some(l), false) = (item.item_level, matches!(item.rarity, Rarity::Gem | Rarity::Currency)) {
-        filters.push(f("misc:ilvl".into(), format!("Item Level: {l}"), "property", false, Bounds::at_least(l as f64)));
-    }
-
-    // Sockets: links set a PoE 1 item's price (5- and 6-links); PoE 2 has rune sockets instead.
-    let unique = item.rarity == Rarity::Unique;
-    match (cfg.game, item.socket_count()) {
-        (_, 0) => {}
-        (Game::Poe1, n) => {
-            let links = item.max_links();
-            if links >= 2 {
-                filters.push(f("socket:links".into(), format!("Links: {links}"), "socket", links >= 5, Bounds::at_least(links as f64)));
-            }
-            filters.push(f("socket:sockets".into(), format!("Sockets: {n}"), "socket", false, Bounds::at_least(n as f64)));
-        }
-        (Game::Poe2, n) => {
-            filters.push(f("prop:rune_sockets".into(), format!("Rune Sockets: {n}"), "socket", false, Bounds::at_least(n as f64)));
-        }
-    }
-    // PoE 1 influences are pseudo stats on the trade site.
-    if cfg.game == Game::Poe1 {
-        for inf in &item.influences {
-            let id = format!("pseudo.pseudo_has_{inf}_influence");
-            if !d.stats.values().flatten().any(|(i, _)| *i == id) {
-                log::info!("no trade stat {id}");
-                continue;
-            }
-            let mut name = inf.to_string();
-            name[..1].make_ascii_uppercase();
-            filters.push(f(id, format!("{name} influence"), "influence", !unique, Bounds::ANY));
-        }
-    }
-    // Maps and waystones are priced by tier: their base ("Map (Tier 12)") names nothing else.
-    if let Some(t) = item.map.as_ref().and_then(|m| m.tier) {
-        let what = if item.class == "Waystones" { "Waystone" } else { "Map" };
-        filters.push(f("map:map_tier".into(), format!("{what} Tier: {t}"), "property", true, Bounds::exactly(t as f64)));
-    }
-    for flag in item.flags.iter().filter(|k| flag_supported(cfg.game, k)) {
-        let label = FLAG_LABELS.iter().find(|(k, _)| k == flag).map_or(*flag, |(_, l)| *l);
-        filters.push(f(format!("flag:{flag}"), label.into(), "property", !unique && *flag != "veiled", Bounds::ANY));
-    }
-
-    let tolerance = cfg.trade.stat_tolerance;
-    let mut stats = Vec::new();
-    // Index into `item.mods` for each entry of `stats`.
-    let mut stat_mods = Vec::new();
-    for (mi, m) in item.mods.iter().enumerate() {
-        // PoE 2's trade data drops the leading "+" ("# to maximum Mana"); PoE 1 keeps it, so the
-        // fallback is PoE 2-only to avoid matching a different PoE 1 stat.
-        let group = m.kind.trade_type().to_string();
-        let ids = d.stats.get(&(group.clone(), m.template.clone())).or_else(|| {
-            (cfg.game == Game::Poe2)
-                .then(|| d.stats.get(&(group.clone(), m.template.replace("+#", "#"))))
-                .flatten()
-        });
-        // Option stats are listed with their numbers ("Added Small Passive Skills grant: 12%
-        // increased Fire Damage"), so match the mod's own text.
-        let by_text = ids.is_none();
-        let ids = ids.or_else(|| d.stats.get(&(group, m.text.clone())));
-        let Some(ids) = ids else {
-            log::info!("no trade stat for {} mod: {:?}", m.kind.trade_type(), m.template);
-            continue;
-        };
-        let id = ids.iter().find(|(_, l)| *l == item.has_local_props).unwrap_or(&ids[0]).0.clone();
-        // A stat matched by its full text has nothing left to compare ("1 Added Passive Skill is …").
-        let avg = |v: &mut dyn Iterator<Item = f64>, n: usize| v.sum::<f64>() / n as f64;
-        // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
-        let tier_min = (cfg.trade.min_from_tier && !by_text && m.ranges.len() == m.values.len() && !m.ranges.is_empty())
-            .then(|| avg(&mut m.ranges.iter().map(|r| r.0), m.ranges.len()).floor());
-        let rolled = if m.values.is_empty() || by_text {
-            Bounds::ANY
-        } else {
-            span(avg(&mut m.values.iter().copied(), m.values.len()), tolerance)
-        };
-        let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
-        let important = IMPORTANT.iter().any(|k| m.template.contains(k));
-        let mut filter = f(id, m.text.clone(), m.kind.trade_type(), important, bounds);
-        filter.tier = m.tier;
-        filter.range = (!m.ranges.is_empty()).then(|| {
-            m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", ")
-        });
-        stats.push(filter);
-        stat_mods.push(mi);
-    }
-    // Few mods: search them all. Uniques: search by name, stats are opt-in for roll checks.
-    if stats.len() <= 3 {
-        stats.iter_mut().for_each(|s| s.enabled = true);
-    }
-    // Cluster jewels are priced by their enchant (passive count and type) and notables.
-    if item_category(item) == Some("jewel.cluster") {
-        for (s, mi) in stats.iter_mut().zip(&stat_mods) {
-            let m = &item.mods[*mi];
-            if m.kind == ModKind::Enchant || m.text.starts_with("1 Added Passive Skill is ") {
-                s.enabled = true;
-            }
-        }
-    }
-    if item.rarity == Rarity::Unique {
-        stats.iter_mut().for_each(|s| s.enabled = false);
-    }
-
-    // Totals over related mods. On armour and jewellery the elemental resistance and life totals
-    // replace their mods by default; the mods stay listed, unticked, for an exact search.
-    let gear = item_category(item).is_some_and(|c| c.starts_with("armour.") || c.starts_with("accessory."));
-    for t in pseudo::totals(cfg.game, &item.mods, item.has_local_props) {
-        let known = d.stats.get(&("pseudo".to_string(), t.pseudo.text.to_string()));
-        if !known.is_some_and(|ids| ids.iter().any(|(id, _)| id == t.pseudo.id)) {
-            log::info!("no {} trade stat {}", cfg.game.short(), t.pseudo.id);
-            continue;
-        }
-        let on = gear
-            && item.rarity != Rarity::Unique
-            && matches!(t.pseudo.id, "pseudo.pseudo_total_elemental_resistance" | "pseudo.pseudo_total_life");
-        if on {
-            for (s, mi) in stats.iter_mut().zip(&stat_mods) {
-                if t.covers(&item.mods[*mi]) {
-                    s.enabled = false;
-                }
-            }
-        }
-        filters.push(f(t.pseudo.id.to_string(), t.label(), "pseudo", on, span(t.value, tolerance)));
-    }
-    filters.extend(stats);
-
-    Ok(Spec {
-        game: cfg.game,
-        league: cfg.league().to_string(),
-        online: cfg.trade.status != "any",
-        name: (item.rarity == Rarity::Unique).then(|| item.name.clone()).flatten(),
-        // A map's base is only its tier, which the map tier filter covers.
-        base: if item.map.is_some() { None } else { base },
-        // Rares are about their mods, not the exact base: search the whole category by
-        // default (like Awakened PoE Trade); exact base stays one click away. Maps always
-        // search their category.
-        use_base: item.map.is_none() && !(item.rarity == Rarity::Rare && item_category(item).is_some()),
-        category: item_category(item).map(str::to_string),
-        corrupted: item.corrupted,
-        // A corrupted unique or gem is priced apart from a clean one; for anything else it
-        // rarely matters, so either is searched until you pick one.
-        search_corrupted: if matches!(item.rarity, Rarity::Unique | Rarity::Gem) {
-            CorruptedSearch::matching(item.corrupted)
-        } else {
-            CorruptedSearch::Any
-        },
-        class: item.class.clone(),
-        item_level: item.item_level,
-        filters,
-        suggest_price: !matches!(item.rarity, Rarity::Currency | Rarity::DivinationCard | Rarity::Gem),
-    })
+    Ok(default_search(item, d, cfg))
 }
 
 /// Whole numbers go out as integers: some filters (links, sockets) reject `6.0`.
-/// `50` for whole numbers, `1.5` otherwise.
-fn num_text(x: f64) -> String {
-    if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }
-}
-
 fn num(x: f64) -> Value {
     if x.fract() == 0.0 && x.abs() < 1e15 { json!(x as i64) } else { json!(x) }
 }
@@ -697,26 +332,26 @@ fn build_query(spec: &Spec) -> Value {
     }
     let mut stats = Vec::new();
     for f in spec.filters.iter().filter(|f| f.enabled) {
-        if let Some(k) = f.id.strip_prefix("prop:") {
-            let g = match (k, spec.game) {
-                ("pdps" | "edps" | "dps" | "aps" | "crit", Game::Poe1) => "weapon_filters",
-                _ => def_group,
-            };
-            put(g, k, range(f));
-        } else if let Some(k) = f.id.strip_prefix("misc:") {
-            let g = if k == "gem_level" { "misc_filters" } else { lvl_group };
-            put(g, k, range(f));
-        } else if let Some(k) = f.id.strip_prefix("map:") {
-            put("map_filters", k, range(f));
-        } else if let Some(k) = f.id.strip_prefix("socket:") {
-            put("socket_filters", k, range(f));
-        } else if let Some(k) = f.id.strip_prefix("flag:") {
-            put("misc_filters", k, json!({ "option": "true" }));
-        } else if let Some((id, opt)) = f.id.split_once('|') {
-            let opt = opt.parse::<i64>().map_or_else(|_| json!(opt), |n| json!(n));
-            stats.push(json!({ "id": id, "value": { "option": opt } }));
-        } else {
-            stats.push(json!({ "id": f.id, "value": range(f) }));
+        match &f.id {
+            FilterId::Item(ItemFilter::Property, k) => {
+                let g = match (k.as_str(), spec.game) {
+                    ("pdps" | "edps" | "dps" | "aps" | "crit", Game::Poe1) => "weapon_filters",
+                    _ => def_group,
+                };
+                put(g, k, range(f));
+            }
+            FilterId::Item(ItemFilter::Misc, k) => {
+                let g = if k == "gem_level" { "misc_filters" } else { lvl_group };
+                put(g, k, range(f));
+            }
+            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, range(f)),
+            FilterId::Item(ItemFilter::Socket, k) => put("socket_filters", k, range(f)),
+            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, json!({ "option": "true" })),
+            FilterId::StatOption { stat, option } => {
+                let option = option.parse::<i64>().map_or_else(|_| json!(option), |n| json!(n));
+                stats.push(json!({ "id": stat, "value": { "option": option } }));
+            }
+            FilterId::Stat(stat) => stats.push(json!({ "id": stat, "value": range(f) })),
         }
     }
     if !groups.is_empty() {
@@ -801,7 +436,7 @@ mod tests {
 
     #[test]
     fn advanced_text_shows_tiers_and_can_set_minimum_from_tier() {
-        let sample = include_str!("../dev/sceptre-poe2.txt");
+        let sample = include_str!("../../dev/sceptre-poe2.txt");
         let s = spec_for(sample, Game::Poe2);
         let dmg = filter(&s, "increased Damage");
         assert_eq!((dmg.tier, dmg.range.as_deref()), (Some(4), Some("65–74")));
@@ -817,25 +452,12 @@ mod tests {
     }
 
     #[test]
-    fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
-        assert_eq!(span(74.0, 10), Bounds { min: Some(66.0), max: Some(82.0) });
-        assert_eq!(span(5.0, 10), Bounds { min: Some(4.0), max: Some(6.0) }, "small rolls still get a span");
-        assert_eq!(span(50.0, 10), Bounds { min: Some(45.0), max: Some(55.0) }, "exact products stay exact");
-        assert_eq!(span(100.0, 10), Bounds { min: Some(90.0), max: Some(110.0) });
-        assert_eq!(span(90.0, 30), Bounds { min: Some(63.0), max: Some(117.0) });
-        assert_eq!(span(52.0, 0), Bounds { min: Some(52.0), max: Some(52.0) }, "no tolerance: the exact roll");
-        assert_eq!(span(0.0, 10), Bounds::ANY);
-        assert_eq!(span(-12.0, 10), Bounds::ANY, "nothing to bound");
-        assert_eq!(span(10.0, 150), Bounds { min: Some(0.0), max: Some(25.0) }, "a tolerance over 100% stops at zero");
-    }
-
-    #[test]
     fn corrupted_is_searched_as_any_no_or_yes() {
-        let unique = spec_for(include_str!("../dev/unique.txt"), Game::Poe1);
+        let unique = spec_for(include_str!("../../dev/unique.txt"), Game::Poe1);
         assert_eq!(unique.search_corrupted, CorruptedSearch::No, "a clean unique: clean ones only");
-        let corrupted = include_str!("../dev/unique.txt").trim_end().to_string() + "\n--------\nCorrupted\n";
+        let corrupted = include_str!("../../dev/unique.txt").trim_end().to_string() + "\n--------\nCorrupted\n";
         assert_eq!(spec_for(&corrupted, Game::Poe1).search_corrupted, CorruptedSearch::Yes, "a corrupted unique: corrupted ones only");
-        let mut rare = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
+        let mut rare = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         assert_eq!(rare.search_corrupted, CorruptedSearch::Any, "rares: either");
 
         let option = |s: &Spec| build_query(s)["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"].clone();
@@ -861,9 +483,9 @@ mod tests {
     #[test]
     fn maps_and_waystones_search_their_category_by_tier() {
         for (sample, game, cat, label, tier) in [
-            (include_str!("../dev/map.txt"), Game::Poe1, "map", "Map Tier: 12", 12.0),
-            (include_str!("../dev/waystone-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
-            (include_str!("../dev/waystone-magic-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
+            (include_str!("../../dev/map.txt"), Game::Poe1, "map", "Map Tier: 12", 12.0),
+            (include_str!("../../dev/waystone-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
+            (include_str!("../../dev/waystone-magic-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
         ] {
             let s = spec_for(sample, game);
             assert_eq!((s.base.as_deref(), s.use_base), (None, false), "{label}: the base names only the tier");
@@ -878,7 +500,7 @@ mod tests {
 
     #[test]
     fn rare_boots_get_category_and_sensible_defaults() {
-        let s = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         assert_eq!(s.category.as_deref(), Some("armour.boots"));
         assert!(!s.use_base, "rares search the whole category, not the exact base");
         for on in ["total maximum Life", "total Elemental Resistance", "Movement Speed"] {
@@ -893,21 +515,21 @@ mod tests {
         assert_eq!(bounds("total Elemental Resistance"), (Some(44.0), Some(66.0)));
     }
 
-    fn pseudos(s: &Spec) -> Vec<(&str, &str, bool)> {
+    fn pseudos(s: &Spec) -> Vec<(String, &str, bool)> {
         s.filters
             .iter()
             .filter(|f| f.tag == "pseudo")
-            .map(|f| (f.id.as_str(), f.label.as_str(), f.enabled))
+            .map(|f| (f.id.to_string(), f.label.as_str(), f.enabled))
             .collect()
     }
 
     #[test]
     fn poe1_ring_searches_totals() {
-        let s = spec_for(include_str!("../dev/ring.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/ring.txt"), Game::Poe1);
         assert_eq!(pseudos(&s), vec![
-            ("pseudo.pseudo_total_elemental_resistance", "+90% total Elemental Resistance", true),
-            ("pseudo.pseudo_total_life", "+58 total maximum Life", true),
-            ("pseudo.pseudo_total_resistance", "+107% total Resistance", false),
+            ("pseudo.pseudo_total_elemental_resistance".to_string(), "+90% total Elemental Resistance", true),
+            ("pseudo.pseudo_total_life".to_string(), "+58 total maximum Life", true),
+            ("pseudo.pseudo_total_resistance".to_string(), "+107% total Resistance", false),
         ]);
         assert!(filter(&s, "Chaos Resistance").enabled, "chaos isn't part of the elemental total");
         assert!(!filter(&s, "Fire Resistance").enabled, "implicits add to the total too");
@@ -921,11 +543,11 @@ mod tests {
 
     #[test]
     fn poe2_ring_searches_poe2_totals() {
-        let s = spec_for(include_str!("../dev/ring-poe2.txt"), Game::Poe2);
+        let s = spec_for(include_str!("../../dev/ring-poe2.txt"), Game::Poe2);
         assert_eq!(pseudos(&s), vec![
-            ("pseudo.pseudo_total_elemental_resistance", "+88% total Elemental Resistance", true),
-            ("pseudo.pseudo_total_life", "+61 total maximum Life", true),
-            ("pseudo.pseudo_total_attributes", "+32 total to Attributes", false),
+            ("pseudo.pseudo_total_elemental_resistance".to_string(), "+88% total Elemental Resistance", true),
+            ("pseudo.pseudo_total_life".to_string(), "+61 total maximum Life", true),
+            ("pseudo.pseudo_total_attributes".to_string(), "+32 total to Attributes", false),
         ]);
         assert_eq!(filter(&s, "total Elemental").min, Some(70.0));
         assert!(!filter(&s, "all Elemental Resistances").enabled);
@@ -933,22 +555,22 @@ mod tests {
 
     #[test]
     fn pseudos_start_unchecked_off_armour_and_jewellery() {
-        let s = spec_for(include_str!("../dev/sceptre-poe2.txt"), Game::Poe2);
-        assert_eq!(pseudos(&s), vec![("pseudo.pseudo_total_mana", "+13 total maximum Mana", false)]);
+        let s = spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2);
+        assert_eq!(pseudos(&s), vec![("pseudo.pseudo_total_mana".to_string(), "+13 total maximum Mana", false)]);
     }
 
     #[test]
     fn defences_are_compared_at_20_quality() {
-        let s = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
-        let ev = s.filters.iter().find(|f| f.id == "prop:ev").expect("evasion filter");
+        let s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        let ev = s.filters.iter().find(|f| f.id == FilterId::from("prop:ev")).expect("evasion filter");
         assert_eq!(ev.label, "Evasion Rating: 260 (Q20: 312)");
         assert_eq!(ev.min, Some(312.0));
     }
 
     #[test]
     fn weapon_dps_filters() {
-        let s = spec_for(include_str!("../dev/axe.txt"), Game::Poe1);
-        let by_id = |id: &str| s.filters.iter().find(|f| f.id == id).unwrap_or_else(|| panic!("no {id}"));
+        let s = spec_for(include_str!("../../dev/axe.txt"), Game::Poe1);
+        let by_id = |id: &str| s.filters.iter().find(|f| f.id == FilterId::from(id)).unwrap_or_else(|| panic!("no {id}"));
         // 120-200 phys at 1.32 APS, 8% quality and 112% increased local physical damage:
         // 211 now, 223 at 20% quality.
         assert_eq!(by_id("prop:pdps").label, "Physical DPS: 211 (Q20: 223)");
@@ -960,17 +582,17 @@ mod tests {
 
     #[test]
     fn poe2_matches_stats_listed_without_plus() {
-        let s = spec_for(include_str!("../dev/sceptre-poe2.txt"), Game::Poe2);
+        let s = spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2);
         // The PoE 2 trade data says "# to maximum Mana"; the item says "+13 to maximum Mana".
-        assert!(filter(&s, "+13 to maximum Mana").id.starts_with("explicit."));
-        assert!(filter(&s, "Spirit").id.starts_with("desecrated."), "desecrated mods keep their group");
+        assert!(filter(&s, "+13 to maximum Mana").id.to_string().starts_with("explicit."));
+        assert!(filter(&s, "Spirit").id.to_string().starts_with("desecrated."), "desecrated mods keep their group");
         assert!(!s.filters.iter().any(|f| f.label.contains("Onslaught")), "unknown stats are skipped");
     }
 
     #[test]
     fn query_filter_groups_differ_per_game() {
-        let mut s = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
-        for f in s.filters.iter_mut().filter(|f| f.id == "prop:ev" || f.id == "misc:ilvl") {
+        let mut s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        for f in s.filters.iter_mut().filter(|f| f.id == FilterId::from("prop:ev") || f.id == FilterId::from("misc:ilvl")) {
             f.enabled = true;
         }
         let q = build_query(&s);
@@ -990,7 +612,7 @@ mod tests {
 
     #[test]
     fn query_uses_exact_base_when_asked() {
-        let mut s = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
+        let mut s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         s.use_base = true;
         let q = build_query(&s);
         assert_eq!(q["query"]["type"], "Slink Boots");
@@ -1001,17 +623,17 @@ mod tests {
     fn magic_items_resolve_to_their_base() {
         let magic = parse("Item Class: Boots\nRarity: Magic\nFleet Slink Boots of the Fox\n--------\n").unwrap();
         assert_eq!(block(base_type(&magic, &cfg(Game::Poe1))).as_deref(), Some("Slink Boots"));
-        let rare = parse(include_str!("../dev/boots.txt")).unwrap();
+        let rare = parse(include_str!("../../dev/boots.txt")).unwrap();
         assert_eq!(block(base_type(&rare, &cfg(Game::Poe1))).as_deref(), Some("Slink Boots"));
     }
 
     fn by_id<'a>(s: &'a Spec, id: &str) -> &'a Filter {
-        s.filters.iter().find(|f| f.id == id).unwrap_or_else(|| panic!("no {id} in {:?}", s.filters))
+        s.filters.iter().find(|f| f.id == FilterId::from(id)).unwrap_or_else(|| panic!("no {id} in {:?}", s.filters))
     }
 
     #[test]
     fn six_links_are_searched() {
-        let s = spec_for(include_str!("../dev/sixlink.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/sixlink.txt"), Game::Poe1);
         let links = by_id(&s, "socket:links");
         assert_eq!((links.label.as_str(), links.min, links.enabled), ("Links: 6", Some(6.0), true));
         assert!(!by_id(&s, "socket:sockets").enabled);
@@ -1022,7 +644,7 @@ mod tests {
 
     #[test]
     fn influences_and_special_items_are_searched() {
-        let s = spec_for(include_str!("../dev/influenced.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/influenced.txt"), Game::Poe1);
         assert!(by_id(&s, "pseudo.pseudo_has_hunter_influence").enabled);
         assert!(by_id(&s, "pseudo.pseudo_has_redeemer_influence").enabled);
         assert!(by_id(&s, "flag:fractured_item").enabled);
@@ -1033,23 +655,23 @@ mod tests {
             q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
         assert!(ids.contains(&"pseudo.pseudo_has_hunter_influence"));
         // The same lines in a PoE 2 item: no influences there, and only the flags PoE 2 has.
-        let s2 = spec_for(include_str!("../dev/influenced.txt"), Game::Poe2);
+        let s2 = spec_for(include_str!("../../dev/influenced.txt"), Game::Poe2);
         assert!(!s2.filters.iter().any(|f| f.tag == "influence"));
-        assert!(s2.filters.iter().any(|f| f.id == "flag:fractured_item"));
+        assert!(s2.filters.iter().any(|f| f.id == FilterId::from("flag:fractured_item")));
         let synth = parse("Item Class: Rings\nRarity: Rare\nX\nSynthesised Opal Ring\n--------\nSynthesised Item\n").unwrap();
         let s2 = block(prepare(&synth, &cfg(Game::Poe2))).unwrap();
-        assert!(!s2.filters.iter().any(|f| f.id == "flag:synthesised_item"), "PoE 2 has no synthesised items");
+        assert!(!s2.filters.iter().any(|f| f.id == FilterId::from("flag:synthesised_item")), "PoE 2 has no synthesised items");
     }
 
     #[test]
     fn cluster_jewels_search_enchant_and_notables() {
-        let s = spec_for(include_str!("../dev/cluster.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/cluster.txt"), Game::Poe1);
         assert_eq!(s.category.as_deref(), Some("jewel.cluster"));
         for on in ["Adds 8 Passive Skills", "12% increased Fire Damage", "Prismatic Heart", "Burning Bright"] {
             assert!(filter(&s, on).enabled, "{on} should be ticked");
         }
         let small = filter(&s, "Added Small Passive Skills grant");
-        assert_eq!((small.id.as_str(), small.min), ("enchant.stat_3948993189|13", None));
+        assert_eq!((small.id.to_string().as_str(), small.min), ("enchant.stat_3948993189|13", None));
         assert_eq!(filter(&s, "Prismatic Heart").min, None, "notables have no value to compare");
         let q = build_query(&s);
         let stats = q["query"]["stats"][0]["filters"].as_array().unwrap();
@@ -1059,26 +681,19 @@ mod tests {
 
     #[test]
     fn poe2_rune_sockets() {
-        let s = spec_for(include_str!("../dev/runes-poe2.txt"), Game::Poe2);
+        let s = spec_for(include_str!("../../dev/runes-poe2.txt"), Game::Poe2);
         let rs = by_id(&s, "prop:rune_sockets");
         assert_eq!((rs.label.as_str(), rs.min, rs.enabled), ("Rune Sockets: 2", Some(2.0), false));
-        assert!(!s.filters.iter().any(|f| f.id.starts_with("socket:")), "no PoE 1 socket filters");
+        assert!(!s.filters.iter().any(|f| matches!(f.id, FilterId::Item(ItemFilter::Socket, _))), "no PoE 1 socket filters");
         assert!(s.filters.iter().any(|f| f.tag == "rune"), "socketed runes are their own mods");
         let mut s = s;
-        s.filters.iter_mut().for_each(|f| f.enabled = f.id == "prop:rune_sockets");
+        s.filters.iter_mut().for_each(|f| f.enabled = f.id == FilterId::from("prop:rune_sockets"));
         assert_eq!(build_query(&s)["query"]["filters"]["equipment_filters"]["filters"]["rune_sockets"]["min"], 2.0);
     }
 
     #[test]
-    fn category_table() {
-        assert_eq!(category("Quarterstaves"), Some("weapon.warstaff"));
-        assert_eq!(category("Boots"), Some("armour.boots"));
-        assert_eq!(category("Stackable Currency"), None);
-    }
-
-    #[test]
     fn search_fetches_listings_in_chunks_of_ten() {
-        let s = spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         let r = block(search(&s, &cfg(Game::Poe1))).unwrap();
         assert_eq!(r.total, 13);
         assert_eq!(r.listings.len(), 13, "10 + 3 ids over two fetches");
@@ -1093,10 +708,10 @@ mod tests {
 
     #[test]
     fn only_items_priced_by_their_listings_get_a_suggestion() {
-        assert!(spec_for(include_str!("../dev/boots.txt"), Game::Poe1).suggest_price);
-        assert!(spec_for(include_str!("../dev/waystone-poe2.txt"), Game::Poe2).suggest_price);
-        assert!(!spec_for(include_str!("../dev/divine.txt"), Game::Poe1).suggest_price);
-        assert!(!spec_for(include_str!("../dev/chaos-poe2.txt"), Game::Poe2).suggest_price);
+        assert!(spec_for(include_str!("../../dev/boots.txt"), Game::Poe1).suggest_price);
+        assert!(spec_for(include_str!("../../dev/waystone-poe2.txt"), Game::Poe2).suggest_price);
+        assert!(!spec_for(include_str!("../../dev/divine.txt"), Game::Poe1).suggest_price);
+        assert!(!spec_for(include_str!("../../dev/chaos-poe2.txt"), Game::Poe2).suggest_price);
     }
 
     #[test]

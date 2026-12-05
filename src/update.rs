@@ -7,6 +7,7 @@
 //! `LOOTINGGLASS_MOCK_UPDATE=1` to make it report a newer version (for UI work and snapshots).
 
 use crate::bridge::{q, ui};
+use crate::config::Config;
 use crate::http;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
@@ -256,9 +257,9 @@ pub async fn run() {
     tokio::time::sleep(Duration::from_secs(delay)).await;
     let mut announced: Option<String> = None;
     loop {
-        let checked = if crate::config().updates.check { Some(check().await) } else { None };
+        let checked = if Config::current().updates.check { Some(check().await) } else { None };
         if let Some(Checked::Available(v)) = &checked
-            && should_announce(v, announced.as_deref(), crate::config().updates.check)
+            && should_announce(v, announced.as_deref(), Config::current().updates.check)
         {
             crate::platform::notify(
                 &format!("Looting Glass {v} is available"),
@@ -291,7 +292,7 @@ fn next_check(last: Option<&Checked>) -> Duration {
 /// Ask GitHub for the latest release and publish the result to QML and the tray.
 pub async fn check() -> Checked {
     status("Checking for updates…", true);
-    let res = latest(&crate::config().user_agent()).await;
+    let res = latest(&Config::current().user_agent()).await;
     let checked = q(chrono::Local::now().format("%Y-%m-%d %H:%M").to_string());
     ui(move |b| b.set_last_checked(checked));
     let rel = match res {
@@ -359,7 +360,7 @@ async fn try_install() -> Result<()> {
     let (asset_url, sha_url) = (url(&name)?, url(&format!("{name}.sha256"))?);
 
     status(format!("Downloading {name}…"), true);
-    let ua = crate::config().user_agent();
+    let ua = Config::current().user_agent();
     let get = |u: String| {
         let ua = ua.clone();
         async move {
