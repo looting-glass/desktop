@@ -158,10 +158,11 @@ your deadly mods. Everything it highlights is safe to run, without checking maps
 The search names each deadly mod by the shortest part of its text that's nowhere else on a safe
 map: not in another mod, a base name or the lines every map shows. A part can still turn up in a
 rare map's random name; that safe map then just isn't highlighted, and a deadly one never is.
+Unidentified maps are never highlighted either: their mods are hidden until you identify them.
 
-Both games take 250 characters at most. When your deadly mods don't all fit, when one has no words of its own (its whole text
-is part of another mod's), or when a mark isn't a mod the game knows (a typo in a pasted line),
-Looting Glass says which ones the search leaves out.
+Both games take 250 characters at most. When your deadly mods don't all fit, when one has no words
+of its own (its whole text is part of another mod's), or when a mark isn't a mod the game knows (a
+typo in a pasted line), Looting Glass says which ones the search leaves out.
 
 ![Map check: a map's mods with deadly and annoying ones marked](screenshots/map-check.png)
 

@@ -92,7 +92,6 @@ fn replace_task(slot: &Mutex<Option<tokio::task::AbortHandle>>, task: Option<tok
     }
 }
 
-
 pub fn config() -> Config {
     CONFIG.lock().unwrap().clone()
 }

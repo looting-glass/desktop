@@ -513,6 +513,8 @@ mod tests {
         let c = c.migrate_map_marks();
         assert_eq!(c.poe1.map_check.deadly, vec!["Monsters reflect #% of Elemental Damage"]);
         assert!(!c.map_check.enabled, "the switch stays where it was");
+        let saved: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
+        assert!(saved.map_check.old_marks.is_empty(), "[map_check] marks aren't written back");
         // 0.8.0 kept them per game, in [poe1.map_mods] and [poe2.map_mods].
         let c: Config = toml::from_str("[poe1.map_mods]\ndeadly = [\"x\"]\n[poe2.map_mods]\nannoying = [\"y\"]\n").unwrap();
         let c = c.migrate_map_marks();

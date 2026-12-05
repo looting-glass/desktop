@@ -16,6 +16,9 @@ pub fn limit(game: Game) -> usize {
     }
 }
 
+/// The part that excludes unidentified maps: their "Unidentified" line.
+const UNIDENTIFIED: &str = "unid";
+
 /// Shorter parts match too many rare maps' names.
 const MIN_PART: usize = 3;
 
@@ -63,6 +66,11 @@ const HOW_TO: &str = "Paste it into the stash or vendor search (Ctrl+F): it high
 const WHY_LEFT_OUT: &str = "There's no room for it, it has no words of its own, or it isn't a mod the game knows";
 
 impl StashSearch {
+    /// The search for no deadly mods: nothing to search for, nothing left out.
+    pub fn none() -> StashSearch {
+        StashSearch { text: String::new(), left_out: Vec::new() }
+    }
+
     /// What to do with the search, and what it leaves out.
     pub fn notice(&self) -> String {
         let left_out = self.left_out.join(", ");
@@ -91,19 +99,30 @@ pub fn stash_search(deadly: &[String], mods: &[impl AsRef<str>], names: &[impl A
         .chain(MAP_LINES.iter().map(|l| l.to_lowercase()))
         .collect::<Vec<_>>()
         .join("\n");
-    let mut parts: Vec<String> = Vec::new();
+    // Unidentified maps hide their mods, so no deadly mod's part can rule them out: they're excluded
+    // whenever anything is ("Unidentified" is in MAP_LINES, so no mod's part is "unid").
+    let mut parts: Vec<String> = vec![UNIDENTIFIED.to_string()];
     let mut left_out = Vec::new();
     for (template, lower) in deadly.iter().zip(&deadly_lower) {
         // A mark the game doesn't know would get a part no real map has, and leave deadly ones lit.
-        let part = mods_lower.contains(lower).then(|| shortest_part(lower, &safe)).flatten();
+        let part = is_known(lower, &mods_lower).then(|| shortest_part(lower, &safe)).flatten();
         match part {
             Some(part) if parts.contains(&part) => {}
-            Some(part) if search_len(&parts) + part.len() + usize::from(!parts.is_empty()) <= limit => parts.push(part),
+            // The part and the `|` before it.
+            Some(part) if search_len(&parts) + 1 + part.len() <= limit => parts.push(part),
             _ => left_out.push(template.clone()),
         }
     }
-    let text = if parts.is_empty() { String::new() } else { format!("\"!{}\"", parts.join("|")) };
+    let text = if parts.len() == 1 { String::new() } else { format!("\"!{}\"", parts.join("|")) };
     StashSearch { text, left_out }
+}
+
+/// Whether `mod_text` (lower case) is one of the game's `mods`. The trade site words a "less" or
+/// "reduced" mod as its "more" or "increased" stat with a negative value: an item's "Players have
+/// 25% less Cooldown Recovery Rate" is the stat "Players have #% more Cooldown Recovery Rate".
+fn is_known(mod_text: &str, mods: &[String]) -> bool {
+    let as_stat = mod_text.replace(" less ", " more ").replace(" reduced ", " increased ");
+    mods.iter().any(|m| *m == mod_text || *m == as_stat)
 }
 
 /// How long the search for `parts` is: `"!a|b"` around them.
@@ -153,7 +172,7 @@ mod tests {
     fn one_deadly_mod_by_the_shortest_part_only_it_has() {
         // Every three letters of "players are cursed with" are in Enfeeble's curse, and "h t"
         // (wit-h t-emporal) is the first part nothing safe has.
-        assert_eq!(search(&["Players are Cursed with Temporal Chains"]), StashSearch { text: r#""!h t""#.into(), left_out: vec![] });
+        assert_eq!(search(&["Players are Cursed with Temporal Chains"]), StashSearch { text: r#""!unid|h t""#.into(), left_out: vec![] });
     }
 
     #[test]
@@ -164,14 +183,14 @@ mod tests {
     #[test]
     fn several_deadly_mods_in_one_search() {
         // "mon" is in Monsters, "mor" (more) in nothing safe: "or" in Corrupted is too short to count.
-        assert_eq!(search(&["Players are Cursed with Temporal Chains", "#% more Monster Life"]).text, r#""!h t|mor""#);
+        assert_eq!(search(&["Players are Cursed with Temporal Chains", "#% more Monster Life"]).text, r#""!unid|h t|mor""#);
     }
 
     #[test]
     fn mods_that_share_words_can_share_a_part() {
         // With both reflects deadly, "ref" is safe to exclude, and once is enough.
         let both = search(&["Monsters reflect #% of Elemental Damage", "Monsters reflect #% of Physical Damage"]);
-        assert_eq!(both.text, r#""!ref""#);
+        assert_eq!(both.text, r#""!unid|ref""#);
     }
 
     #[test]
@@ -179,7 +198,7 @@ mod tests {
         // "mp" (Te-mp-oral) is in no other mod, but in every Temple Map; "or" is in Corrupted.
         for deadly in MODS {
             let found = search(&[deadly]);
-            let part = found.text.trim_matches('"').trim_start_matches('!');
+            let part = found.text.trim_matches('"').trim_start_matches('!').trim_start_matches("unid|");
             assert!(part.len() >= MIN_PART, "{deadly}: {part:?}");
             for safe in MODS.iter().filter(|m| *m != deadly).chain(NAMES).chain(MAP_LINES) {
                 assert!(!safe.to_lowercase().contains(part), "{deadly}: {part} is in {safe}");
@@ -192,8 +211,26 @@ mod tests {
         // The game's search reads `+`, `(` and `.` as patterns; this mod has to go by its words.
         let mods = ["+#% Monster Elemental Resistances", "Monsters have #% increased Critical Hit Chance"];
         let found = stash_search(&marks(&["+#% Monster Elemental Resistances"]), &mods, NAMES, 250);
-        let part = found.text.trim_matches('"').trim_start_matches('!');
+        let part = found.text.trim_matches('"').trim_start_matches('!').trim_start_matches("unid|");
         assert!(!part.is_empty() && part.chars().all(|c| c.is_ascii_alphabetic() || c == ' '), "{}", found.text);
+    }
+
+    #[test]
+    fn unidentified_maps_are_never_highlighted() {
+        // Their mods are hidden, so no part of a deadly one can rule them out.
+        let found = search(&["#% more Monster Life"]);
+        assert!(found.text.starts_with(r#""!unid|"#), "{}", found.text);
+        assert_eq!(search(&[]).text, "", "no search, no exclusion");
+    }
+
+    #[test]
+    fn a_less_mod_is_known_by_its_more_stat() {
+        // The trade site has "more" stats and stores "less" as a negative value; the item says "less".
+        let mods = ["Players have #% more Cooldown Recovery Rate", "Monsters are Armoured"];
+        let found = stash_search(&marks(&["Players have #% less Cooldown Recovery Rate"]), &mods, NAMES, 250);
+        assert!(found.left_out.is_empty(), "{found:?}");
+        let part = found.text.trim_matches('"').trim_start_matches('!').trim_start_matches("unid|");
+        assert!(!"players have #% more cooldown recovery rate".contains(part), "a map with more cooldown recovery stays lit: {part}");
     }
 
     #[test]
@@ -205,10 +242,10 @@ mod tests {
     #[test]
     fn marks_past_the_limit_are_left_out() {
         let deadly = marks(&["Players are Cursed with Temporal Chains", "#% more Monster Life"]);
-        // `"!h t|mor"` is 10 characters; `"!h t"` is 6.
-        let found = stash_search(&deadly, MODS, NAMES, 9);
-        assert_eq!(found, StashSearch { text: r#""!h t""#.into(), left_out: marks(&["#% more Monster Life"]) });
-        assert!(stash_search(&deadly, MODS, NAMES, 10).left_out.is_empty(), "exactly the limit fits");
+        // `"!unid|h t|mor"` is 15 characters; `"!unid|h t"` is 11.
+        let found = stash_search(&deadly, MODS, NAMES, 14);
+        assert_eq!(found, StashSearch { text: r#""!unid|h t""#.into(), left_out: marks(&["#% more Monster Life"]) });
+        assert!(stash_search(&deadly, MODS, NAMES, 15).left_out.is_empty(), "exactly the limit fits");
     }
 
     #[test]
@@ -222,7 +259,7 @@ mod tests {
     fn notice_says_how_to_use_it_and_what_it_leaves_out() {
         assert_eq!(search(&[]).notice(), "Mark a mod as deadly to make a search.");
         assert_eq!(search(&["Players are Cursed with Temporal Chains"]).notice(), HOW_TO);
-        let short = stash_search(&marks(&["Players are Cursed with Temporal Chains", "#% more Monster Life"]), MODS, NAMES, 9);
+        let short = stash_search(&marks(&["Players are Cursed with Temporal Chains", "#% more Monster Life"]), MODS, NAMES, 14);
         assert_eq!(short.notice(), format!("{HOW_TO} Not in it: #% more Monster Life. {WHY_LEFT_OUT}."));
         assert_eq!(
             search(&["Monsters reflect #% of Chaos Damage"]).notice(),
