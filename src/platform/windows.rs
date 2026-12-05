@@ -14,10 +14,12 @@
 use super::{Copied, Platform, hotkey};
 use crate::Event;
 use crate::config::Game;
+use crate::game_paste::Paste;
 use crate::platform::GameWindow;
 use crate::shortcut_list::Scope;
 use anyhow::{Result, bail};
 use std::ffi::{CString, c_char};
+use std::future::Future;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -56,12 +58,15 @@ impl Platform for Windows {
     async fn init() {}
 
     async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
+        // SAFETY (the thread's body): `msg` is a plain struct, valid zeroed, that this thread owns
+        // and the message calls only write into; the other calls take only handles Windows gave
+        // us, or nothing.
         std::thread::Builder::new().name("hotkeys".into()).spawn(move || unsafe {
             let mut msg: MSG = std::mem::zeroed();
             // Create this thread's message queue before anyone posts WM_RELOAD to it.
             PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
             let _ = HOTKEY_THREAD.set(GetCurrentThreadId());
-            // SAFETY (this block): `on_foreground` matches WINEVENTPROC and lives as long as the
+            // SAFETY: `on_foreground` matches WINEVENTPROC and lives as long as the
             // program; out of context, its calls come through this thread's message loop below.
             let hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, std::ptr::null_mut(), Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
             if hook.is_null() {
@@ -88,17 +93,6 @@ impl Platform for Windows {
         Ok(())
     }
 
-    async fn reload_shortcuts() {
-        if let Some(&tid) = HOTKEY_THREAD.get() {
-            unsafe { PostThreadMessageW(tid, WM_RELOAD, 0, 0) };
-        }
-    }
-
-    /// Windows registers its own hotkeys, so there's no `lootingglass trigger` to hand them over.
-    fn trigger(_id: &str) -> Result<()> {
-        bail!("On Windows, set hotkeys in Looting Glass's Settings → Shortcuts instead.")
-    }
-
     /// Windows always works the same way: the app registers its own hotkeys and drives the game
     /// through the Win32 API.
     async fn desktop_info() -> super::DesktopInfo {
@@ -122,6 +116,10 @@ impl Platform for Windows {
         }
     }
 
+    async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
+        super::ShortcutCheck { id: id.into(), key, ..Default::default() }
+    }
+
     async fn set_shortcuts(_keys: &[(String, i32)]) -> anyhow::Result<()> {
         anyhow::bail!("Windows hotkeys are set in the settings fields")
     }
@@ -131,6 +129,21 @@ impl Platform for Windows {
     }
 
     async fn block_shortcuts(_on: bool) {}
+
+    /// Hotkeys are edited directly in the settings window on Windows.
+    async fn configure_shortcuts() {}
+
+    async fn reload_shortcuts() {
+        if let Some(&tid) = HOTKEY_THREAD.get() {
+            // SAFETY: posts a message with no pointers to our own hotkey thread, which handles it.
+            unsafe { PostThreadMessageW(tid, WM_RELOAD, 0, 0) };
+        }
+    }
+
+    /// Windows registers its own hotkeys, so there's no `lootingglass trigger` to hand them over.
+    fn trigger(_id: &str) -> Result<()> {
+        bail!("On Windows, set hotkeys in Looting Glass's Settings → Shortcuts instead.")
+    }
 
     /// A toast from the tray icon. Windows only tells us that *a* message was clicked, so a click
     /// sends the latest message's `on_click`.
@@ -142,30 +155,6 @@ impl Platform for Windows {
         let action = on_click.as_ref().and_then(tray_action).unwrap_or(NO_TRAY_ACTION);
         // SAFETY: both strings are NUL-terminated and live through the call; C++ copies them.
         unsafe { lootingglass_tray_notify(title.as_ptr(), body.as_ptr(), action) }
-    }
-
-    async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
-        super::ShortcutCheck { id: id.into(), key, ..Default::default() }
-    }
-
-    /// Hotkeys are edited directly in the settings window on Windows.
-    async fn configure_shortcuts() {}
-
-    /// The keys are pressed one at a time, once the game is in front.
-    async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
-    where
-        F: std::future::Future<Output = Result<crate::game_paste::Paste>>,
-    {
-        // The game's window once it has come to the front, or None.
-        let focus = || async {
-            let window = focus_game_window()?;
-            tokio::time::sleep(FOCUS_WAIT).await;
-            game_in_front().then_some(window)
-        };
-        super::paste::focused_paste(focus, paste_for, |crate::game_paste::Paste { text, steps }| {
-            super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
-        })
-        .await
     }
 
     async fn copy_item() -> Result<Copied> {
@@ -183,6 +172,23 @@ impl Platform for Windows {
             }
         }
         bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
+    }
+
+    /// The keys are pressed one at a time, once the game is in front.
+    async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
+    where
+        F: Future<Output = Result<Paste>>,
+    {
+        // The game's window once it has come to the front, or None.
+        let focus = || async {
+            let window = focus_game_window()?;
+            tokio::time::sleep(FOCUS_WAIT).await;
+            game_in_front().then_some(window)
+        };
+        super::paste::focused_paste(focus, paste_for, |Paste { text, steps }| {
+            super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
+        })
+        .await
     }
 
     async fn focus_game() {

@@ -1,5 +1,5 @@
 //! Platform layer: everything that talks to the desktop. The rest of the app (item parsing,
-//! trade/poe.ninja clients, Qt UI) is platform-independent and only calls the functions below.
+//! trade/poe.ninja clients, Qt UI) is platform-independent and only calls the `Platform` trait.
 //!
 //! Every backend implements `Platform`, so the compiler checks each against the same contract,
 //! and `Desktop` names this build's.

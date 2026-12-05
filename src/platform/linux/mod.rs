@@ -33,7 +33,6 @@ use std::sync::LazyLock;
 use std::time::Duration;
 use tokio::sync::OnceCell;
 
-
 /// Our app id, as the portals, kglobalaccel and the notification server know us.
 const APP_ID: &str = "dev.lootingglass.LootingGlass";
 
@@ -87,8 +86,49 @@ impl Platform for Linux {
         }
     }
 
-    async fn focus_game() {
-        selection().await.focus.focus_game().await;
+    async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
+        selection().await.shortcuts.run(tx).await
+    }
+
+    async fn desktop_info() -> DesktopInfo {
+        let desktop = desktop().await;
+        desktop.selection.describe(&desktop.name)
+    }
+
+    async fn shortcut_list() -> ShortcutList {
+        selection().await.shortcuts.list().await
+    }
+
+    async fn check_shortcut(id: &str, key: i32) -> ShortcutCheck {
+        selection().await.shortcuts.check(id, key).await
+    }
+
+    async fn set_shortcuts(keys: &[(String, i32)]) -> Result<()> {
+        selection().await.shortcuts.set(keys).await
+    }
+
+    async fn use_shortcut_file(path: &str) -> Result<()> {
+        selection().await.shortcuts.use_file(path).await
+    }
+
+    async fn block_shortcuts(on: bool) {
+        selection().await.shortcuts.block(on).await
+    }
+
+    async fn configure_shortcuts() {
+        selection().await.shortcuts.configure().await
+    }
+
+    async fn reload_shortcuts() {
+        selection().await.shortcuts.reload().await
+    }
+
+    fn trigger(id: &str) -> Result<()> {
+        shortcuts::trigger(id)
+    }
+
+    async fn notify(summary: &str, body: &str, on_click: Option<Event>) -> bool {
+        notify::show(summary, body, on_click).await
     }
 
     async fn copy_item() -> Result<Copied> {
@@ -129,49 +169,8 @@ impl Platform for Linux {
         .await
     }
 
-    async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
-        selection().await.shortcuts.run(tx).await
-    }
-
-    fn trigger(id: &str) -> Result<()> {
-        shortcuts::trigger(id)
-    }
-
-    async fn reload_shortcuts() {
-        selection().await.shortcuts.reload().await
-    }
-
-    async fn desktop_info() -> DesktopInfo {
-        let desktop = desktop().await;
-        desktop.selection.describe(&desktop.name)
-    }
-
-    async fn shortcut_list() -> ShortcutList {
-        selection().await.shortcuts.list().await
-    }
-
-    async fn set_shortcuts(keys: &[(String, i32)]) -> Result<()> {
-        selection().await.shortcuts.set(keys).await
-    }
-
-    async fn use_shortcut_file(path: &str) -> Result<()> {
-        selection().await.shortcuts.use_file(path).await
-    }
-
-    async fn check_shortcut(id: &str, key: i32) -> ShortcutCheck {
-        selection().await.shortcuts.check(id, key).await
-    }
-
-    async fn block_shortcuts(on: bool) {
-        selection().await.shortcuts.block(on).await
-    }
-
-    async fn configure_shortcuts() {
-        selection().await.shortcuts.configure().await
-    }
-
-    async fn notify(summary: &str, body: &str, on_click: Option<Event>) -> bool {
-        notify::show(summary, body, on_click).await
+    async fn focus_game() {
+        selection().await.focus.focus_game().await;
     }
 
     async fn spawn_tray(game: Game) {
