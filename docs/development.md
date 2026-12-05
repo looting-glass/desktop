@@ -140,8 +140,9 @@ python3 dev/exchange_names.py
 
 Everything outside `src/platform/` and the platform `#ifdef`s in `cpp/main.cpp` is
 platform-independent, and the QML uses only Qt Quick Controls (no KDE libraries) with bundled
-fallback icons. A new OS needs a module implementing the functions documented in
-`src/platform/mod.rs`; `src/platform/windows.rs` is the smallest example. New Linux desktops are
+fallback icons. A new OS needs a module implementing the `Platform` trait in
+`src/platform/mod.rs`, which the compiler checks; `src/platform/windows.rs` is the smallest
+example. New Linux desktops are
 covered by [Desktops](desktops.md).
 
 Windows code can't be built on Linux. To build any branch for both platforms, run the Build

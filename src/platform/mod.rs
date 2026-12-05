@@ -1,27 +1,66 @@
 //! Platform layer: everything that talks to the desktop. The rest of the app (item parsing,
 //! trade/poe.ninja clients, Qt UI) is platform-independent and only calls the functions below.
 //!
-//! Every backend must provide:
-//! - `async fn init()`                         — one-time setup (app registration, warm-ups)
-//! - `async fn run_shortcuts(Sender<Event>)`   — register global hotkeys, forward activations
-//! - `async fn desktop_info() -> DesktopInfo`  — how the app works with this desktop, for the settings window
-//! - `async fn shortcut_list() -> ShortcutList` — current bindings, for the settings window
-//! - `async fn check_shortcut(&str, i32)`      — a recorded key's text and who else uses it
-//! - `async fn set_shortcuts(&[(String, i32)])` — bind Qt key combinations (KDE, Hyprland; elsewhere an error)
-//! - `async fn use_shortcut_file(&str)`        — keep the binds in a file the desktop's config sources (Hyprland)
-//! - `async fn block_shortcuts(bool)`          — pause global shortcuts while recording keys
-//! - `async fn configure_shortcuts()`          — open the desktop's hotkey editor
-//! - `async fn reload_shortcuts()`             — config changed; register the shortcuts anew
-//! - `fn trigger(&str) -> Result<()>`          — `lootingglass trigger <id>`: hand a shortcut to the running instance
-//! - `async fn notify(&str, &str, Option<Event>) -> bool` — desktop notification (false: none shown)
-//! - `async fn copy_item() -> Result<Copied>`  — make the game copy the hovered item, return its text and window
-//! - `async fn paste_into_game(paste_for) -> Result<()>` — focus the game, paste what's given for its window
-//! - `async fn focus_game()`                   — give keyboard focus back to the game
-//! - `async fn spawn_tray(Game)` / `async fn set_tray_game(Game)` — system tray icon
-//! - `async fn set_tray_update(Option<String>)` — newer version for the tray menu ("Update to …")
+//! Every backend implements `Platform`, so the compiler checks each against the same contract,
+//! and `Desktop` names this build's.
 //!
 //! The overlay window itself is set up in `cpp/main.cpp` (layer-shell on Linux), as is the
 //! Windows tray icon (QSystemTrayIcon).
+
+use crate::Event;
+use crate::config::Game;
+use crate::game_paste::Paste;
+use anyhow::Result;
+use std::future::Future;
+
+/// What the app needs from the desktop.
+pub trait Platform {
+    /// One-time setup at start: app registration, warm-ups.
+    async fn init();
+    /// Register the global shortcuts and send their events to `tx` for as long as the app runs.
+    async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()>;
+    /// How the app works with this desktop, for the settings window.
+    async fn desktop_info() -> DesktopInfo;
+    /// The shortcuts and their keys, for the settings window.
+    async fn shortcut_list() -> ShortcutList;
+    /// How a recorded key combination (`key`, Qt's) reads and who else uses it, before it's
+    /// saved for shortcut `id`.
+    async fn check_shortcut(id: &str, key: i32) -> ShortcutCheck;
+    /// Bind each shortcut id in `keys` to its Qt key combination (0 = none), where the settings
+    /// window can (KDE, Hyprland, Windows); elsewhere an error.
+    async fn set_shortcuts(keys: &[(String, i32)]) -> Result<()>;
+    /// Keep the shortcuts' binds in a file at `path`, which the desktop's config sources
+    /// (Hyprland); elsewhere an error.
+    async fn use_shortcut_file(path: &str) -> Result<()>;
+    /// Pause the global shortcuts while the settings window records keys (`on`), or resume them.
+    async fn block_shortcuts(on: bool);
+    /// Open the desktop's own shortcut editor, where it has one.
+    async fn configure_shortcuts();
+    /// The config changed (the player's chat commands may have): register the shortcuts anew.
+    async fn reload_shortcuts();
+    /// `lootingglass trigger <id>`: hand shortcut `id` to the running instance. Blocking.
+    fn trigger(id: &str) -> Result<()>;
+    /// Show a desktop notification, which runs `on_click` when clicked. False when none could be
+    /// shown, for the caller to say it some other way.
+    async fn notify(summary: &str, body: &str, on_click: Option<Event>) -> bool;
+    /// Make the game copy the hovered item; return its text and the game's window.
+    async fn copy_item() -> Result<Copied>;
+    /// Focus the game and paste it what `paste_for` gives for its window (`game_paste`), then put
+    /// the player's own clipboard text back. Nothing is sent unless the game's window was found
+    /// and focused: the keys would go to whatever has the focus, sending a message or replacing
+    /// text there.
+    async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
+    where
+        F: Future<Output = Result<Paste>>;
+    /// Give the keyboard back to the game (after the overlay closes, before copying).
+    async fn focus_game();
+    /// Show the tray icon, with `game` ticked in its menu.
+    async fn spawn_tray(game: Game);
+    /// Tick `game` in the tray menu.
+    async fn set_tray_game(game: Game);
+    /// The newer version the tray menu offers to update to ("Update to …"), or none.
+    async fn set_tray_update(version: Option<String>);
+}
 
 /// What a copy from the game brought back.
 #[derive(Debug, Clone)]
@@ -168,7 +207,7 @@ fn shortcut_rows(own: &[crate::config::OwnCommand], keys_of: impl Fn(&crate::sho
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::*;
+pub use linux::Linux as Desktop;
 
 #[cfg(any(windows, test))]
 mod hotkey;
@@ -177,4 +216,4 @@ mod paste;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::*;
+pub use windows::Windows as Desktop;

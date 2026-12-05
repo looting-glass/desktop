@@ -7,6 +7,7 @@
 //! `LOOTINGGLASS_MOCK_UPDATE=1` to make it report a newer version (for UI work and snapshots).
 
 use crate::bridge::{q, ui};
+use crate::platform::{Desktop, Platform};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -225,7 +226,7 @@ async fn announce_update() {
     }
     log::info!("updated from {old} to {CURRENT}");
     status(format!("Updated from {old} to {CURRENT}."), false);
-    crate::platform::notify(
+    Desktop::notify(
         &format!("Looting Glass updated to {CURRENT}"),
         &format!("You were on {old}. Click to see the About page."),
         Some(crate::Event::OpenAbout),
@@ -259,7 +260,7 @@ pub async fn run() {
         if let Some(Checked::Available(v)) = &checked
             && should_announce(v, announced.as_deref(), crate::config().updates.check)
         {
-            crate::platform::notify(
+            Desktop::notify(
                 &format!("Looting Glass {v} is available"),
                 "Click to see what's new and install it.",
                 Some(crate::Event::OpenAbout),
@@ -326,7 +327,7 @@ pub async fn check() -> Checked {
         b.as_mut().set_update_mode(mode);
     });
     status("", false);
-    crate::platform::set_tray_update(Some(version.clone())).await;
+    Desktop::set_tray_update(Some(version.clone())).await;
     Checked::Available(version)
 }
 
