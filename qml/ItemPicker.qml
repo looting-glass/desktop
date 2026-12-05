@@ -36,6 +36,7 @@ FocusScope {
 
     TextField {
         id: field
+        objectName: "searchField"
         anchors.fill: parent
         focus: true
         placeholderText: picker.placeholder
@@ -87,6 +88,7 @@ FocusScope {
 
         Label {
             id: empty
+            objectName: "noMatches"
             visible: picker.results.length === 0
             text: Market.busy ? "Loading…" : "No matches"
             color: picker.appTheme.secondaryText
@@ -95,6 +97,7 @@ FocusScope {
 
         ListView {
             id: list
+            objectName: "results"
             anchors.fill: parent
             clip: true
             model: picker.results

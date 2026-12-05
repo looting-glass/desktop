@@ -7,6 +7,8 @@
 //! `LOOTINGGLASS_MOCK_UPDATE=1` to make it report a newer version (for UI work and snapshots).
 
 use crate::bridge::{q, ui};
+use crate::config::Config;
+use crate::http;
 use crate::platform::{Desktop, Platform};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
@@ -16,6 +18,10 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 const LATEST: &str = "https://api.github.com/repos/looting-glass/desktop/releases/latest";
+/// How long asking GitHub for the latest release may take.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long downloading a release may take: it's tens of megabytes.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(120);
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// Suffix for files a Windows zip update moved aside; deleted on the next start.
 const OLD_SUFFIX: &str = ".update-old";
@@ -177,20 +183,16 @@ pub fn notes(body: &str) -> String {
         .to_string()
 }
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder().timeout(Duration::from_secs(120)).build().expect("http client")
-});
-
 async fn latest(ua: &str) -> Result<Release> {
     if crate::mock::enabled() {
         let v = crate::mock::response("GET", LATEST).context("no mock release")?;
         return Ok(serde_json::from_value(v)?);
     }
-    let r = HTTP
+    let r = http::client()
         .get(LATEST)
         .header(reqwest::header::USER_AGENT, ua)
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-        .timeout(Duration::from_secs(15))
+        .timeout(CHECK_TIMEOUT)
         .send()
         .await?
         .error_for_status()?;
@@ -256,9 +258,9 @@ pub async fn run() {
     tokio::time::sleep(Duration::from_secs(delay)).await;
     let mut announced: Option<String> = None;
     loop {
-        let checked = if crate::config().updates.check { Some(check().await) } else { None };
+        let checked = if Config::current().updates.check { Some(check().await) } else { None };
         if let Some(Checked::Available(v)) = &checked
-            && should_announce(v, announced.as_deref(), crate::config().updates.check)
+            && should_announce(v, announced.as_deref(), Config::current().updates.check)
         {
             Desktop::notify(
                 &format!("Looting Glass {v} is available"),
@@ -291,7 +293,7 @@ fn next_check(last: Option<&Checked>) -> Duration {
 /// Ask GitHub for the latest release and publish the result to QML and the tray.
 pub async fn check() -> Checked {
     status("Checking for updates…", true);
-    let res = latest(&crate::config().user_agent()).await;
+    let res = latest(&Config::current().user_agent()).await;
     let checked = q(chrono::Local::now().format("%Y-%m-%d %H:%M").to_string());
     ui(move |b| b.set_last_checked(checked));
     let rel = match res {
@@ -359,11 +361,17 @@ async fn try_install() -> Result<()> {
     let (asset_url, sha_url) = (url(&name)?, url(&format!("{name}.sha256"))?);
 
     status(format!("Downloading {name}…"), true);
-    let ua = crate::config().user_agent();
+    let ua = Config::current().user_agent();
     let get = |u: String| {
         let ua = ua.clone();
         async move {
-            let r = HTTP.get(u).header(reqwest::header::USER_AGENT, ua).send().await?.error_for_status()?;
+            let r = http::client()
+                .get(u)
+                .header(reqwest::header::USER_AGENT, ua)
+                .timeout(DOWNLOAD_TIMEOUT)
+                .send()
+                .await?
+                .error_for_status()?;
             anyhow::Ok(r.bytes().await?)
         }
     };

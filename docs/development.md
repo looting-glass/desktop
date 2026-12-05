@@ -17,8 +17,11 @@ Qt Quick Test in `tests/qml`, off screen, with Qt 6's `qmltestrunner` (in `/usr/
 Arch and Debian; other distributions may keep it elsewhere):
 
 ```bash
-QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml -import tests/qml/imports
 ```
+
+The tests run without the app, so `tests/qml/imports` stands in for its `dev.lootingglass` module:
+a `Backend` with only the properties the tested components read.
 
 The release automation's scripts have their own tests:
 

@@ -13,7 +13,7 @@
 
 use super::{Copied, Platform, hotkey};
 use crate::Event;
-use crate::config::Game;
+use crate::config::{Config, Game};
 use crate::game_paste::Paste;
 use crate::platform::GameWindow;
 use crate::shortcut_list::Scope;
@@ -102,7 +102,7 @@ impl Platform for Windows {
 
     /// Windows hotkeys are edited as text in the settings window (`[shortcuts]` in the config).
     async fn shortcut_list() -> super::ShortcutList {
-        let cfg = crate::config();
+        let cfg = Config::current();
         let rows = super::shortcut_rows(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
         super::ShortcutList {
             editable_here: true,
@@ -213,7 +213,7 @@ fn wide(s: &str) -> Vec<u16> {
 
 /// Hotkey id (index) → (keys, event, scope), for every shortcut (`shortcut_list`).
 fn bindings() -> Vec<(String, Event, Scope)> {
-    let cfg = crate::config();
+    let cfg = Config::current();
     crate::shortcut_list::all(&cfg.chat.commands)
         .into_iter()
         .map(|s| (cfg.shortcuts.keys(&s.id, s.default_keys), s.event, s.scope))
@@ -536,7 +536,7 @@ extern "C" fn lootingglass_tray_action(action: i32) {
 
 #[unsafe(no_mangle)]
 extern "C" fn lootingglass_tray_game() -> i32 {
-    match crate::config().game {
+    match Config::current().game {
         Game::Poe1 => 1,
         Game::Poe2 => 2,
     }
