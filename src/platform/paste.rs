@@ -31,8 +31,9 @@ where
     Window: Future<Output = Result<Paste>>,
     Sent: Future<Output = Result<()>>,
 {
+    // Not found, or Windows refused to bring it forward: either way it isn't in front.
     let Some(window) = focus().await else {
-        bail!("The game window wasn't found, so nothing was sent to it.");
+        bail!("The game isn't in front, so nothing was sent to it.");
     };
     let paste = paste_for(window).await?;
     if focus().await.is_none() {
@@ -131,12 +132,13 @@ mod tests {
 
     #[test]
     fn a_paste_goes_to_the_game_in_front() {
-        let sent = std::cell::Cell::new(false);
-        let done = run(focused_paste(focus_answering(vec![true, true]), |_| async { Ok(hideout()) }, |_| async {
-            sent.set(true);
+        let sent = std::cell::RefCell::new(None);
+        let done = run(focused_paste(focus_answering(vec![true, true]), |_| async { Ok(hideout()) }, |paste| async {
+            *sent.borrow_mut() = Some(paste.text);
             Ok(())
         }));
-        assert!(done.is_ok() && sent.get());
+        assert!(done.is_ok());
+        assert_eq!(sent.into_inner().as_deref(), Some("/hideout"), "the paste worked out for the game's window");
     }
 
     #[test]
@@ -153,7 +155,7 @@ mod tests {
                 Ok(())
             },
         ));
-        assert_eq!(done.unwrap_err().to_string(), "The game window wasn't found, so nothing was sent to it.");
+        assert_eq!(done.unwrap_err().to_string(), "The game isn't in front, so nothing was sent to it.");
         assert!(!asked.get() && !sent.get());
     }
 

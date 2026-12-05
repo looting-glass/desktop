@@ -524,7 +524,9 @@ mod tests {
     fn windows_line_endings_read_the_same() {
         let text = include_str!("../dev/boots.txt");
         let (unix, windows) = (parse(text).unwrap(), parse(&text.replace('\n', "\r\n")).unwrap());
-        assert_eq!((windows.name, windows.base, windows.mods.len()), (unix.name, unix.base, unix.mods.len()));
+        let mod_texts = |item: &Item| item.mods.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
+        assert_eq!(mod_texts(&windows), mod_texts(&unix), "no \\r left on a line");
+        assert_eq!((windows.name, windows.base, windows.item_level), (unix.name, unix.base, unix.item_level));
     }
 
     #[test]

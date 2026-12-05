@@ -1,7 +1,8 @@
 //! Counting what the overlay was asked to show (an item, a search, a map view), so a result that
 //! arrives for an earlier one is dropped instead of landing on the newer one: a late poe.ninja
-//! price on the next item, a slow search's listings after a quicker re-search. Compare on the Qt
-//! thread, where the newer one is set up, so it can't slip in between the check and the update.
+//! price on the next item, a slow search's listings after a quicker re-search. Where the result
+//! updates the overlay, compare on the Qt thread, where the newer one is set up, so it can't slip
+//! in between the check and the update.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

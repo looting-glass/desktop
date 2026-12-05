@@ -4,13 +4,13 @@
 
 use crate::bridge::{q, ui};
 use crate::config::{Config, Game, MapMarks};
+use crate::generation::Generation;
 use crate::item::{self, Item};
 use crate::stash_search::{self, HOW_TO, StashSearch};
 use crate::{mapcheck, trade};
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
-use crate::generation::Generation;
 
 /// The map the overlay shows the map check for: its game and item text, re-shown when a mod is
 /// marked. A mark goes into that game's marks, even if the game has switched since (`detect`).
@@ -69,8 +69,7 @@ fn show_for(game: Game, item: &Item, text: &str, cfg: &Config) -> String {
     *SHOWN.lock().unwrap() = Some((game, text.to_string()));
     let marks = cfg.game_cfg(game).map_check.clone();
     // Usually the marks haven't changed since the last map, and the search comes with the view.
-    let known = already_built(LAST_BUILT.lock().unwrap().as_ref(), game, &marks.deadly);
-    if let Some(search) = known {
+    if let Some(search) = reuse_last(game, &marks.deadly) {
         return view_json(item, &marks, Some(SearchView::of(Ok(search))));
     }
     tokio::spawn(fill_in_search(item.clone(), marks.clone(), game, cfg.user_agent(), generation));
@@ -137,10 +136,14 @@ fn already_built(last: Option<&Built>, game: Game, deadly: &[String]) -> Option<
     }
 }
 
+/// `already_built`, against the last search built.
+fn reuse_last(game: Game, deadly: &[String]) -> Option<StashSearch> {
+    already_built(LAST_BUILT.lock().unwrap().as_ref(), game, deadly)
+}
+
 /// The stash search excluding `deadly`, kept until they change.
 async fn build(game: Game, deadly: Vec<String>, ua: &str) -> Result<StashSearch> {
-    let reused = already_built(LAST_BUILT.lock().unwrap().as_ref(), game, &deadly);
-    if let Some(search) = reused {
+    if let Some(search) = reuse_last(game, &deadly) {
         return Ok(search);
     }
     let (mods, bases) = (trade::mod_texts(game, ua).await?, trade::base_types(game, ua).await?);
