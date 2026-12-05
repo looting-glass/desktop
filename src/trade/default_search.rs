@@ -1,0 +1,442 @@
+//! The search a price check starts with: which filters an item gets and which of them start on,
+//! from the item, the trade site's data for its game and the player's trade settings. No I/O:
+//! `prepare` loads the data and calls `default_search`.
+
+use super::game_data::GameData;
+use super::{CorruptedSearch, Filter, FilterId, ItemFilter, Spec};
+use crate::config::{Config, Game, TradeConfig};
+use crate::item::{Item, Mod, ModKind, Rarity};
+use crate::pseudo;
+
+/// The default search for `item`, with `data` for its game and the trade settings in `cfg`.
+pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
+    let game = cfg.game;
+    let mut filters = [
+        property_filters(item),
+        weapon_filters(item),
+        level_filters(item),
+        socket_filters(item, game),
+        influence_filters(item, game, data),
+        map_tier_filter(item).into_iter().collect(),
+        flag_filters(item, game),
+    ]
+    .concat();
+    let mut stats = stat_filters(item, game, data, &cfg.trade);
+    enable_stats(&mut stats, item);
+    let totals = known_totals(item, game, data);
+    for total in totals.iter().filter(|t| replaces_its_mods(item, t)) {
+        // The mods stay listed, off, for an exact search.
+        stats.iter_mut().filter(|s| total.covers(s.of)).for_each(|s| s.filter.enabled = false);
+    }
+    filters.extend(totals.iter().map(|t| {
+        filter(FilterId::from(t.pseudo.id), t.label(), "pseudo", replaces_its_mods(item, t), span(t.value, cfg.trade.stat_tolerance))
+    }));
+    filters.extend(stats.into_iter().map(|s| s.filter));
+
+    let category = item_category(item);
+    Spec {
+        game,
+        league: cfg.league().to_string(),
+        online: cfg.trade.status != "any",
+        name: (item.rarity == Rarity::Unique).then(|| item.name.clone()).flatten(),
+        // A map's base is only its tier, which the map tier filter covers.
+        base: if item.map.is_some() { None } else { resolve_base(item, data) },
+        // Rares are about their mods, not the exact base: search the whole category by
+        // default (like Awakened PoE Trade); exact base stays one click away. Maps always
+        // search their category.
+        use_base: item.map.is_none() && !(item.rarity == Rarity::Rare && category.is_some()),
+        category: category.map(str::to_string),
+        corrupted: item.corrupted,
+        // A corrupted unique or gem is priced apart from a clean one; for anything else it
+        // rarely matters, so either is searched until you pick one.
+        search_corrupted: if matches!(item.rarity, Rarity::Unique | Rarity::Gem) {
+            CorruptedSearch::matching(item.corrupted)
+        } else {
+            CorruptedSearch::Any
+        },
+        class: item.class.clone(),
+        item_level: item.item_level,
+        filters,
+        suggest_price: !matches!(item.rarity, Rarity::Currency | Rarity::DivinationCard | Rarity::Gem),
+    }
+}
+
+fn filter(id: FilterId, label: String, tag: &str, enabled: bool, bounds: Bounds) -> Filter {
+    Filter { id, label, tag: tag.into(), enabled, min: bounds.min, max: bounds.max, tier: None, range: None }
+}
+
+/// The item's defences and block. Armour, evasion and energy shield are searched at 20% quality.
+fn property_filters(item: &Item) -> Vec<Filter> {
+    item.props
+        .iter()
+        .map(|&(key, value)| {
+            let name = PROP_LABELS.iter().find(|(k, _)| *k == key).map_or(key, |(_, label)| *label);
+            let at_20 = match key {
+                "ar" => at_q20(item, value, local_increase(item, "Armour")),
+                "ev" => at_q20(item, value, local_increase(item, "Evasion")),
+                "es" => at_q20(item, value, local_increase(item, "Energy Shield")),
+                _ => value,
+            };
+            filter(ItemFilter::Property.id(key), q20_label(name, value, at_20), "property", false, Bounds::at_least(at_20))
+        })
+        .collect()
+}
+
+/// A weapon's damage per second, physical at 20% quality, and its speed and critical chance.
+fn weapon_filters(item: &Item) -> Vec<Filter> {
+    let Some(w) = item.weapon.as_ref().filter(|w| w.aps > 0.0) else { return Vec::new() };
+    let pdps_raw = (w.phys * w.aps).round();
+    let pdps = (at_q20(item, w.phys, local_increase(item, "Physical Damage")) * w.aps).round();
+    let edps = (w.ele * w.aps).round();
+    let cdps = (w.chaos * w.aps).round();
+    let dps = pdps + edps + cdps;
+    let mut filters = Vec::new();
+    if w.phys > 0.0 {
+        filters.push(filter(ItemFilter::Property.id("pdps"), q20_label("Physical DPS", pdps_raw, pdps), "weapon", true, Bounds::at_least(pdps)));
+    }
+    if w.ele > 0.0 {
+        filters.push(filter(ItemFilter::Property.id("edps"), format!("Elemental DPS: {edps}"), "weapon", edps > pdps, Bounds::at_least(edps)));
+    }
+    filters.push(filter(ItemFilter::Property.id("dps"), format!("Total DPS: {dps}"), "weapon", false, Bounds::at_least(dps)));
+    filters.push(filter(ItemFilter::Property.id("aps"), format!("Attacks per Second: {:.2}", w.aps), "weapon", false, Bounds::at_least(w.aps)));
+    if w.crit > 0.0 {
+        filters.push(filter(ItemFilter::Property.id("crit"), format!("Critical Chance: {:.2}%", w.crit), "weapon", false, Bounds::at_least(w.crit)));
+    }
+    filters
+}
+
+/// A gem's level and quality, and the item level of anything but gems and currency.
+fn level_filters(item: &Item) -> Vec<Filter> {
+    let mut filters = Vec::new();
+    if let Some(l) = item.gem_level {
+        filters.push(filter(ItemFilter::Misc.id("gem_level"), format!("Gem Level: {l}"), "property", true, Bounds::at_least(l as f64)));
+    }
+    if let (Some(q), true) = (item.quality, item.rarity == Rarity::Gem) {
+        filters.push(filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", false, Bounds::at_least(q as f64)));
+    }
+    if let (Some(l), false) = (item.item_level, matches!(item.rarity, Rarity::Gem | Rarity::Currency)) {
+        filters.push(filter(ItemFilter::Misc.id("ilvl"), format!("Item Level: {l}"), "property", false, Bounds::at_least(l as f64)));
+    }
+    filters
+}
+
+/// Sockets: links set a PoE 1 item's price (5- and 6-links); PoE 2 has rune sockets instead.
+fn socket_filters(item: &Item, game: Game) -> Vec<Filter> {
+    match (game, item.socket_count()) {
+        (_, 0) => Vec::new(),
+        (Game::Poe1, n) => {
+            let links = item.max_links();
+            let mut filters = Vec::new();
+            if links >= 2 {
+                filters.push(filter(ItemFilter::Socket.id("links"), format!("Links: {links}"), "socket", links >= 5, Bounds::at_least(links as f64)));
+            }
+            filters.push(filter(ItemFilter::Socket.id("sockets"), format!("Sockets: {n}"), "socket", false, Bounds::at_least(n as f64)));
+            filters
+        }
+        (Game::Poe2, n) => {
+            vec![filter(ItemFilter::Property.id("rune_sockets"), format!("Rune Sockets: {n}"), "socket", false, Bounds::at_least(n as f64))]
+        }
+    }
+}
+
+/// PoE 1 influences, which are pseudo stats on the trade site.
+fn influence_filters(item: &Item, game: Game, data: &GameData) -> Vec<Filter> {
+    if game != Game::Poe1 {
+        return Vec::new();
+    }
+    let unique = item.rarity == Rarity::Unique;
+    item.influences
+        .iter()
+        .filter_map(|influence| {
+            let id = format!("pseudo.pseudo_has_{influence}_influence");
+            if !data.knows(&id) {
+                log::info!("no trade stat {id}");
+                return None;
+            }
+            let mut name = influence.to_string();
+            name[..1].make_ascii_uppercase();
+            Some(filter(FilterId::from(id), format!("{name} influence"), "influence", !unique, Bounds::ANY))
+        })
+        .collect()
+}
+
+/// Maps and waystones are priced by tier: their base ("Map (Tier 12)") names nothing else.
+fn map_tier_filter(item: &Item) -> Option<Filter> {
+    let tier = item.map.as_ref()?.tier?;
+    let what = if item.class == "Waystones" { "Waystone" } else { "Map" };
+    Some(filter(ItemFilter::Map.id("map_tier"), format!("{what} Tier: {tier}"), "property", true, Bounds::exactly(tier as f64)))
+}
+
+/// The special-item flags the game's trade site can search; on unless the item is unique, or the
+/// flag is a veiled mod.
+fn flag_filters(item: &Item, game: Game) -> Vec<Filter> {
+    let unique = item.rarity == Rarity::Unique;
+    item.flags
+        .iter()
+        .filter(|flag| flag_supported(game, flag))
+        .map(|&flag| {
+            let label = FLAG_LABELS.iter().find(|(k, _)| *k == flag).map_or(flag, |(_, label)| *label);
+            filter(ItemFilter::Flag.id(flag), label.into(), "property", !unique && flag != "veiled", Bounds::ANY)
+        })
+        .collect()
+}
+
+/// A stat filter and the mod it's for, so the rules that switch filters on and off can go by
+/// the mod.
+struct StatFilter<'a> {
+    filter: Filter,
+    of: &'a Mod,
+}
+
+/// A filter for each of the item's mods the trade site has a stat for.
+fn stat_filters<'a>(item: &'a Item, game: Game, data: &GameData, trade: &TradeConfig) -> Vec<StatFilter<'a>> {
+    item.mods.iter().filter_map(|m| Some(StatFilter { filter: stat_filter(item, m, game, data, trade)?, of: m })).collect()
+}
+
+/// The filter for the item's mod `m`, around its roll, or none when the trade site has no stat
+/// for it.
+fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeConfig) -> Option<Filter> {
+    let group = m.kind.trade_type();
+    // PoE 2's trade data drops the leading "+" ("# to maximum Mana"); PoE 1 keeps it, so the
+    // fallback is PoE 2-only to avoid matching a different PoE 1 stat.
+    let ids = data
+        .stats(group, &m.template)
+        .or_else(|| (game == Game::Poe2).then(|| data.stats(group, &m.template.replace("+#", "#"))).flatten());
+    // Option stats are listed with their numbers ("Added Small Passive Skills grant: 12%
+    // increased Fire Damage"), so match the mod's own text. A stat matched by its full text has
+    // nothing left to compare ("1 Added Passive Skill is …").
+    let by_text = ids.is_none();
+    let Some(ids) = ids.or_else(|| data.stats(group, &m.text)) else {
+        log::info!("no trade stat for {group} mod: {:?}", m.template);
+        return None;
+    };
+    let id = &ids.iter().find(|(_, local)| *local == item.has_local_props).unwrap_or(&ids[0]).0;
+    let average = |values: &mut dyn Iterator<Item = f64>, n: usize| values.sum::<f64>() / n as f64;
+    // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
+    let tier_min = (trade.min_from_tier && !by_text && m.ranges.len() == m.values.len() && !m.ranges.is_empty())
+        .then(|| average(&mut m.ranges.iter().map(|r| r.0), m.ranges.len()).floor());
+    let rolled = if m.values.is_empty() || by_text {
+        Bounds::ANY
+    } else {
+        span(average(&mut m.values.iter().copied(), m.values.len()), trade.stat_tolerance)
+    };
+    let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
+    let important = IMPORTANT.iter().any(|k| m.template.contains(k));
+    let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), group, important, bounds);
+    stat.tier = m.tier;
+    stat.range = (!m.ranges.is_empty()).then(|| {
+        m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", ")
+    });
+    Some(stat)
+}
+
+/// Which stat filters start on, beyond the important ones: all of them when there are few, and a
+/// cluster jewel's enchant (passive count and type) and notables, which it's priced by. None on
+/// a unique, which is searched by name; its stats are there to check rolls.
+fn enable_stats(stats: &mut [StatFilter], item: &Item) {
+    if stats.len() <= 3 {
+        stats.iter_mut().for_each(|s| s.filter.enabled = true);
+    }
+    if item_category(item) == Some("jewel.cluster") {
+        for s in stats.iter_mut() {
+            if s.of.kind == ModKind::Enchant || s.of.text.starts_with("1 Added Passive Skill is ") {
+                s.filter.enabled = true;
+            }
+        }
+    }
+    if item.rarity == Rarity::Unique {
+        stats.iter_mut().for_each(|s| s.filter.enabled = false);
+    }
+}
+
+/// Totals over related mods that the trade site has a pseudo stat for.
+fn known_totals(item: &Item, game: Game, data: &GameData) -> Vec<pseudo::Total> {
+    pseudo::totals(game, &item.mods, item.has_local_props)
+        .into_iter()
+        .filter(|total| {
+            let known = data.stats("pseudo", total.pseudo.text).is_some_and(|ids| ids.iter().any(|(id, _)| id == total.pseudo.id));
+            if !known {
+                log::info!("no {} trade stat {}", game.short(), total.pseudo.id);
+            }
+            known
+        })
+        .collect()
+}
+
+/// Whether `total` is searched instead of the mods it adds up: on armour and jewellery, the
+/// elemental resistance and life totals, unless the item is unique.
+fn replaces_its_mods(item: &Item, total: &pseudo::Total) -> bool {
+    let gear = item_category(item).is_some_and(|c| c.starts_with("armour.") || c.starts_with("accessory."));
+    gear && item.rarity != Rarity::Unique
+        && matches!(total.pseudo.id, "pseudo.pseudo_total_elemental_resistance" | "pseudo.pseudo_total_life")
+}
+
+/// What the trade site compares armour, evasion, energy shield and physical damage at: `value`
+/// at 20% quality, with `increased`% from the item's local mods. A corrupted item can't be
+/// given quality, so it's searched as it is.
+fn at_q20(item: &Item, value: f64, increased: f64) -> f64 {
+    let quality = item.quality.unwrap_or(0) as f64;
+    if !item.corrupted && quality < 20.0 { (value * (120.0 + increased) / (100.0 + quality + increased)).round() } else { value.round() }
+}
+
+/// The item's local "#% increased" mods of `what` added up ("Armour", "Physical Damage").
+fn local_increase(item: &Item, what: &str) -> f64 {
+    item.mods
+        .iter()
+        .filter(|m| m.template.starts_with("#% increased ") && !m.template.contains("maximum"))
+        .filter(|m| m.template.contains(what))
+        .filter_map(|m| m.values.first())
+        .sum()
+}
+
+/// A property's label, with its value at 20% quality where that differs.
+fn q20_label(name: &str, value: f64, at_20: f64) -> String {
+    if at_20 != value.round() { format!("{name}: {value} (Q20: {at_20})") } else { format!("{name}: {value}") }
+}
+
+/// `50` for whole numbers, `1.5` otherwise.
+fn num_text(x: f64) -> String {
+    if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }
+}
+
+/// Mods worth enabling by default (APT-style heuristic); everything else starts unchecked.
+const IMPORTANT: &[&str] = &[
+    "Resistance", "maximum Life", "Movement Speed", "all Attributes", "Spirit", "Level of all",
+    "maximum Energy Shield", "Critical", "increased Physical Damage", "Attack Speed", "Cast Speed",
+    "Allies in your Presence",
+];
+
+const PROP_LABELS: &[(&str, &str)] = &[
+    ("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Ward"), ("block", "Block"),
+];
+
+/// Trade-site category for an "Item Class:" value (same ids on both trade sites; game-only
+/// classes simply never appear in the other game's item text).
+fn category(class: &str) -> Option<&'static str> {
+    Some(match class {
+        "Boots" => "armour.boots",
+        "Gloves" => "armour.gloves",
+        "Helmets" => "armour.helmet",
+        "Body Armours" => "armour.chest",
+        "Shields" => "armour.shield",
+        "Quivers" => "armour.quiver",
+        "Foci" => "armour.focus",
+        "Bucklers" => "armour.buckler",
+        "Rings" => "accessory.ring",
+        "Amulets" => "accessory.amulet",
+        "Belts" => "accessory.belt",
+        "Claws" => "weapon.claw",
+        "Daggers" => "weapon.dagger",
+        "Rune Daggers" => "weapon.runedagger",
+        "One Hand Swords" => "weapon.onesword",
+        "Thrusting One Hand Swords" => "weapon.rapier",
+        "One Hand Axes" => "weapon.oneaxe",
+        "One Hand Maces" => "weapon.onemace",
+        "Sceptres" => "weapon.sceptre",
+        "Spears" => "weapon.spear",
+        "Flails" => "weapon.flail",
+        "Two Hand Swords" => "weapon.twosword",
+        "Two Hand Axes" => "weapon.twoaxe",
+        "Two Hand Maces" => "weapon.twomace",
+        "Warstaves" | "Quarterstaves" => "weapon.warstaff",
+        "Staves" => "weapon.staff",
+        "Bows" => "weapon.bow",
+        "Crossbows" => "weapon.crossbow",
+        "Wands" => "weapon.wand",
+        "Talismans" => "weapon.talisman",
+        "Jewels" | "Abyss Jewels" => "jewel",
+        "Maps" => "map",
+        "Waystones" => "map.waystone",
+        _ => return None,
+    })
+}
+
+/// The range a filter searches, either end open.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Bounds {
+    min: Option<f64>,
+    max: Option<f64>,
+}
+
+impl Bounds {
+    /// Open at both ends: a yes/no filter.
+    const ANY: Bounds = Bounds { min: None, max: None };
+
+    fn at_least(min: f64) -> Bounds {
+        Bounds { min: Some(min), max: None }
+    }
+
+    fn exactly(value: f64) -> Bounds {
+        Bounds { min: Some(value), max: Some(value) }
+    }
+}
+
+/// The range a stat filter searches around a rolled `value`: `tolerance` percent either side,
+/// widened to whole numbers (74 at 10% is 66–82), and never below zero. Open for a value of zero
+/// or less, which has nothing to bound.
+fn span(value: f64, tolerance: u32) -> Bounds {
+    if value <= 0.0 {
+        return Bounds::ANY;
+    }
+    // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
+    // 55.000000000000007 and would round up to 56.
+    let percent = |p: f64| value * p / 100.0;
+    let t = tolerance as f64;
+    Bounds { min: Some(percent(100.0 - t).floor().max(0.0)), max: Some(percent(100.0 + t).ceil()) }
+}
+
+/// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
+/// are matched against the trade site's base list.
+pub(super) fn resolve_base(item: &Item, d: &GameData) -> Option<String> {
+    match item.rarity {
+        Rarity::Magic => d.bases().iter().find(|b| item.base.contains(b.as_str())).cloned(),
+        _ => Some(item.base.clone()),
+    }
+}
+
+/// Trade category for an item: cluster jewels have their own, other items go by class.
+fn item_category(item: &Item) -> Option<&'static str> {
+    if item.base.ends_with("Cluster Jewel") {
+        return Some("jewel.cluster");
+    }
+    category(&item.class)
+}
+
+/// Special-item flags each trade site can filter on (`misc_filters` yes/no options).
+fn flag_supported(game: Game, key: &str) -> bool {
+    match game {
+        Game::Poe1 => true,
+        Game::Poe2 => matches!(key, "fractured_item" | "veiled"),
+    }
+}
+
+const FLAG_LABELS: &[(&str, &str)] = &[
+    ("fractured_item", "Fractured item"), ("synthesised_item", "Synthesised item"),
+    ("searing_item", "Searing Exarch item"), ("tangled_item", "Eater of Worlds item"),
+    ("veiled", "Has a veiled mod"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
+        assert_eq!(span(74.0, 10), Bounds { min: Some(66.0), max: Some(82.0) });
+        assert_eq!(span(5.0, 10), Bounds { min: Some(4.0), max: Some(6.0) }, "small rolls still get a span");
+        assert_eq!(span(50.0, 10), Bounds { min: Some(45.0), max: Some(55.0) }, "exact products stay exact");
+        assert_eq!(span(100.0, 10), Bounds { min: Some(90.0), max: Some(110.0) });
+        assert_eq!(span(90.0, 30), Bounds { min: Some(63.0), max: Some(117.0) });
+        assert_eq!(span(52.0, 0), Bounds { min: Some(52.0), max: Some(52.0) }, "no tolerance: the exact roll");
+        assert_eq!(span(0.0, 10), Bounds::ANY);
+        assert_eq!(span(-12.0, 10), Bounds::ANY, "nothing to bound");
+        assert_eq!(span(10.0, 150), Bounds { min: Some(0.0), max: Some(25.0) }, "a tolerance over 100% stops at zero");
+    }
+
+    #[test]
+    fn category_table() {
+        assert_eq!(category("Quarterstaves"), Some("weapon.warstaff"));
+        assert_eq!(category("Boots"), Some("armour.boots"));
+        assert_eq!(category("Stackable Currency"), None);
+    }
+}

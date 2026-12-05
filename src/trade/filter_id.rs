@@ -35,6 +35,11 @@ pub enum ItemFilter {
 impl ItemFilter {
     const ALL: [Self; 5] = [Self::Property, Self::Misc, Self::Map, Self::Socket, Self::Flag];
 
+    /// This kind's filter on `key` (`ItemFilter::Property.id("ar")`).
+    pub fn id(self, key: impl Into<String>) -> FilterId {
+        FilterId::Item(self, key.into())
+    }
+
     fn prefix(self) -> &'static str {
         match self {
             Self::Property => "prop",
