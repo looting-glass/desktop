@@ -10,6 +10,14 @@ pub fn clear() {
     }
 }
 
+/// Put `text` on the clipboard. wl-clipboard-rs serves it from a thread of its own until something
+/// else takes the clipboard.
+pub fn write(text: &str) -> anyhow::Result<()> {
+    use wl_clipboard_rs::copy::{MimeType, Options, Source};
+    Options::new().copy(Source::Bytes(text.as_bytes().into()), MimeType::Text)?;
+    Ok(())
+}
+
 pub fn read() -> Option<String> {
     use wl_clipboard_rs::paste::{ClipboardType, MimeType, Seat, get_contents};
     let (mut pipe, _) = get_contents(ClipboardType::Regular, Seat::Unspecified, MimeType::Text)

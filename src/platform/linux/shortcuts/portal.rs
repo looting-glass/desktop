@@ -14,9 +14,14 @@ use tokio::sync::{Mutex, OnceCell};
 
 struct Shortcuts {
     gs: GlobalShortcuts,
-    /// The session our shortcuts are bound in, and their ids; replaced when they change
-    /// (`rebind`).
-    bound: Mutex<(Session<GlobalShortcuts>, Vec<String>)>,
+    /// Replaced when the shortcuts change (`rebind`).
+    bound: Mutex<Bound>,
+}
+
+/// The session our shortcuts are bound in, and their ids and descriptions as bound.
+struct Bound {
+    session: Session<GlobalShortcuts>,
+    names: Vec<(String, String)>,
 }
 static SHORTCUTS: OnceCell<Shortcuts> = OnceCell::const_new();
 
@@ -29,8 +34,10 @@ async fn bound_session(gs: &GlobalShortcuts, shortcuts: &[Shortcut]) -> Result<S
     Ok(session)
 }
 
-fn ids(shortcuts: &[Shortcut]) -> Vec<String> {
-    shortcuts.iter().map(|s| s.id.clone()).collect()
+/// What the desktop shows of the shortcuts: an own chat command's description is its line, so
+/// editing the line changes it.
+fn names(shortcuts: &[Shortcut]) -> Vec<(String, String)> {
+    shortcuts.iter().map(|s| (s.id.clone(), s.description.clone())).collect()
 }
 
 pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
@@ -39,7 +46,7 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
             let gs = GlobalShortcuts::new().await?;
             let shortcuts = super::shortcuts();
             let session = bound_session(&gs, &shortcuts).await?;
-            anyhow::Ok(Shortcuts { gs, bound: Mutex::new((session, ids(&shortcuts))) })
+            anyhow::Ok(Shortcuts { gs, bound: Mutex::new(Bound { session, names: names(&shortcuts) }) })
         })
         .await
         .context("GlobalShortcuts portal unavailable")?;
@@ -53,22 +60,22 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
     Ok(())
 }
 
-/// Bind the shortcuts again when the player's chat commands changed which there are: a
+/// Bind the shortcuts again when the player's chat commands changed (added, deleted or edited): a
 /// session's shortcuts are bound once, so they go into a new one. Returns the ids no longer bound.
 pub async fn rebind() -> Vec<String> {
     let Some(sc) = SHORTCUTS.get() else { return Vec::new() };
     let shortcuts = super::shortcuts();
     let mut bound = sc.bound.lock().await;
-    if bound.1 == ids(&shortcuts) {
+    if bound.names == names(&shortcuts) {
         return Vec::new();
     }
     match bound_session(&sc.gs, &shortcuts).await {
         Ok(session) => {
-            let (old, old_ids) = std::mem::replace(&mut *bound, (session, ids(&shortcuts)));
-            if let Err(e) = old.close().await {
+            let old = std::mem::replace(&mut *bound, Bound { session, names: names(&shortcuts) });
+            if let Err(e) = old.session.close().await {
                 log::warn!("closing the previous shortcuts session: {e:#}");
             }
-            old_ids.into_iter().filter(|id| !bound.1.contains(id)).collect()
+            old.names.into_iter().map(|(id, _)| id).filter(|id| !bound.names.iter().any(|(kept, _)| kept == id)).collect()
         }
         Err(e) => {
             log::warn!("binding the changed shortcuts: {e:#}");
@@ -80,7 +87,7 @@ pub async fn rebind() -> Vec<String> {
 /// Current triggers as the portal describes them ("Ctrl+D"), by shortcut id.
 pub async fn triggers() -> Result<std::collections::HashMap<String, String>> {
     let sc = SHORTCUTS.get().context("Global shortcuts portal not connected")?;
-    let list = sc.gs.list_shortcuts(&sc.bound.lock().await.0, Default::default()).await?.response()?;
+    let list = sc.gs.list_shortcuts(&sc.bound.lock().await.session, Default::default()).await?.response()?;
     Ok(list.shortcuts().iter().map(|s| (s.id().to_string(), s.trigger_description().to_string())).collect())
 }
 
@@ -88,7 +95,7 @@ pub async fn triggers() -> Result<std::collections::HashMap<String, String>> {
 /// config, older portals lack ConfigureShortcuts).
 pub async fn configure() -> bool {
     match SHORTCUTS.get() {
-        Some(sc) => sc.gs.configure_shortcuts(&sc.bound.lock().await.0, None, Default::default()).await.is_ok(),
+        Some(sc) => sc.gs.configure_shortcuts(&sc.bound.lock().await.session, None, Default::default()).await.is_ok(),
         None => false,
     }
 }

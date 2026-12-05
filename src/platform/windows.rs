@@ -3,7 +3,7 @@
 //! - hotkeys:   RegisterHotKey on a dedicated thread; bindings live in config.toml
 //!              (`[shortcuts]`) and are edited in Looting Glass's own settings
 //! - copy_item: SendInput Ctrl+C to the game, then read the Win32 clipboard
-//! - send_chat: SendInput a chat line to the game: Enter, Ctrl+A, the text, Enter
+//! - send_chat: a chat line to the game through the clipboard: Enter, Ctrl+A, Ctrl+V, Enter
 //! - focus:     SetForegroundWindow on the game window (class `POEWindowClass`), whose title
 //!              tells the two games apart
 //! - tray:      QSystemTrayIcon in cpp/main.cpp, calling back into `lootingglass_tray_*` below
@@ -19,16 +19,16 @@ use anyhow::{Result, bail};
 use std::ffi::{CString, c_char};
 use std::sync::OnceLock;
 use std::time::Duration;
-use windows_sys::Win32::Foundation::{HANDLE, HWND};
+use windows_sys::Win32::Foundation::{GlobalFree, HANDLE, HWND};
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
 };
-use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_NOREPEAT, RegisterHotKey,
-    KEYEVENTF_UNICODE, SendInput, UnregisterHotKey, VK_A, VK_C, VK_CONTROL, VK_RETURN,
+    SendInput, UnregisterHotKey, VK_A, VK_C, VK_CONTROL, VK_RETURN, VK_V,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
@@ -174,20 +174,13 @@ pub async fn configure_shortcuts() {}
 
 // ── Sending keys: copying the item, chat lines ───────────────────────────────
 
-fn keyboard_input(vk: u16, scan: u16, flags: u32) -> INPUT {
+fn key(vk: u16, up: bool) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 },
+        },
     }
-}
-
-fn key(vk: u16, up: bool) -> INPUT {
-    keyboard_input(vk, 0, if up { KEYEVENTF_KEYUP } else { 0 })
-}
-
-/// A UTF-16 unit of text, which Windows types whatever the keyboard layout.
-fn unicode(unit: u16, up: bool) -> INPUT {
-    keyboard_input(0, unit, KEYEVENTF_UNICODE | if up { KEYEVENTF_KEYUP } else { 0 })
 }
 
 /// Press `inputs`; `what` names them for the error ("Ctrl+C").
@@ -212,14 +205,15 @@ fn chat_inputs(step: &crate::chat::Step) -> Vec<INPUT> {
         Step::Wait(_) => Vec::new(),
         Step::Enter => vec![key(VK_RETURN, false), key(VK_RETURN, true)],
         Step::SelectAll => vec![key(VK_CONTROL, false), key(VK_A, false), key(VK_A, true), key(VK_CONTROL, true)],
-        Step::Type(text) => text.encode_utf16().flat_map(|unit| [unicode(unit, false), unicode(unit, true)]).collect(),
+        Step::Paste => vec![key(VK_CONTROL, false), key(VK_V, false), key(VK_V, true), key(VK_CONTROL, true)],
     }
 }
 
-/// Focus the game and type the chat line `steps_for` makes for its window (`chat::chat_steps`),
-/// a key at a time. Nothing is typed unless the game is in front: the keys would go to whatever
-/// is, sending a message or replacing text there.
-pub async fn send_chat(steps_for: impl FnOnce(&GameWindow) -> Result<Vec<crate::chat::Step>>) -> Result<()> {
+/// Focus the game and paste it the chat line `line_for` gives for its window (`chat::chat_steps`),
+/// pressing the keys one at a time, then put the player's own clipboard text back.
+/// Nothing is sent unless the game is in front: the keys would go to whatever is, sending a
+/// message or replacing text there.
+pub async fn send_chat(line_for: impl FnOnce(&GameWindow) -> Result<String>) -> Result<()> {
     let Some(window) = focus_game_window() else {
         bail!("The game window wasn't found, so the chat command wasn't sent.");
     };
@@ -227,7 +221,29 @@ pub async fn send_chat(steps_for: impl FnOnce(&GameWindow) -> Result<Vec<crate::
     if !game_in_front() {
         bail!("The game didn't come to the front, so the chat command wasn't sent.");
     }
-    for step in &steps_for(&window)? {
+    let line = line_for(&window)?;
+    let steps = crate::chat::chat_steps(&line)?;
+    super::paste::with_line_on_clipboard(WinClipboard, line, press_chat_steps(steps)).await
+}
+
+/// The Win32 clipboard, for pasting a chat line.
+#[derive(Clone, Copy)]
+struct WinClipboard;
+
+impl super::paste::TextClipboard for WinClipboard {
+    fn read(self) -> Option<String> {
+        read_clipboard()
+    }
+    fn write(self, text: &str) -> Result<()> {
+        write_clipboard(text)
+    }
+    fn clear(self) {
+        clear_clipboard()
+    }
+}
+
+async fn press_chat_steps(steps: Vec<crate::chat::Step>) -> Result<()> {
+    for step in &steps {
         if let crate::chat::Step::Wait(pause) = step {
             tokio::time::sleep(*pause).await;
         }
@@ -257,6 +273,41 @@ fn with_clipboard<T>(f: impl FnOnce() -> T) -> Option<T> {
         std::thread::sleep(Duration::from_millis(10));
     }
     None
+}
+
+/// Put `text` on the clipboard as Unicode text. The clipboard is opened without an owner window,
+/// as the clipboard-win crate does; Microsoft's docs warn that SetClipboardData may then fail, which
+/// shows up here as an error rather than a wrong clipboard.
+fn write_clipboard(text: &str) -> Result<()> {
+    let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let written = with_clipboard(|| {
+        // SAFETY: the clipboard is open (`with_clipboard`). The memory is allocated for exactly
+        // `units`, locked before the copy and unlocked after it; SetClipboardData takes it over
+        // when it succeeds, and it's freed here when it doesn't. The clipboard is emptied only once
+        // the text is ready, so a failure before that leaves the player's clipboard as it was.
+        unsafe {
+            let memory = GlobalAlloc(GMEM_MOVEABLE, units.len() * size_of::<u16>());
+            if memory.is_null() {
+                return false;
+            }
+            let p = GlobalLock(memory) as *mut u16;
+            if p.is_null() {
+                GlobalFree(memory);
+                return false;
+            }
+            std::ptr::copy_nonoverlapping(units.as_ptr(), p, units.len());
+            GlobalUnlock(memory);
+            if EmptyClipboard() == 0 || SetClipboardData(CF_UNICODETEXT as u32, memory).is_null() {
+                GlobalFree(memory);
+                return false;
+            }
+            true
+        }
+    });
+    if written != Some(true) {
+        bail!("Couldn't put the chat command on the clipboard");
+    }
+    Ok(())
 }
 
 fn clear_clipboard() {

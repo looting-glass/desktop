@@ -137,14 +137,18 @@ pub struct ChatConfig {
 }
 
 impl ChatConfig {
-    /// Give the commands added in Settings (without an id yet) their ids, and drop the ones left
-    /// empty.
-    pub fn assign_ids(&mut self) {
+    /// Give the commands added in Settings or by hand (without an id yet) their ids, and drop the
+    /// ones left empty. Returns whether anything changed, which then needs saving.
+    pub fn assign_ids(&mut self) -> bool {
+        let before = self.commands.len();
         self.commands.retain(|c| !c.line.trim().is_empty());
+        let mut changed = self.commands.len() != before;
         for command in self.commands.iter_mut().filter(|c| c.id.is_empty()) {
             self.last_id += 1;
             command.id = format!("chat-{}", self.last_id);
+            changed = true;
         }
+        changed
     }
 }
 
@@ -366,10 +370,22 @@ impl Config {
     pub fn load() -> Self {
         Self::migrate_from_old_names();
         match std::fs::read_to_string(Self::path()) {
-            Ok(s) => toml::from_str::<Self>(&s).map(Self::migrate_map_marks).unwrap_or_else(|e| {
-                log::error!("invalid config, using defaults: {e}");
-                Self::default()
-            }),
+            Ok(s) => match toml::from_str::<Self>(&s) {
+                Ok(c) => {
+                    let mut c = c.migrate_map_marks();
+                    // Chat commands added by hand get their ids before anything binds them.
+                    if c.chat.assign_ids()
+                        && let Err(e) = c.save()
+                    {
+                        log::error!("saving config: {e}");
+                    }
+                    c
+                }
+                Err(e) => {
+                    log::error!("invalid config, using defaults: {e}");
+                    Self::default()
+                }
+            },
             Err(_) => {
                 let c = Self::default();
                 let _ = c.save();
@@ -520,6 +536,15 @@ mod tests {
         assert_eq!(old.poe1.league, "Standard");
         let off: Config = toml::from_str("[updates]\ncheck = false\n").unwrap();
         assert!(!off.updates.check);
+    }
+
+    #[test]
+    fn hand_added_chat_commands_get_their_own_ids() {
+        let mut c: Config = toml::from_str("[[chat.commands]]\nline = \"/afk\"\n[[chat.commands]]\nline = \"/dnd\"\n").unwrap();
+        assert!(c.chat.assign_ids(), "something to save");
+        let ids: Vec<&str> = c.chat.commands.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["chat-1", "chat-2"]);
+        assert!(!c.chat.assign_ids(), "nothing more to do");
     }
 
     #[test]

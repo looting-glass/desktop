@@ -121,19 +121,22 @@ pub async fn copy_item() -> Result<Copied> {
     anyhow::bail!("The game didn't copy anything — is the cursor over an item and the game focused?")
 }
 
-/// Focus the game and type the chat line `steps_for` makes for its window (`chat::chat_steps`).
-/// Nothing is typed unless the game's window was found and focused: the keys would go to whatever
-/// has the focus, sending a message or replacing text there.
-pub async fn send_chat(steps_for: impl FnOnce(&GameWindow) -> Result<Vec<crate::chat::Step>>) -> Result<()> {
+/// Focus the game and send it the chat line `line_for` gives for its window (`chat::chat_steps`),
+/// pasted from the clipboard, then put the player's own clipboard text back. Nothing is sent
+/// unless the game's window was found and focused: the keys would go to whatever has the focus,
+/// sending a message or replacing text there.
+pub async fn send_chat(line_for: impl FnOnce(&GameWindow) -> Result<String>) -> Result<()> {
     let selection = selection().await;
-    let keys = selection.keys?;
+    let (keys, clipboard) = (selection.keys?, selection.clipboard?);
     if selection.focus == focus::Focus::None {
         anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends no chat commands.");
     }
     let Some(window) = selection.focus.focus_game().await else {
         anyhow::bail!("The game window wasn't found, so the chat command wasn't sent.");
     };
-    keys.send_chat(steps_for(&window)?).await
+    let line = line_for(&window)?;
+    let steps = crate::chat::chat_steps(&line)?;
+    super::paste::with_line_on_clipboard(clipboard, line, keys.send_chat(steps)).await
 }
 
 pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {

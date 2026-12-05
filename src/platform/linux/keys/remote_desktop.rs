@@ -1,7 +1,7 @@
 //! Keys through the RemoteDesktop portal's keyboard (keyboard only, no screen sharing): Ctrl+C,
 //! and chat lines.
 
-use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, SELECT_ALL_CHORD, keysym};
+use super::{KEY_ENTER, KEY_GAP, KEY_LEFTCTRL};
 use crate::chat;
 use anyhow::{Context, Result};
 use ashpd::desktop::{
@@ -45,13 +45,21 @@ async fn open_keyboard() -> Result<Keyboard> {
     Ok(Keyboard { rd, session })
 }
 
-/// A key event as the portal takes it: a key by its evdev code, or the key that types a keysym;
-/// or a pause between them.
+/// A key event as the portal takes it: a key by its evdev code (a position on the keyboard), or the
+/// key that types a keysym in the player's layout; or a pause between them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Key {
     Code(u32, bool),
     Sym(u32, bool),
     Wait(Duration),
+}
+
+/// Ctrl and a letter (its keysym, `'c'` is 0x63). Ctrl goes by position, which is the same on
+/// every layout; the letter by keysym, since its position isn't (the A key is Q on AZERTY, and C
+/// is J on Dvorak).
+fn ctrl_chord(letter: char) -> [Key; 4] {
+    let sym = u32::from(letter);
+    [Key::Code(KEY_LEFTCTRL, true), Key::Sym(sym, true), Key::Sym(sym, false), Key::Code(KEY_LEFTCTRL, false)]
 }
 
 /// Why pressing `keys` stopped: before the first key (the session was gone, so trying again on a
@@ -85,7 +93,7 @@ async fn press(kb: &Keyboard, keys: &[Key]) -> Result<(), Stopped> {
 
 /// Send Ctrl+C to the focused window.
 pub async fn send_copy() -> Result<()> {
-    send(&COPY_CHORD.map(|(code, pressed)| Key::Code(code, pressed))).await
+    send(&ctrl_chord('c')).await
 }
 
 /// Send a chat line's steps to the focused window.
@@ -93,17 +101,15 @@ pub async fn send_chat(steps: &[chat::Step]) -> Result<()> {
     send(&chat_keys(steps)).await
 }
 
-/// The portal key events for a chat line's steps: Enter and Ctrl+A by key, the text by keysym, so
-/// the player's layout doesn't matter.
+/// The portal key events for a chat line's steps.
 fn chat_keys(steps: &[chat::Step]) -> Vec<Key> {
-    let tap = |code| [Key::Code(code, true), Key::Code(code, false)];
     steps
         .iter()
         .flat_map(|step| match step {
             chat::Step::Wait(pause) => vec![Key::Wait(*pause)],
-            chat::Step::Enter => tap(KEY_ENTER).to_vec(),
-            chat::Step::SelectAll => SELECT_ALL_CHORD.map(|(code, pressed)| Key::Code(code, pressed)).to_vec(),
-            chat::Step::Type(text) => text.chars().flat_map(|c| [Key::Sym(keysym(c), true), Key::Sym(keysym(c), false)]).collect(),
+            chat::Step::Enter => vec![Key::Code(KEY_ENTER, true), Key::Code(KEY_ENTER, false)],
+            chat::Step::SelectAll => ctrl_chord('a').to_vec(),
+            chat::Step::Paste => ctrl_chord('v').to_vec(),
         })
         .collect()
 }
@@ -147,11 +153,11 @@ pub async fn warm_up() {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{KEY_A, KEY_LEFTCTRL};
+    use super::super::KEY_LEFTCTRL;
     use super::*;
 
     #[test]
-    fn chat_lines_are_typed_by_keysym_between_enter_presses() {
+    fn chat_lines_are_pasted_between_enter_presses_with_letters_by_keysym() {
         let keys = chat_keys(&chat::chat_steps("/a").unwrap());
         let code = |c, p| Key::Code(c, p);
         assert_eq!(
@@ -160,8 +166,8 @@ mod tests {
                 Key::Wait(chat::KEYS_LET_GO),
                 code(KEY_ENTER, true), code(KEY_ENTER, false),
                 Key::Wait(chat::CHAT_OPENS),
-                code(KEY_LEFTCTRL, true), code(KEY_A, true), code(KEY_A, false), code(KEY_LEFTCTRL, false),
-                Key::Sym(0x2f, true), Key::Sym(0x2f, false), Key::Sym(0x61, true), Key::Sym(0x61, false),
+                code(KEY_LEFTCTRL, true), Key::Sym(0x61, true), Key::Sym(0x61, false), code(KEY_LEFTCTRL, false),
+                code(KEY_LEFTCTRL, true), Key::Sym(0x76, true), Key::Sym(0x76, false), code(KEY_LEFTCTRL, false),
                 code(KEY_ENTER, true), code(KEY_ENTER, false),
             ]
         );

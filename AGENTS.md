@@ -46,9 +46,10 @@ instead of finding a way around them.
 
 - **One game command per key press.** The game gets input from us only as what a shortcut
   sends: the copy (Ctrl+C) for a price check, or one chat line for a chat command (Enter, Ctrl+A,
-  the line, Enter). Once per press, never started by a timer, a file or log change or what's on
-  screen, and never several commands chained from one press: a chat line is one line. The
-  clipboard is read once for a price check's press, and only for the check the user asked for.
+  Ctrl+V with the line on the clipboard, Enter). Once per press, never started by a timer, a file
+  or log change or what's on screen, and never several commands chained from one press: a chat
+  line is one line. The clipboard is read once for a price check's press, only for the check the
+  user asked for, and around a chat command's paste only to put the user's own text back.
 - **Beside the game, not in it.** We see the game only through what it copies to the clipboard.
   Reading or changing its memory or files is a bannable offence (Terms 7b).
 - **Documented endpoints first.** GGG supports only what their

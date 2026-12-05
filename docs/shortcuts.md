@@ -26,9 +26,15 @@ The global shortcuts work anywhere, in the game too. How to set them depends on 
 
 ## Chat commands
 
-A chat command shortcut sends one line to the game's chat: it presses Enter, Ctrl+A (so the line
-replaces anything left in the chat box), types the line and presses Enter. One key press sends
-one line, nothing more. What was in the chat box is replaced, and the clipboard is left alone.
+A chat command shortcut sends one line to the game's chat, the way Awakened PoE Trade does: the
+game takes no commands from other programs, so the line goes in as you would put it there. It
+puts the line on the clipboard and presses Enter, Ctrl+A (so the line replaces anything left in
+the chat box), Ctrl+V and Enter. Your clipboard text is put back right after; an image you had
+copied isn't, and a clipboard manager such as Klipper keeps the line in its history. One key
+press sends one line, nothing more.
+
+Close the chat before pressing a chat command key. With the chat open, the first Enter sends what
+you had typed there instead.
 
 - It's sent only once Looting Glass has found the game window and given it the focus, so the keys
   never land in another window. Where the desktop doesn't let it do that (Focus *none* in
@@ -38,7 +44,7 @@ one line, nothing more. What was in the chat box is replaced, and the clipboard 
 - It starts a quarter of a second after the key press, so the shortcut's own keys are let go
   first: Enter with Ctrl still held means something else to the game. Single keys such as F5
   work best.
-- Typing chat lines is new: on Windows, Hyprland, Sway and Umbriel (experimental) it hasn't been
+- Chat commands are new: on Windows, Hyprland, Sway and Umbriel (experimental) they haven't been
   tried with the game yet.
 
 Add your own under *Chat commands* with *Add your own command*, such as `/afk back in 5` or

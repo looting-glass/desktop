@@ -266,7 +266,7 @@ async fn chat_command(id: &str) {
     let sent = platform::send_chat(|window| {
         // Whether the command is the game's: the game in front, or else the configured one.
         let game = detect::from_window(window).unwrap_or(cfg.game);
-        chat::chat_steps(&chat::line_for(id, game, &cfg.chat.commands)?)
+        chat::line_for(id, game, &cfg.chat.commands)
     });
     if let Err(e) = sent.await {
         log::warn!("chat command {id}: {e:#}");

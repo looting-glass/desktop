@@ -130,9 +130,10 @@ ApplicationWindow {
         c.updates.check = checkUpdates.checked
         for (const id in typedKeys)
             c.shortcuts[id] = typedKeys[id].trim()
-        typedKeys = {}
         const err = Backend.saveConfig(JSON.stringify(c))
         if (err === "") {
+            // Kept when the save fails, so typed keys aren't lost to an error.
+            typedKeys = {}
             // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
             cfg.chat = JSON.parse(Backend.configJson()).chat
             chatRev++

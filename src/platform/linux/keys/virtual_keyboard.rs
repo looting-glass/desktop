@@ -2,9 +2,9 @@
 //! wlroots-style compositors offer to any client: Ctrl+C, and chat lines. EXPERIMENTAL, not yet
 //! tested with the game.
 
-use super::{COPY_CHORD, KEY_A, KEY_ENTER, KEY_GAP, KEY_LEFTCTRL, SELECT_ALL_CHORD};
+use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, KEY_LEFTCTRL, PASTE_CHORD, SELECT_ALL_CHORD};
 use crate::chat;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use rustix::fs::{MemfdFlags, memfd_create};
 use std::fs::File;
 use std::io::Write;
@@ -37,52 +37,28 @@ const KEYMAP: &str = r#"xkb_keymap {
 };
 "#;
 
-/// The keys a chat line is typed with start at this evdev code: well past Ctrl, A and Enter, and
-/// with room for any line's distinct characters before XKB's last keycode (255, or evdev 247).
-const FIRST_TYPED_KEY: u32 = 64;
-const LAST_KEY: u32 = 247;
-
-/// A keymap for sending `text` to the chat: Enter, Ctrl and A, and a key for each distinct
-/// character of `text`, mapped straight to that character, so capitals and `/` need no Shift and
-/// the player's layout doesn't matter. Returns the keymap and each character's evdev code.
-fn chat_keymap(text: &str) -> Result<(String, Vec<(char, u32)>)> {
-    let mut keys: Vec<(char, u32)> = Vec::new();
-    for c in text.chars() {
-        if !keys.iter().any(|&(k, _)| k == c) {
-            let code = FIRST_TYPED_KEY + keys.len() as u32;
-            if code > LAST_KEY {
-                bail!("The chat command has too many different characters to type.");
-            }
-            keys.push((c, code));
-        }
-    }
-    let codes: String = keys.iter().map(|(_, code)| format!("        <T{code}> = {};\n", code + 8)).collect();
-    let symbols: String = keys.iter().map(|&(c, code)| format!("        key <T{code}> {{ [ U{:04X} ] }};\n", u32::from(c))).collect();
-    let keymap = format!(
-        r#"xkb_keymap {{
-    xkb_keycodes "lootingglass" {{
+/// The keymap for chat lines: Ctrl, A and V (for Ctrl+A and Ctrl+V) and Enter, whatever the
+/// user's layout.
+const CHAT_KEYMAP: &str = r#"xkb_keymap {
+    xkb_keycodes "lootingglass" {
         minimum = 8;
         maximum = 255;
-        <LCTL> = {ctrl};
-        <RTRN> = {enter};
-        <AC01> = {a};
-{codes}    }};
-    xkb_types "lootingglass" {{ include "complete" }};
-    xkb_compatibility "lootingglass" {{ include "complete" }};
-    xkb_symbols "lootingglass" {{
-        key <LCTL> {{ [ Control_L ] }};
-        key <RTRN> {{ [ Return ] }};
-        key <AC01> {{ [ a, A ] }};
-{symbols}        modifier_map Control {{ <LCTL> }};
-    }};
-}};
-"#,
-        ctrl = KEY_LEFTCTRL + 8,
-        enter = KEY_ENTER + 8,
-        a = KEY_A + 8,
-    );
-    Ok((keymap, keys))
-}
+        <LCTL> = 37;
+        <RTRN> = 36;
+        <AC01> = 38;
+        <AB04> = 55;
+    };
+    xkb_types "lootingglass" { include "complete" };
+    xkb_compatibility "lootingglass" { include "complete" };
+    xkb_symbols "lootingglass" {
+        key <LCTL> { [ Control_L ] };
+        key <RTRN> { [ Return ] };
+        key <AC01> { [ a, A ] };
+        key <AB04> { [ v, V ] };
+        modifier_map Control { <LCTL> };
+    };
+};
+"#;
 
 /// Control is the third of XKB's fixed real modifiers (Shift, Lock, Control, …).
 const CONTROL_MASK: u32 = 1 << 2;
@@ -117,8 +93,8 @@ enum Action {
     Wait(Duration),
 }
 
-/// A chat line's steps as actions on `chat_keymap`'s keys (`keys`: each character's code).
-fn chat_actions(steps: &[chat::Step], keys: &[(char, u32)]) -> Vec<Action> {
+/// A chat line's steps as actions on `CHAT_KEYMAP`'s keys.
+fn chat_actions(steps: &[chat::Step]) -> Vec<Action> {
     let tap = |key| [Step { key, pressed: true, modifiers: None }, Step { key, pressed: false, modifiers: None }].map(Action::Key);
     steps
         .iter()
@@ -127,11 +103,7 @@ fn chat_actions(steps: &[chat::Step], keys: &[(char, u32)]) -> Vec<Action> {
                 chat::Step::Wait(pause) => vec![Action::Wait(*pause)],
                 chat::Step::Enter => tap(KEY_ENTER).into(),
                 chat::Step::SelectAll => chord_steps(SELECT_ALL_CHORD).map(Action::Key).collect(),
-                chat::Step::Type(text) => text
-                    .chars()
-                    .filter_map(|c| keys.iter().find(|&&(k, _)| k == c).map(|&(_, code)| code))
-                    .flat_map(tap)
-                    .collect(),
+                chat::Step::Paste => chord_steps(PASTE_CHORD).map(Action::Key).collect(),
             }
         })
         .collect()
@@ -163,9 +135,7 @@ pub fn send_copy() -> Result<()> {
 
 /// Send a chat line's steps to the focused window. Blocking.
 pub fn send_chat(steps: &[chat::Step]) -> Result<()> {
-    let text: String = steps.iter().filter_map(|s| if let chat::Step::Type(t) = s { Some(t.as_str()) } else { None }).collect();
-    let (keymap, keys) = chat_keymap(&text)?;
-    send(&keymap, chat_actions(steps, &keys).into_iter())
+    send(CHAT_KEYMAP, chat_actions(steps).into_iter())
 }
 
 /// Carry out `actions` on a virtual keyboard with `keymap`. Blocking.
@@ -212,7 +182,7 @@ fn keymap_file(keymap: &str) -> Result<File> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{KEY_A, KEY_C, KEY_ENTER};
+    use super::super::{KEY_A, KEY_C, KEY_V};
     use super::*;
 
     #[test]
@@ -230,9 +200,8 @@ mod tests {
     }
 
     #[test]
-    fn chat_lines_press_each_characters_key_with_ctrl_held_for_select_all() {
-        let (_, keys) = chat_keymap("/a").unwrap();
-        let actions = chat_actions(&chat::chat_steps("/a").unwrap(), &keys);
+    fn chat_lines_select_all_and_paste_with_ctrl_held() {
+        let actions = chat_actions(&chat::chat_steps("/a").unwrap());
         let key = |key, pressed, modifiers| Action::Key(Step { key, pressed, modifiers });
         assert_eq!(
             actions,
@@ -241,31 +210,17 @@ mod tests {
                 key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
                 Action::Wait(chat::CHAT_OPENS),
                 key(KEY_LEFTCTRL, true, Some(CONTROL_MASK)), key(KEY_A, true, None), key(KEY_A, false, None), key(KEY_LEFTCTRL, false, Some(0)),
-                key(64, true, None), key(64, false, None), key(65, true, None), key(65, false, None),
+                key(KEY_LEFTCTRL, true, Some(CONTROL_MASK)), key(KEY_V, true, None), key(KEY_V, false, None), key(KEY_LEFTCTRL, false, Some(0)),
                 key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
             ]
         );
     }
 
     #[test]
-    fn chat_keymap_has_a_key_per_character() {
-        let (keymap, keys) = chat_keymap("/afk").unwrap();
-        assert_eq!(keys, [('/', 64), ('a', 65), ('f', 66), ('k', 67)]);
-        assert!(keymap.contains("<T64> = 72;") && keymap.contains("key <T64> { [ U002F ] };"), "{keymap}");
-        assert!(keymap.contains(&format!("<RTRN> = {};", KEY_ENTER + 8)) && keymap.contains("key <RTRN> { [ Return ] };"));
-        assert!(keymap.contains(&format!("<AC01> = {};", KEY_A + 8)) && keymap.contains("modifier_map Control { <LCTL> };"));
-    }
-
-    #[test]
-    fn repeated_characters_share_a_key_and_capitals_are_their_own() {
-        let (_, keys) = chat_keymap("aAa").unwrap();
-        assert_eq!(keys, [('a', 64), ('A', 65)]);
-    }
-
-    #[test]
-    fn a_line_with_too_many_different_characters_is_refused() {
-        let text: String = (0..200).filter_map(|i| char::from_u32(0x4e00 + i)).collect();
-        assert!(chat_keymap(&text).is_err());
+    fn chat_keymap_maps_its_keys_to_ctrl_a_v_and_enter() {
+        for (name, code) in [("LCTL", KEY_LEFTCTRL), ("RTRN", KEY_ENTER), ("AC01", KEY_A), ("AB04", KEY_V)] {
+            assert!(CHAT_KEYMAP.contains(&format!("<{name}> = {};", code + 8)), "{name}");
+        }
     }
 
     #[test]

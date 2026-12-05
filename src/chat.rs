@@ -1,6 +1,8 @@
 //! Chat commands: shortcuts that send one line to the game's chat, such as `/hideout`. One key
-//! press sends one line, as GGG's rules for tools ask; what the keys are is decided here, and the
-//! key senders (`platform`) only press them.
+//! press sends one line, as GGG's rules for tools ask. The game takes no commands from other
+//! programs, so the line goes in as a player would put it: open the chat, paste, Enter. What the
+//! keys are is decided here; the key senders (`platform`) only press them, around putting the line
+//! on the clipboard and the player's own text back.
 
 use crate::config::{Game, OwnCommand};
 use anyhow::{Result, bail};
@@ -47,6 +49,10 @@ pub const KEYS_LET_GO: Duration = Duration::from_millis(250);
 /// read as hotkeys.
 pub const CHAT_OPENS: Duration = Duration::from_millis(100);
 
+/// How long the game takes to read the clipboard after Ctrl+V, before the player's own clipboard
+/// text is put back (Awakened PoE Trade waits 120 ms too).
+pub const CLIPBOARD_READ: Duration = Duration::from_millis(120);
+
 /// One step of sending a chat line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -56,9 +62,9 @@ pub enum Step {
     Enter,
     /// Ctrl+A: selects whatever was left in the chat box, so the line replaces it.
     SelectAll,
-    /// Types this text. Typing rather than pasting leaves the clipboard alone, which may hold
-    /// something the player copied.
-    Type(String),
+    /// Ctrl+V, with the line on the clipboard: the game takes the line exactly, whatever the
+    /// keyboard layout (typed, `/` on a Swedish layout came out as `7`).
+    Paste,
 }
 
 /// The steps that send `line` to the chat, or why it can't be sent.
@@ -69,7 +75,7 @@ pub fn chat_steps(line: &str) -> Result<Vec<Step>> {
     if line.contains(['\n', '\r']) {
         bail!("A chat command is one line: a line break would send a second message from the same key press.");
     }
-    Ok(vec![Step::Wait(KEYS_LET_GO), Step::Enter, Step::Wait(CHAT_OPENS), Step::SelectAll, Step::Type(line.to_string()), Step::Enter])
+    Ok(vec![Step::Wait(KEYS_LET_GO), Step::Enter, Step::Wait(CHAT_OPENS), Step::SelectAll, Step::Paste, Step::Enter])
 }
 
 #[cfg(test)]
@@ -84,7 +90,7 @@ mod tests {
             Step::Enter,
             Step::Wait(CHAT_OPENS),
             Step::SelectAll,
-            Step::Type("/hideout".into()),
+            Step::Paste,
             Step::Enter,
         ];
         assert_eq!(steps, expected);

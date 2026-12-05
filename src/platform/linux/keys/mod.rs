@@ -15,21 +15,15 @@ const KEY_LEFTCTRL: u32 = 29;
 const KEY_C: u32 = 46;
 const KEY_ENTER: u32 = 28;
 const KEY_A: u32 = 30;
+const KEY_V: u32 = 47;
 
 /// Ctrl+C as key events in order: (key, pressed).
 const COPY_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_C, true), (KEY_C, false), (KEY_LEFTCTRL, false)];
 
 /// Ctrl+A, which selects what's in the chat box: (key, pressed).
 const SELECT_ALL_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_A, true), (KEY_A, false), (KEY_LEFTCTRL, false)];
-
-/// The X keysym that types `c`: Latin-1 characters are their own code, everything else is
-/// Unicode's code with `0x0100_0000` set (as xkbcommon's `xkb_utf32_to_keysym` maps them).
-fn keysym(c: char) -> u32 {
-    match u32::from(c) {
-        code @ (0x20..=0x7e | 0xa0..=0xff) => code,
-        code => 0x0100_0000 | code,
-    }
-}
+/// Ctrl+V, which pastes the chat line over it: (key, pressed).
+const PASTE_CHORD: [(u32, bool); 4] = [(KEY_LEFTCTRL, true), (KEY_V, true), (KEY_V, false), (KEY_LEFTCTRL, false)];
 
 /// Games often sample key state once per frame, so space key events out by more than a frame.
 const KEY_GAP: Duration = Duration::from_millis(25);
@@ -94,20 +88,5 @@ impl KeySender {
             Self::RemoteDesktop => remote_desktop::send_copy().await,
             Self::VirtualKeyboard => tokio::task::spawn_blocking(virtual_keyboard::send_copy).await?,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keysyms_for_typed_text() {
-        assert_eq!(keysym('/'), 0x2f);
-        assert_eq!(keysym('a'), 0x61);
-        assert_eq!(keysym('A'), 0x41);
-        assert_eq!(keysym(' '), 0x20);
-        assert_eq!(keysym('é'), 0xe9, "Latin-1");
-        assert_eq!(keysym('ł'), 0x0100_0142, "beyond Latin-1");
     }
 }
