@@ -539,8 +539,13 @@ impl qobject::Backend {
         q(format!("Couldn't restart Looting Glass: {e}. Start it again yourself."))
     }
 
+    /// Search again with the filters edited in the overlay, for the check it shows: read here, on
+    /// the Qt thread, where the view is set, so a check started since doesn't take them.
     fn search(&self, spec: &QString) {
-        send_event(Event::Search(spec.to_string()));
+        match crate::overlay::shown_check() {
+            Some(item) => send_event(Event::Search(spec.to_string(), item)),
+            None => log::error!("search from the overlay with no item shown"),
+        }
     }
 
     fn measure_mark(&self, mark: &QString) {
