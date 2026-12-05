@@ -19,12 +19,16 @@
 #include <QNetworkRequest>
 #include <QQmlApplicationEngine>
 #include <QQmlNetworkAccessManagerFactory>
+#include <QQmlProperty>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegion>
 #include <QSGRendererInterface>
 #include <QTimer>
 #include <QWindow>
+#include <functional>
+#include <initializer_list>
+#include <optional>
 
 #ifdef LOOTINGGLASS_QT_TRAY
 // Implemented in Rust (src/platform/windows.rs).
@@ -126,12 +130,141 @@ static QScreen *screenNamed(const QString &name)
     return nullptr;
 }
 
-#ifndef LOOTINGGLASS_LAYER_SHELL
-// The overlay's size (QML's overlayWidth/Height): the window is that size here, while the
-// layer-shell surface covers its monitor.
-static QSize overlaySize(const QWindow *w)
+// Calls `react` after any of the overlay's QML properties `names` changed, or the monitors did (one
+// plugged in, unplugged or moved): once for the lot when several change together, as a drag moves
+// the card and resizes it.
+static void followProperties(QWindow *w, std::initializer_list<const char *> names, std::function<void()> react)
 {
-    return QSize(w->property("overlayWidth").toInt(), w->property("overlayHeight").toInt());
+    auto *pending = new QTimer(w);
+    pending->setSingleShot(true);
+    pending->setInterval(0);
+    QObject::connect(pending, &QTimer::timeout, w, std::move(react));
+    for (const char *name : names) {
+        // QML-declared properties have no C++ signal to connect a lambda to; their notify signal
+        // starts the timer instead.
+        if (!QQmlProperty(w, QString::fromLatin1(name)).connectNotifySignal(pending, SLOT(start())))
+            qWarning("overlay: no property %s to follow", name);
+    }
+    auto followMonitor = [pending](QScreen *s) {
+        QObject::connect(s, &QScreen::geometryChanged, pending, qOverload<>(&QTimer::start));
+    };
+    for (QScreen *s : QGuiApplication::screens())
+        followMonitor(s);
+    QObject::connect(qApp, &QGuiApplication::screenAdded, pending, [pending, followMonitor](QScreen *s) {
+        followMonitor(s);
+        pending->start();
+    });
+    QObject::connect(qApp, &QGuiApplication::screenRemoved, pending, qOverload<>(&QTimer::start));
+}
+
+#ifdef LOOTINGGLASS_LAYER_SHELL
+// Layer-shell (overlay, no decorations, always on top) needs native Wayland: overrides a
+// session-wide QT_QPA_PLATFORM=xcb for this process. Returns what to restore for children once
+// QApplication exists, or nothing when it left the variable alone.
+static std::optional<QByteArray> preferWayland()
+{
+    if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") || !qEnvironmentVariableIsEmpty("LOOTINGGLASS_ALLOW_X11"))
+        return std::nullopt;
+    const QByteArray before = qgetenv("QT_QPA_PLATFORM");
+    qputenv("QT_QPA_PLATFORM", "wayland");
+    return before;
+}
+
+static void restoreQpa(const std::optional<QByteArray> &before)
+{
+    if (!before)
+        return;
+    if (before->isNull())
+        qunsetenv("QT_QPA_PLATFORM");
+    else
+        qputenv("QT_QPA_PLATFORM", *before);
+}
+
+// Turns the overlay into a layer-shell surface that covers its monitor. This must happen before
+// the platform window exists, otherwise it becomes a normal decorated toplevel.
+static void makeLayerShellOverlay(QWindow *w)
+{
+    if (w->handle())
+        w->destroy();
+    auto *ls = LayerShellQt::Window::get(w);
+    ls->setScope(QStringLiteral("lootingglass-overlay"));
+    ls->setLayer(LayerShellQt::Window::LayerOverlay);
+    ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+    ls->setActivateOnShow(true);
+    // The surface covers its whole monitor (over panels) and is transparent. QML draws the
+    // overlay's card where its margins put it, and the input region is the card, so clicks
+    // beside it reach the game. Moving or resizing the overlay then only redraws the card:
+    // moving the surface itself would need the compositor, which applies it a frame or more
+    // after the pointer events that asked for it, so a drag would fight its own moves.
+    using LayerShellQt::Window;
+    ls->setAnchors(Window::Anchors(Window::AnchorTop | Window::AnchorBottom | Window::AnchorLeft
+                                   | Window::AnchorRight));
+    ls->setExclusiveZone(-1);
+    w->setProperty("coversMonitor", true);
+    // The monitor, input region and keyboard come from QML properties, applied on every show:
+    // the surface is recreated on every show, so its monitor is chosen each time.
+    auto apply = [w, ls] {
+        if (QScreen *s = screenNamed(w->property("overlayScreen").toString())) {
+            if (ls->screen() != s)
+                ls->setScreen(s);
+        } else if (!ls->wantsToBeOnActiveScreen()) {
+            // The active screen: the game's when the hotkey is pressed.
+            ls->setWantsToBeOnActiveScreen(true);
+        }
+        const QRegion card(w->property("cardRect").toRect());
+        if (w->mask() != card)
+            w->setMask(card);
+        // Off while the game copies an item, so Ctrl+C reaches the game with the overlay still
+        // on screen.
+        const auto keyboard = w->property("wantsKeyboard").toBool() ? Window::KeyboardInteractivityOnDemand
+                                                                     : Window::KeyboardInteractivityNone;
+        if (ls->keyboardInteractivity() != keyboard)
+            ls->setKeyboardInteractivity(keyboard);
+    };
+    apply();
+    QObject::connect(w, &QWindow::visibleChanged, w, apply);
+    // Moves, resizes and monitor changes while it's shown.
+    followProperties(w, {"overlayScreen", "cardRect", "wantsKeyboard"}, [w, ls, apply] {
+        if (!w->isVisible())
+            return;
+        QScreen *screenBefore = ls->screen();
+        apply();
+        // A layer surface can't change monitors: moved to another one, show it again there.
+        if (ls->screen() != screenBefore) {
+            w->hide();
+            w->show();
+        }
+    });
+}
+#else
+// Makes the overlay a frameless always-on-top tool window the size of the card, on the monitor
+// it was moved to or else the one under the cursor (the game's), where QML puts it.
+static void makeToolWindowOverlay(QWindow *w)
+{
+    w->setFlags(w->flags() | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
+    auto place = [w](bool pickScreen) {
+        QScreen *s = screenNamed(w->property("overlayScreen").toString());
+        if (!s && pickScreen)
+            s = QGuiApplication::screenAt(QCursor::pos());
+        if (s && w->screen() != s)
+            w->setScreen(s);
+        const QRect g = w->screen()->geometry();
+        const QRect placed(g.topLeft() + QPoint(w->property("cardX").toInt(), w->property("cardY").toInt()),
+                           QSize(w->property("overlayWidth").toInt(), w->property("overlayHeight").toInt()));
+        if (w->geometry() != placed)
+            w->setGeometry(placed);
+    };
+    QObject::connect(w, &QWindow::visibleChanged, w, [w, place](bool visible) {
+        if (visible) {
+            place(true);
+            w->requestActivate();
+        }
+    });
+    // Moves, resizes and side or monitor changes while it's shown.
+    followProperties(w, {"overlayScreen", "cardX", "cardY", "overlayWidth", "overlayHeight"}, [w, place] {
+        if (w->isVisible())
+            place(false);
+    });
 }
 #endif
 
@@ -194,22 +327,9 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
     static char *argv[] = {arg0, nullptr};
 
 #ifdef LOOTINGGLASS_LAYER_SHELL
-    // Layer-shell (overlay, no decorations, always on top) needs native Wayland. Override a
-    // session-wide QT_QPA_PLATFORM=xcb for this process only, then restore it for children.
-    const QByteArray prevQpa = qgetenv("QT_QPA_PLATFORM");
-    const bool forceWayland = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
-        && qEnvironmentVariableIsEmpty("LOOTINGGLASS_ALLOW_X11");
-    if (forceWayland)
-        qputenv("QT_QPA_PLATFORM", "wayland");
-
+    const auto qpaBefore = preferWayland();
     QApplication app(argc, argv);
-
-    if (forceWayland) {
-        if (prevQpa.isNull())
-            qunsetenv("QT_QPA_PLATFORM");
-        else
-            qputenv("QT_QPA_PLATFORM", prevQpa);
-    }
+    restoreQpa(qpaBefore);
 #else
     QApplication app(argc, argv);
 #endif
@@ -233,98 +353,12 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
     if (engine.rootObjects().isEmpty())
         return 1;
 
+    if (auto *overlay = qobject_cast<QWindow *>(engine.rootObjects().first())) {
 #ifdef LOOTINGGLASS_LAYER_SHELL
-    // Turn the overlay into a layer-shell surface. This must happen before the platform
-    // window exists, otherwise it becomes a normal decorated toplevel.
-    if (auto *w = qobject_cast<QWindow *>(engine.rootObjects().first())) {
-        if (w->handle())
-            w->destroy();
-        auto *ls = LayerShellQt::Window::get(w);
-        ls->setScope(QStringLiteral("lootingglass-overlay"));
-        ls->setLayer(LayerShellQt::Window::LayerOverlay);
-        ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
-        ls->setActivateOnShow(true);
-        // The surface covers its whole monitor (over panels) and is transparent. QML draws the
-        // overlay's card where its margins put it, and the input region is the card, so clicks
-        // beside it reach the game. Moving or resizing the overlay then only redraws the card:
-        // moving the surface itself would need the compositor, which applies it a frame or more
-        // after the pointer events that asked for it, so a drag would fight its own moves.
-        using LayerShellQt::Window;
-        ls->setAnchors(Window::Anchors(Window::AnchorTop | Window::AnchorBottom | Window::AnchorLeft
-                                       | Window::AnchorRight));
-        ls->setExclusiveZone(-1);
-        w->setProperty("coversMonitor", true);
-        // The monitor and input region come from QML properties; reapply on every show. The
-        // surface is recreated on every show, so its monitor is chosen each time.
-        auto apply = [w, ls] {
-            if (QScreen *s = screenNamed(w->property("overlayScreen").toString())) {
-                if (ls->screen() != s)
-                    ls->setScreen(s);
-            } else if (!ls->wantsToBeOnActiveScreen()) {
-                // The active screen: the game's when the hotkey is pressed.
-                ls->setWantsToBeOnActiveScreen(true);
-            }
-            const QRegion card(w->property("cardRect").toRect());
-            if (w->mask() != card)
-                w->setMask(card);
-            // Off while the game copies an item, so Ctrl+C reaches the game with the overlay
-            // still on screen.
-            const auto keyboard = w->property("wantsKeyboard").toBool() ? Window::KeyboardInteractivityOnDemand
-                                                                         : Window::KeyboardInteractivityNone;
-            if (ls->keyboardInteractivity() != keyboard)
-                ls->setKeyboardInteractivity(keyboard);
-        };
-        apply();
-        QObject::connect(w, &QWindow::visibleChanged, w, apply);
-        // QML-declared properties can't be connected to a lambda from here, so poll cheaply
-        // while visible to pick up moves, resizes and monitor changes.
-        auto *timer = new QTimer(w);
-        timer->setInterval(16);
-        QObject::connect(timer, &QTimer::timeout, w, [w, ls, apply] {
-            if (!w->isVisible())
-                return;
-            QScreen *screenBefore = ls->screen();
-            apply();
-            // A layer surface can't change monitors: moved to another one, show it again there.
-            if (ls->screen() != screenBefore) {
-                w->hide();
-                w->show();
-            }
-        });
-        timer->start();
-    }
+        makeLayerShellOverlay(overlay);
 #else
-    // Other platforms: frameless always-on-top tool window the size of the overlay, on the
-    // monitor it was moved to or else the one under the cursor (the game's), where QML puts it.
-    if (auto *w = qobject_cast<QWindow *>(engine.rootObjects().first())) {
-        w->setFlags(w->flags() | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
-        auto place = [w](bool pickScreen) {
-            QScreen *s = screenNamed(w->property("overlayScreen").toString());
-            if (!s && pickScreen)
-                s = QGuiApplication::screenAt(QCursor::pos());
-            if (s && w->screen() != s)
-                w->setScreen(s);
-            const QRect g = w->screen()->geometry();
-            const QRect placed(g.topLeft() + QPoint(w->property("cardX").toInt(), w->property("cardY").toInt()),
-                               overlaySize(w));
-            if (w->geometry() != placed)
-                w->setGeometry(placed);
-        };
-        QObject::connect(w, &QWindow::visibleChanged, w, [w, place](bool visible) {
-            if (visible) {
-                place(true);
-                w->requestActivate();
-            }
-        });
-        // Follow moves, resizes and side or monitor changes while visible.
-        auto *timer = new QTimer(w);
-        timer->setInterval(16);
-        QObject::connect(timer, &QTimer::timeout, w, [w, place] {
-            if (w->isVisible())
-                place(false);
-        });
-        timer->start();
-    }
+        makeToolWindowOverlay(overlay);
 #endif
+    }
     return app.exec();
 }
