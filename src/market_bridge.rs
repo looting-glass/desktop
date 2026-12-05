@@ -51,9 +51,9 @@ pub mod qobject {
 }
 
 use crate::bridge::q;
-use crate::config::CurrencyPin;
+use crate::config::{Config, CurrencyPin};
 use crate::market::{self, Item, Latest, Route, Scope, pins, search};
-use crate::{config, rt};
+use crate::rt;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde::Serialize;
@@ -127,7 +127,7 @@ fn shown(e: &anyhow::Error) -> QString {
 
 impl qobject::Market {
     fn load(mut self: Pin<&mut Self>) {
-        let scope = Scope::of(&config());
+        let scope = Scope::of(&Config::current());
         self.as_mut().run(Job::Load, async move { market::items(&scope).await }, |mut m, found| {
             let (items, error) = match found {
                 Ok(items) => (items, QString::default()),
@@ -147,7 +147,7 @@ impl qobject::Market {
         // The old route is about to be replaced: checking it now would spend requests on it.
         self.as_mut().forget(Job::Check);
         self.as_mut().rust_mut().route = None;
-        let scope = Scope::of(&config());
+        let scope = Scope::of(&Config::current());
         let (have, want) = (have.to_string(), want.to_string());
         let items = self.items.clone();
         self.as_mut().run(Job::Convert, async move { market::convert(&scope, &items, &have, &want, amount).await }, |mut m, found| {
@@ -178,7 +178,7 @@ impl qobject::Market {
 
     fn check(mut self: Pin<&mut Self>) {
         let Some(route) = self.route.clone() else { return };
-        let scope = Scope::of(&config());
+        let scope = Scope::of(&Config::current());
         self.as_mut().run(Job::Check, async move { market::check(&scope, &route).await }, |mut m, found| match found {
             Ok(steps) => {
                 m.as_mut().set_error(QString::default());
@@ -192,7 +192,7 @@ impl qobject::Market {
         let pin = CurrencyPin { have: have.to_string(), want: want.to_string() };
         let thread = self.qt_thread();
         rt().spawn(async move {
-            let saved = crate::config::Config::update(|c| {
+            let saved = Config::update(|c| {
                 let game = c.game;
                 c.game_cfg_mut(game).pin_currency(pin, on);
             });
@@ -207,7 +207,7 @@ impl qobject::Market {
     }
 
     fn show_pins(self: Pin<&mut Self>) {
-        let cfg = config();
+        let cfg = Config::current();
         let pins = &cfg.game_cfg(cfg.game).currency_pins;
         let shown = json(&pins::pinned(&self.items, pins));
         self.set_pins(shown);

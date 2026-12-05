@@ -38,7 +38,7 @@ pub fn bind_help(syntax: &dyn Syntax) -> BindHelp {
 /// the file offered; after, with their keys to record.
 pub async fn list() -> ShortcutList {
     let syntax = hyprland::syntax().await;
-    let cfg = crate::config();
+    let cfg = Config::current();
     let shortcuts = shortcut_list::all(&cfg.chat.commands);
     let loaded = loaded_binds().await;
     let bound_elsewhere = loaded_binds::bound_elsewhere_warning(&loaded.as_ref().map(LoadedBinds::bound_elsewhere).unwrap_or_default(), &shortcuts);
@@ -119,7 +119,7 @@ pub async fn use_file(text: &str) -> Result<()> {
 /// Write the file again if it's missing, such as deleted by hand. No reload: no keys changed, and
 /// Hyprland keeps the binds it loaded until its config is next reloaded.
 pub async fn restore() -> Result<()> {
-    let Some(file) = crate::config().hyprland.file else {
+    let Some(file) = Config::current().hyprland.file.clone() else {
         return Ok(());
     };
     if tokio::fs::try_exists(&file).await.unwrap_or(false) {
@@ -130,7 +130,7 @@ pub async fn restore() -> Result<()> {
 
 /// After a save: write the file when its binds changed, and have Hyprland reload.
 pub async fn sync() -> Result<()> {
-    let Some(file) = crate::config().hyprland.file else {
+    let Some(file) = Config::current().hyprland.file.clone() else {
         return Ok(());
     };
     // Unreadable counts as missing: the file is ours, written whole.
@@ -144,7 +144,7 @@ pub async fn sync() -> Result<()> {
 
 /// The file's contents for the config as it is now.
 async fn current_contents() -> String {
-    let cfg = crate::config();
+    let cfg = Config::current();
     binds_file::contents(hyprland::syntax().await, &shortcut_list::all(&cfg.chat.commands), &cfg.hyprland.keys)
 }
 
