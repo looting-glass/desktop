@@ -19,9 +19,9 @@ something draws wrongly on your system, start it on the GPU instead, and please 
 QT_QUICK_BACKEND=rhi lootingglass
 ```
 
-## "The game didn't copy anything"
+## "Nothing was copied"
 
-Make sure the cursor is over an item. On KDE, also check that you allowed keyboard control when
+Make sure the cursor is over an item in the game. On KDE, also check that you allowed keyboard control when
 Plasma asked: Looting Glass needs it to press Ctrl+C in the game. To ask again, delete
 `~/.local/state/lootingglass/remote-desktop.token` and restart Looting Glass.
 

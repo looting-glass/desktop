@@ -8,6 +8,17 @@ TestCase {
     name: "EditableSpec"
 
     EditableSpec { id: editable }
+    // The overlay's filter list: a row per filter, each reading its filter from the spec.
+    Item {
+        Repeater {
+            id: filterRows
+            model: editable.hasSpec ? editable.spec.filters : []
+            Item {
+                required property int index
+                readonly property bool on: { editable.rev; return editable.spec.filters[index].enabled }
+            }
+        }
+    }
     SignalSpy { id: searches; target: editable; signalName: "searchRequested" }
 
     // A rare's spec as `trade::prepare` sends it, cut down to what the edits touch.
@@ -35,6 +46,14 @@ TestCase {
         editable.load("")
         verify(!editable.hasSpec)
         verify(!editable.changed)
+    }
+
+    function test_the_filter_list_empties_and_refills_with_the_spec() {
+        compare(filterRows.count, 2)
+        editable.load("")
+        compare(filterRows.count, 0, "no rows without a spec")
+        editable.load(checked)
+        compare(filterRows.count, 2, "and come back with the next check")
     }
 
     function test_edits_do_not_search() {
