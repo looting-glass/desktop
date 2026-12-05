@@ -28,7 +28,7 @@ fn from_item_class(class: &str) -> Option<Game> {
 
 /// Steam's app id, where the window has one; otherwise the title, which is the game's name exactly
 /// (on Windows both games share the class `POEWindowClass`, and so do standalone clients).
-fn from_window(window: &GameWindow) -> Option<Game> {
+pub fn from_window(window: &GameWindow) -> Option<Game> {
     let steam_app = window.class.strip_prefix("steam_app_");
     match STEAM_APPS.iter().find(|&&(id, _)| Some(id) == steam_app) {
         Some(&(_, game)) => Some(game),

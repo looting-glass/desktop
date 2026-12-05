@@ -13,7 +13,7 @@ pub fn bind_help(syntax: &dyn Syntax) -> BindHelp {
             "Hyprland binds global shortcuts in {}. Add a line for each one you want, with your own keys:",
             syntax.file_name()
         ),
-        snippet: super::snippet(syntax.comment(), |def| syntax.bind(def.preferred_trigger, &format!("{APP_ID}:{}", def.id))),
+        snippet: super::snippet(syntax.comment(), |def| syntax.bind(def.default_keys, &format!("{APP_ID}:{}", def.id))),
         desktop_editor: false,
     }
 }

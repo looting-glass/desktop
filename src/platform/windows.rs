@@ -3,6 +3,7 @@
 //! - hotkeys:   RegisterHotKey on a dedicated thread; bindings live in config.toml
 //!              (`[shortcuts]`) and are edited in Looting Glass's own settings
 //! - copy_item: SendInput Ctrl+C to the game, then read the Win32 clipboard
+//! - send_chat: SendInput a chat line to the game: Enter, Ctrl+A, the text, Enter
 //! - focus:     SetForegroundWindow on the game window (class `POEWindowClass`), whose title
 //!              tells the two games apart
 //! - tray:      QSystemTrayIcon in cpp/main.cpp, calling back into `lootingglass_tray_*` below
@@ -27,7 +28,7 @@ use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_NOREPEAT, RegisterHotKey,
-    SendInput, UnregisterHotKey, VK_C, VK_CONTROL,
+    KEYEVENTF_UNICODE, SendInput, UnregisterHotKey, VK_A, VK_C, VK_CONTROL, VK_RETURN,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
@@ -36,6 +37,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 /// Window class of both PoE 1 and PoE 2.
 const GAME_CLASS: &str = "POEWindowClass";
+/// How long Windows takes to bring the game to the front before keys reach it.
+const FOCUS_WAIT: Duration = Duration::from_millis(40);
+/// Games often sample key state once per frame, so key events are spaced out by more than one.
+const KEY_GAP: Duration = Duration::from_millis(25);
 /// Posted to the hotkey thread to re-register hotkeys after the config changed.
 const WM_RELOAD: u32 = WM_APP + 1;
 
@@ -49,18 +54,13 @@ fn wide(s: &str) -> Vec<u16> {
 
 // ── Hotkeys ──────────────────────────────────────────────────────────────────
 
-/// Hotkey id (index) → (config value, event).
+/// Hotkey id (index) → (keys, event), for every shortcut (`shortcut_list`).
 fn bindings() -> Vec<(String, Event)> {
-    let s = crate::config().shortcuts;
-    vec![
-        (s.price_check, Event::PriceCheck),
-        (s.toggle_game, Event::ToggleGame),
-        (s.manual_check, Event::OpenManual),
-        (s.currency, Event::OpenCurrency),
-        (s.settings, Event::OpenSettings),
-        (s.hide_overlay, Event::HideOverlay),
-        (s.item_info, Event::OpenItemInfo),
-    ]
+    let cfg = crate::config();
+    crate::shortcut_list::all(&cfg.chat.commands)
+        .into_iter()
+        .map(|s| (cfg.shortcuts.keys(&s.id, s.default_keys), s.event))
+        .collect()
 }
 
 /// (Re-)register all configured hotkeys for the current thread; returns the events by id.
@@ -127,12 +127,15 @@ pub async fn desktop_info() -> super::DesktopInfo {
 
 /// Windows hotkeys are edited as text in the settings window (`[shortcuts]` in the config).
 pub async fn shortcut_list() -> super::ShortcutList {
+    let cfg = crate::config();
+    let rows = super::shortcut_rows(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
     super::ShortcutList {
         editable_here: true,
         bind_help: super::BindHelp {
             text: "Examples: Ctrl+D, Ctrl+Shift+F7, Alt+W. Leave empty to unassign.".into(),
             ..Default::default()
         },
+        rows,
         ..Default::default()
     }
 }
@@ -169,30 +172,78 @@ pub async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
 /// Hotkeys are edited directly in the settings window on Windows.
 pub async fn configure_shortcuts() {}
 
-// ── Copying the item ─────────────────────────────────────────────────────────
+// ── Sending keys: copying the item, chat lines ───────────────────────────────
 
-fn key(vk: u16, up: bool) -> INPUT {
+fn keyboard_input(vk: u16, scan: u16, flags: u32) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: vk,
-                wScan: 0,
-                dwFlags: if up { KEYEVENTF_KEYUP } else { 0 },
-                time: 0,
-                dwExtraInfo: 0,
-            },
-        },
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
     }
 }
 
-fn send_copy() -> Result<()> {
-    let inputs = [key(VK_CONTROL, false), key(VK_C, false), key(VK_C, true), key(VK_CONTROL, true)];
+fn key(vk: u16, up: bool) -> INPUT {
+    keyboard_input(vk, 0, if up { KEYEVENTF_KEYUP } else { 0 })
+}
+
+/// A UTF-16 unit of text, which Windows types whatever the keyboard layout.
+fn unicode(unit: u16, up: bool) -> INPUT {
+    keyboard_input(0, unit, KEYEVENTF_UNICODE | if up { KEYEVENTF_KEYUP } else { 0 })
+}
+
+/// Press `inputs`; `what` names them for the error ("Ctrl+C").
+fn send_inputs(inputs: &[INPUT], what: &str) -> Result<()> {
+    // SAFETY: `inputs` is a live slice of initialised INPUTs, and the count and size passed say
+    // exactly that; SendInput only reads them.
     let sent = unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), size_of::<INPUT>() as i32) };
     if sent as usize != inputs.len() {
-        bail!("Windows blocked the simulated Ctrl+C (is the game running as administrator?)");
+        bail!("Windows blocked the simulated {what} (is the game running as administrator?)");
     }
     Ok(())
+}
+
+fn send_copy() -> Result<()> {
+    send_inputs(&[key(VK_CONTROL, false), key(VK_C, false), key(VK_C, true), key(VK_CONTROL, true)], "Ctrl+C")
+}
+
+/// A chat line's step as key presses; a pause has none.
+fn chat_inputs(step: &crate::chat::Step) -> Vec<INPUT> {
+    use crate::chat::Step;
+    match step {
+        Step::Wait(_) => Vec::new(),
+        Step::Enter => vec![key(VK_RETURN, false), key(VK_RETURN, true)],
+        Step::SelectAll => vec![key(VK_CONTROL, false), key(VK_A, false), key(VK_A, true), key(VK_CONTROL, true)],
+        Step::Type(text) => text.encode_utf16().flat_map(|unit| [unicode(unit, false), unicode(unit, true)]).collect(),
+    }
+}
+
+/// Focus the game and type the chat line `steps_for` makes for its window (`chat::chat_steps`),
+/// a key at a time. Nothing is typed unless the game is in front: the keys would go to whatever
+/// is, sending a message or replacing text there.
+pub async fn send_chat(steps_for: impl FnOnce(&GameWindow) -> Result<Vec<crate::chat::Step>>) -> Result<()> {
+    let Some(window) = focus_game_window() else {
+        bail!("The game window wasn't found, so the chat command wasn't sent.");
+    };
+    tokio::time::sleep(FOCUS_WAIT).await;
+    if !game_in_front() {
+        bail!("The game didn't come to the front, so the chat command wasn't sent.");
+    }
+    for step in &steps_for(&window)? {
+        if let crate::chat::Step::Wait(pause) = step {
+            tokio::time::sleep(*pause).await;
+        }
+        for input in chat_inputs(step) {
+            send_inputs(&[input], "keys")?;
+            tokio::time::sleep(KEY_GAP).await;
+        }
+    }
+    Ok(())
+}
+
+/// Whether the window in front is the game.
+fn game_in_front() -> bool {
+    // SAFETY: takes no arguments; returns null when no window is in front.
+    let front = unsafe { GetForegroundWindow() };
+    !front.is_null() && window_class(front) == GAME_CLASS
 }
 
 /// Open the clipboard, retrying briefly: another app (or the game) may hold it.
@@ -238,7 +289,7 @@ pub async fn copy_item() -> Result<Copied> {
     // Clear first so a missed keystroke can't silently return the previous item.
     tokio::task::spawn_blocking(clear_clipboard).await?;
     let window = focus_game_window();
-    tokio::time::sleep(Duration::from_millis(40)).await;
+    tokio::time::sleep(FOCUS_WAIT).await;
     tokio::task::spawn_blocking(send_copy).await??;
     for _ in 0..30 {
         tokio::time::sleep(Duration::from_millis(50)).await;

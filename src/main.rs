@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod bridge;
+mod chat;
 mod config;
 mod detect;
 mod dev;
@@ -22,6 +23,7 @@ mod platform;
 mod pseudo;
 mod ratelimit;
 mod renderer;
+mod shortcut_list;
 mod theme;
 mod trade;
 mod update;
@@ -54,6 +56,8 @@ pub enum Event {
     OpenItemInfo,
     /// Mark a map mod template "deadly", "annoying" or "" (clear), from the overlay.
     MarkMapMod(String, String),
+    /// Send the chat command with this shortcut id to the game (`chat.rs`).
+    Chat(String),
     Quit,
 }
 
@@ -225,6 +229,7 @@ async fn handle(ev: Event) {
         }
         Event::OpenItemInfo => open_item_info().await,
         Event::MarkMapMod(template, level) => mark_map_mod(&template, &level),
+        Event::Chat(id) => chat_command(&id).await,
         Event::Quit => quit(0),
     }
 }
@@ -253,6 +258,20 @@ async fn price_check() {
         Err(e) => return show_error(format!("{e:#}")),
     };
     check_text(copied.text, copied.window.as_ref()).await;
+}
+
+/// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
+async fn chat_command(id: &str) {
+    let cfg = config();
+    let sent = platform::send_chat(|window| {
+        // Whether the command is the game's: the game in front, or else the configured one.
+        let game = detect::from_window(window).unwrap_or(cfg.game);
+        chat::chat_steps(&chat::line_for(id, game, &cfg.chat.commands)?)
+    });
+    if let Err(e) = sent.await {
+        log::warn!("chat command {id}: {e:#}");
+        platform::notify("Chat command not sent", &format!("{e:#}"), None).await;
+    }
 }
 
 /// Hotkey: copy the hovered item and open its page on the configured site, without a price check.

@@ -305,6 +305,7 @@ impl qobject::Backend {
             .map_err(anyhow::Error::from)
             .and_then(|mut c| {
                 c.keep_unedited(&config());
+                c.chat.assign_ids();
                 c.save()?;
                 Ok(c)
             });

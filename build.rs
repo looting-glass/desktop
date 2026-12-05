@@ -21,6 +21,7 @@ fn main() {
             "qml/LgCheckBox.qml",
             "qml/AppTheme.qml",
             "qml/AppearancePage.qml",
+            "qml/SectionHeader.qml",
             "qml/ThemePreview.qml",
             "qml/ThemeTile.qml",
             "qml/ColorField.qml",
