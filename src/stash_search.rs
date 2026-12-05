@@ -62,7 +62,10 @@ pub struct StashSearch {
     pub left_out: Vec<String>,
 }
 
-const HOW_TO: &str = "Paste it into the stash or vendor search (Ctrl+F): it highlights the ones without your deadly mods.";
+/// When to paste it isn't obvious: Ctrl+F only opens the game's search box, and the next price check
+/// replaces the clipboard.
+pub const HOW_TO: &str = "It's on your clipboard now. In the stash, press Ctrl+F, then Ctrl+V to paste it: every map or \
+     waystone that lights up has none of your deadly mods. Paste it before your next price check, which copies over it.";
 const WHY_LEFT_OUT: &str = "There's no room for it, it has no words of its own, or it isn't a mod the game knows";
 
 impl StashSearch {
@@ -71,14 +74,14 @@ impl StashSearch {
         StashSearch { text: String::new(), left_out: Vec::new() }
     }
 
-    /// What to do with the search, and what it leaves out.
+    /// What's wrong with the search, if anything: there's none, or it leaves deadly mods out.
     pub fn notice(&self) -> String {
         let left_out = self.left_out.join(", ");
         match (self.text.is_empty(), self.left_out.is_empty()) {
             (true, true) => "Mark a mod as deadly to make a search.".into(),
             (true, false) => format!("None of your deadly mods can be searched for: {left_out}. {WHY_LEFT_OUT}."),
-            (false, true) => HOW_TO.into(),
-            (false, false) => format!("{HOW_TO} Not in it: {left_out}. {WHY_LEFT_OUT}."),
+            (false, true) => String::new(),
+            (false, false) => format!("Not in it: {left_out}. {WHY_LEFT_OUT}."),
         }
     }
 }
@@ -256,11 +259,11 @@ mod tests {
     }
 
     #[test]
-    fn notice_says_how_to_use_it_and_what_it_leaves_out() {
+    fn notice_says_why_theres_no_search_and_what_it_leaves_out() {
         assert_eq!(search(&[]).notice(), "Mark a mod as deadly to make a search.");
-        assert_eq!(search(&["Players are Cursed with Temporal Chains"]).notice(), HOW_TO);
+        assert_eq!(search(&["Players are Cursed with Temporal Chains"]).notice(), "", "nothing wrong to say");
         let short = stash_search(&marks(&["Players are Cursed with Temporal Chains", "#% more Monster Life"]), MODS, NAMES, 14);
-        assert_eq!(short.notice(), format!("{HOW_TO} Not in it: #% more Monster Life. {WHY_LEFT_OUT}."));
+        assert_eq!(short.notice(), format!("Not in it: #% more Monster Life. {WHY_LEFT_OUT}."));
         assert_eq!(
             search(&["Monsters reflect #% of Chaos Damage"]).notice(),
             format!("None of your deadly mods can be searched for: Monsters reflect #% of Chaos Damage. {WHY_LEFT_OUT}.")
