@@ -7,7 +7,8 @@
 //! - `async fn desktop_info() -> DesktopInfo`  — how the app works with this desktop, for the settings window
 //! - `async fn shortcut_list() -> ShortcutList` — current bindings, for the settings window
 //! - `async fn check_shortcut(&str, i32)`      — a recorded key's text and who else uses it
-//! - `async fn set_shortcut(&str, i32)`        — bind a Qt key combination (KDE; elsewhere an error)
+//! - `async fn set_shortcuts(&[(String, i32)])` — bind Qt key combinations (KDE, Hyprland; elsewhere an error)
+//! - `async fn use_shortcut_file(&str)`        — keep the binds in a file the desktop's config sources (Hyprland)
 //! - `async fn block_shortcuts(bool)`          — pause global shortcuts while recording keys
 //! - `async fn configure_shortcuts()`          — open the desktop's hotkey editor
 //! - `async fn reload_shortcuts()`             — config changed; register the shortcuts anew
@@ -69,6 +70,21 @@ pub struct ShortcutList {
     pub bind_help: BindHelp,
     pub rows: Vec<ShortcutRow>,
     pub error: String,
+    /// Hyprland: the file of binds Looting Glass writes, which the user's config sources.
+    pub file: Option<ShortcutFile>,
+}
+
+/// The file Looting Glass binds its shortcuts in (Hyprland), as Settings shows it.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct ShortcutFile {
+    /// Where it is ("~/.config/hypr/lootingglass.lua"). Until it's set up, where it would go,
+    /// for the user to confirm or change.
+    pub path: String,
+    pub set_up: bool,
+    /// The line for the user's own config, while Hyprland hasn't loaded the file; else empty.
+    pub source_line: String,
+    /// Shortcuts the user's config binds outside the file, in words; empty for none.
+    pub bound_elsewhere: String,
 }
 
 /// How to bind our shortcuts on this desktop, in its own terms.
@@ -92,6 +108,8 @@ pub struct ShortcutCheck {
     pub keys: String,
     /// "org.chromium.Chromium: Electron shortcut Ctrl+D" when another shortcut uses the key.
     pub conflict: String,
+    /// Why the key can't be used here, in words; empty when it can.
+    pub refused: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]

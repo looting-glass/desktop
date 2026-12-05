@@ -1,6 +1,7 @@
 //! hyprlang, the language of `hyprland.conf` (Hyprland up to 0.56).
 
 use super::{GameAction, Syntax, game_window};
+use std::path::Path;
 
 pub struct Hyprlang;
 
@@ -22,6 +23,10 @@ impl Syntax for Hyprlang {
 
     fn bind(&self, trigger: Option<&str>, global: &str) -> String {
         format!("bind = {}, global, {global}", keys(trigger))
+    }
+
+    fn source(&self, file: &Path, _config_dir: &Path) -> String {
+        format!("source = {}", file.display())
     }
 }
 
@@ -50,6 +55,12 @@ mod tests {
     fn dispatchers_take_the_name_and_its_arguments() {
         assert_eq!(Hyprlang.dispatch(GameAction::SendCopy), ["sendshortcut", "CTRL, C, title:^Path of Exile( 2)?$"]);
         assert_eq!(Hyprlang.dispatch(GameAction::FocusGame), ["focuswindow", "title:^Path of Exile( 2)?$"]);
+    }
+
+    #[test]
+    fn files_are_sourced_by_their_path() {
+        let source = Hyprlang.source(Path::new("/home/me/.config/hypr/lootingglass.conf"), Path::new("/home/me/.config/hypr"));
+        assert_eq!(source, "source = /home/me/.config/hypr/lootingglass.conf");
     }
 
     #[test]

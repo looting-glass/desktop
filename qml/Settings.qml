@@ -30,7 +30,8 @@ ApplicationWindow {
         foldedSections = f
     }
     // How shortcut keys are set here: "type" where Looting Glass registers them itself (Windows),
-    // "record" where it edits the desktop's (KDE), "show" where the desktop's editor or config does.
+    // "record" where it edits the desktop's (KDE) or writes them for it (Hyprland), "show" where the
+    // desktop's editor or config does.
     readonly property string shortcutKeysMode: {
         if (ownShortcuts) return "type"
         try { return JSON.parse(Backend.shortcuts || "{}").editable_here ? "record" : "show" } catch (e) { return "show" }
@@ -80,7 +81,7 @@ ApplicationWindow {
         Backend.refreshLeagues()
         Backend.refreshShortcuts()
     }
-    // Shortcuts page (KDE): recorded keys wait here until Save; Close discards them.
+    // Shortcuts page (KDE, Hyprland): recorded keys wait here until Save; Close discards them.
     // id -> { key, keys: "Ctrl+D" (empty = none), conflict: who else uses it }
     property var pendingShortcuts: ({})
     function stageShortcut(id, key, keys, conflict) {
@@ -101,7 +102,10 @@ ApplicationWindow {
         function onShortcutCheckChanged() {
             try {
                 const c = JSON.parse(Backend.shortcutCheck)
-                win.stageShortcut(c.id, c.key, c.keys, c.conflict)
+                if (c.refused !== "")
+                    Backend.shortcutError = c.refused
+                else
+                    win.stageShortcut(c.id, c.key, c.keys, c.conflict)
             } catch (e) {}
         }
     }
@@ -162,8 +166,11 @@ ApplicationWindow {
             chatRev++
         }
         // After the config, so a chat command added here is known by its id.
+        const keys = {}
         for (const id in pendingShortcuts)
-            Backend.setShortcut(id, pendingShortcuts[id].key)
+            keys[id] = pendingShortcuts[id].key
+        if (Object.keys(keys).length > 0)
+            Backend.bindShortcuts(JSON.stringify(keys))
         pendingShortcuts = {}
         saveStatus.text = err === "" ? "Saved." : "Error: " + err
         return err === ""
@@ -449,6 +456,20 @@ ApplicationWindow {
                             }
                         }
 
+                        // Hyprland: the file Looting Glass binds the keys in.
+                        Loader {
+                            id: fileBox
+                            active: scPage.sc !== null && scPage.sc.file !== null
+                            visible: active
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 6
+                            sourceComponent: ShortcutFileBox {
+                                width: fileBox.width
+                                appTheme: theme
+                                file: scPage.sc.file
+                                onUseFile: path => Backend.useShortcutFile(path)
+                            }
+                        }
                         Label {
                             text: scPage.bindHelp.text
                             wrapMode: Text.Wrap
