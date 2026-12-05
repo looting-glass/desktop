@@ -300,6 +300,17 @@ Window {
                         elide: Text.ElideRight
                     }
                     ToolButton {
+                        icon.name: theme.desktopIcons ? "configure" : ""
+                        icon.color: win.iconTint
+                        icon.source: "qrc:/lootingglass/icons/settings.svg"
+                        focusPolicy: Qt.NoFocus
+                        Accessible.name: "Settings"
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: "Settings"
+                        onClicked: Backend.openSettingsWindow()
+                    }
+                    ToolButton {
                         id: pinBtn
                         icon.name: theme.desktopIcons ? "window-pin" : ""
                         icon.color: win.iconTint
