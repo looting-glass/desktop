@@ -61,8 +61,18 @@ fn event_in(shortcuts: &[Shortcut], id: &str) -> Option<Event> {
     shortcuts.iter().find(|shortcut| shortcut.id == id).map(|shortcut| shortcut.event.clone())
 }
 
-fn find(id: &str) -> Option<Shortcut> {
-    shortcuts().into_iter().find(|shortcut| shortcut.id == id)
+/// The `keys` of shortcuts that are among `shortcuts`, with them. A key recorded for one of the
+/// player's chat commands that was deleted before Save is left out, and logged.
+fn known<'a>(shortcuts: &'a [Shortcut], keys: &[(String, i32)]) -> Vec<(&'a Shortcut, i32)> {
+    keys.iter()
+        .filter_map(|(id, key)| {
+            let shortcut = shortcuts.iter().find(|shortcut| shortcut.id == *id);
+            if shortcut.is_none() {
+                log::warn!("not setting keys for {id}, which is no longer a shortcut");
+            }
+            Some((shortcut?, *key))
+        })
+        .collect()
 }
 
 /// `id` is one of `shortcuts`; otherwise an error that lists them.
@@ -139,17 +149,21 @@ impl Shortcuts {
     /// Bind each shortcut id in `keys` to its key (a Qt key combination, 0 = none), taking a
     /// key from another shortcut that uses it where the desktop can.
     pub async fn set(self, keys: &[(String, i32)]) -> Result<()> {
+        let all = shortcuts();
+        let keys = known(&all, keys);
         match self {
             Self::KGlobalAccel => {
-                for (id, key) in keys {
-                    let Some(shortcut) = find(id) else {
-                        bail!("unknown shortcut {id}");
-                    };
-                    kglobalaccel::set(id, &shortcut.description, *key, true).await?;
+                // Each key on its own: one that fails doesn't keep the rest from being set.
+                let mut first_error = None;
+                for (shortcut, key) in keys {
+                    if let Err(e) = kglobalaccel::set(&shortcut.id, &shortcut.description, key, true).await {
+                        log::warn!("setting shortcut {}: {e:#}", shortcut.id);
+                        first_error.get_or_insert(e);
+                    }
                 }
-                Ok(())
+                first_error.map_or(Ok(()), Err)
             }
-            Self::HyprlandConfig => hyprland_config::set(keys).await,
+            Self::HyprlandConfig => hyprland_config::set(&keys).await,
             Self::Portal | Self::Command => bail!("This desktop's shortcuts can't be changed from Looting Glass."),
         }
     }
@@ -274,6 +288,14 @@ mod tests {
         for id in ["", "map-check", "Price-Check", "price-check\n", "chat-1"] {
             assert!(event_in(&list, id).is_none(), "{id:?}");
         }
+    }
+
+    #[test]
+    fn keys_of_deleted_shortcuts_are_left_out_and_the_rest_kept() {
+        let list = shortcut_list::all(&[]);
+        let keys = [("chat-1".to_string(), 0x0100_0034), ("price-check".to_string(), 0x0400_0046), ("hideout".to_string(), 0)];
+        let kept: Vec<(&str, i32)> = known(&list, &keys).into_iter().map(|(shortcut, key)| (shortcut.id.as_str(), key)).collect();
+        assert_eq!(kept, [("price-check", 0x0400_0046), ("hideout", 0)]);
     }
 
     #[test]

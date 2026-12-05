@@ -100,16 +100,23 @@ require("lootingglass")          -- hyprland.lua (Hyprland 0.55 and later)
 source = /home/you/.config/hypr/lootingglass.conf     # hyprland.conf (up to Hyprland 0.56)
 ```
 
-Then click a shortcut, press the keys you want (Esc cancels, Backspace clears) and Save. Looting
-Glass writes the whole file again and has Hyprland reload, when the keys changed. Each of its
-binds has a description (`Looting Glass: price-check`), by which it checks with
-`hyprctl binds -j` that Hyprland has loaded them; it shows the line again while it hasn't.
+Then click a shortcut, press the keys you want (Esc cancels, Backspace clears) and Save. When the
+keys changed, Looting Glass writes the whole file again and runs `hyprctl reload`, which reloads
+all of Hyprland's config: anything you set for the session with `hyprctl keyword` goes back to
+what your config says. Each of its binds has a description (`Looting Glass: price-check`), by
+which it checks with `hyprctl binds -j` that Hyprland has loaded them; it shows the line again
+while it hasn't.
 The keys are kept in Looting Glass's config (`[hyprland]` in [Configuration](configuration.md)),
 so a deleted file is written again; changes made in the file by hand are overwritten.
 
 If your own config also binds one of Looting Glass's shortcuts, such as a `price-check` bind from
 before, Settings names it: remove that bind, or the key may do the action twice. A key Hyprland
 already binds to something else doesn't reach the Settings window, so it can't be recorded there.
+
+To go back to binding the keys yourself, quit Looting Glass and remove `[hyprland]` from its
+config (see [Configuration](configuration.md)); while that's there, it writes a deleted file
+again. Then remove the line from your Hyprland config, delete the file and bind the keys as
+below.
 
 ### Write them yourself
 

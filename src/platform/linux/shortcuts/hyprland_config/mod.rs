@@ -15,7 +15,7 @@ use crate::config::{Config, HyprlandConfig};
 use crate::platform::linux::APP_ID;
 use crate::platform::linux::hyprland::{self, Syntax};
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutFile, ShortcutList};
-use crate::shortcut_list;
+use crate::shortcut_list::{self, Shortcut};
 use anyhow::{Context, Result};
 use hypr_keys::HyprKeys;
 use loaded_binds::LoadedBinds;
@@ -97,10 +97,10 @@ pub fn check(id: &str, key: i32) -> ShortcutCheck {
 
 /// Give the shortcuts their recorded keys (Qt key combinations, 0 = none), save them and write
 /// the file.
-pub async fn set(keys: &[(String, i32)]) -> Result<()> {
+pub async fn set(keys: &[(&Shortcut, i32)]) -> Result<()> {
     save(|hyprland| {
-        for (id, key) in keys {
-            hyprland.keys.set(id, key_text(*key));
+        for (shortcut, key) in keys {
+            hyprland.keys.set(&shortcut.id, key_text(*key));
         }
     })
     .await?;
@@ -114,8 +114,8 @@ pub async fn use_file(text: &str) -> Result<()> {
     sync().await
 }
 
-/// Write the file again if it's missing, such as deleted by hand. Hyprland watches the files its
-/// config sources, so it loads it again by itself.
+/// Write the file again if it's missing, such as deleted by hand. No reload: no keys changed, and
+/// Hyprland keeps the binds it loaded until its config is next reloaded.
 pub async fn restore() -> Result<()> {
     let Some(file) = crate::config().hyprland.file else {
         return Ok(());
