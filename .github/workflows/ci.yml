@@ -47,7 +47,7 @@ jobs:
         run: cargo test --locked
       # Clicks and typing on the QML components, off screen (tests/qml).
       - name: Test QML
-        run: QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+        run: QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml -import tests/qml/imports
 
   windows:
     runs-on: windows-latest

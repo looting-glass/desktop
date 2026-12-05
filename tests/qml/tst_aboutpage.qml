@@ -1,0 +1,78 @@
+import QtQuick
+import QtTest
+import "../../qml"
+
+// Settings → About: a newer release, and how this copy gets it.
+Item {
+    width: 600
+    height: 500
+
+    AboutPage {
+        id: page
+        anchors.fill: parent
+        appTheme: TestTheme {}
+        version: "0.12.0"
+    }
+
+    SignalSpy { id: installs; target: page; signalName: "installClicked" }
+    SignalSpy { id: restarts; target: page; signalName: "restartClicked" }
+    SignalSpy { id: checks; target: page; signalName: "checkClicked" }
+
+    TestCase {
+        name: "AboutPage"
+        when: windowShown
+
+        function init() {
+            page.updateVersion = ""
+            page.updateMode = "install"
+            page.updateReady = false
+            page.updateBusy = false
+            for (const spy of [installs, restarts, checks]) spy.clear()
+        }
+
+        function test_no_notice_while_up_to_date() {
+            verify(!findChild(page, "updateNotice").visible)
+            mouseClick(findChild(page, "checkButton"))
+            compare(checks.count, 1)
+        }
+
+        function test_install_then_restart() {
+            page.updateVersion = "0.13.0"
+            waitForRendering(page)
+            const install = findChild(page, "installButton")
+            verify(install.visible)
+            mouseClick(install)
+            compare(installs.count, 1)
+            page.updateReady = true
+            waitForRendering(page)
+            verify(!install.visible)
+            mouseClick(findChild(page, "restartButton"))
+            compare(restarts.count, 1)
+        }
+
+        function test_no_install_where_it_cant_update_itself_data() {
+            return [
+                { tag: "package", mode: "package", how: "Update it with your package manager." },
+                { tag: "manual", mode: "manual", how: "Download it from the release page." },
+            ]
+        }
+        function test_no_install_where_it_cant_update_itself(data) {
+            page.updateVersion = "0.13.0"
+            page.updateMode = data.mode
+            verify(!findChild(page, "installButton").visible)
+            compare(findChild(page, "updateHow").text, data.how)
+        }
+
+        function test_busy_checks_wait() {
+            page.updateBusy = true
+            verify(!findChild(page, "checkButton").enabled)
+        }
+
+        function test_the_setting_is_loaded_and_stored() {
+            page.load({ updates: { check: false } })
+            const cfg = { updates: { check: true } }
+            page.store(cfg)
+            verify(!cfg.updates.check)
+        }
+    }
+}
