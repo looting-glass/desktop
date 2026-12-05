@@ -458,7 +458,7 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_
             Err(e) => log::warn!("bulk exchange: {e:#}"),
         }
     };
-    tokio::join!(ninja, exchange);
+    futures_util::join!(ninja, exchange);
 }
 
 async fn run_search(spec: trade::Spec) {
