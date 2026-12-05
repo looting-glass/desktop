@@ -151,9 +151,16 @@ either way.
 
 ### Stash search
 
-*Copy stash search*, next to the mods in the overlay and in *Settings → Maps*, copies a search for
-the game's stash or vendor search (Ctrl+F) that highlights every map or waystone without any of
-your deadly mods. Everything it highlights is safe to run, without checking maps one by one.
+*Copy stash search*, next to the mods in the overlay and in *Settings → Maps*, makes a search that
+highlights every map or waystone without any of your deadly mods. Everything it highlights is safe
+to run, without checking maps one by one. To use it:
+
+1. Mark at least one mod as deadly. Without one there's nothing to search for, and the button
+   stays dimmed.
+2. Click *Copy stash search*. The search is now on your clipboard.
+3. In the game, open your stash (or a vendor's window), press Ctrl+F, then Ctrl+V to paste it.
+
+Paste it before your next price check: a price check copies the item over it.
 
 The search names each deadly mod by the shortest part of its text that's nowhere else on a safe
 map: not in another mod, a base name or the lines every map shows. A part can still turn up in a

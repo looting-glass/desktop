@@ -5,7 +5,7 @@
 use crate::bridge::{q, ui};
 use crate::config::{Config, Game, MapMarks};
 use crate::item::{self, Item};
-use crate::stash_search::{self, StashSearch};
+use crate::stash_search::{self, HOW_TO, StashSearch};
 use crate::{CONFIG, mapcheck, trade};
 use anyhow::Result;
 use serde::Serialize;
@@ -32,6 +32,8 @@ struct MapCheck {
 #[derive(Serialize)]
 struct SearchView {
     text: String,
+    /// What to do with it once copied (`stash_search::HOW_TO`).
+    how_to: &'static str,
     notice: String,
     /// The notice is a warning: the search leaves deadly mods out, or couldn't be built.
     warn: bool,
@@ -40,8 +42,13 @@ struct SearchView {
 impl SearchView {
     fn of(search: Result<StashSearch>) -> SearchView {
         match search {
-            Ok(search) => SearchView { notice: search.notice(), warn: !search.left_out.is_empty(), text: search.text },
-            Err(e) => SearchView { text: String::new(), notice: format!("Couldn't build the stash search: {e:#}"), warn: true },
+            Ok(search) => SearchView { notice: search.notice(), warn: !search.left_out.is_empty(), text: search.text, how_to: HOW_TO },
+            Err(e) => SearchView {
+                text: String::new(),
+                how_to: HOW_TO,
+                notice: format!("Couldn't build the stash search: {e:#}"),
+                warn: true,
+            },
         }
     }
 }
