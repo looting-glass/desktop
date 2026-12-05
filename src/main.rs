@@ -13,6 +13,7 @@ mod item;
 mod links;
 mod exchange;
 mod game_paste;
+mod generation;
 mod map_check_ui;
 mod mapcheck;
 mod market;
@@ -34,7 +35,7 @@ mod update;
 
 use bridge::{apply_config, q, ui};
 use config::{Config, Game};
-use std::sync::atomic::{AtomicU64, Ordering};
+use generation::Generation;
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -85,10 +86,10 @@ pub static CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| {
 pub static DESKTOP_COLORS: OnceLock<bool> = OnceLock::new();
 pub static STYLE: OnceLock<theme::Style> = OnceLock::new();
 static EVENTS: OnceLock<async_channel::Sender<Event>> = OnceLock::new();
-static CHECK_GEN: AtomicU64 = AtomicU64::new(0);
-/// Counts the items checked, so a result for an earlier item (a late poe.ninja answer) is dropped
-/// on the Qt thread, where the new item's overlay is set up after the counter moves on.
-static ITEM_GEN: AtomicU64 = AtomicU64::new(0);
+/// The searches started (a check's first, or a re-search with other filters).
+static SEARCHES: Generation = Generation::new();
+/// The items checked, so a market price for an earlier item is dropped.
+static ITEMS: Generation = Generation::new();
 /// The running price search, and the poe.ninja and bulk exchange lookups. A new check or re-search
 /// cancels the old ones: their results would land on the new item's overlay, and requests whose
 /// results would be thrown away shouldn't spend the trade site's rate limit (or wait for it).
@@ -398,7 +399,7 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
         let _ = std::fs::write(dir.join("last-item.txt"), &text);
     }
     // A new copy: the previous item's search and market prices are no longer wanted.
-    let item_gen = ITEM_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let item_gen = ITEMS.next();
     replace_task(&SEARCH_TASK, None);
     replace_task(&MARKET_TASK, None);
     let Some(item) = item::parse(&text) else {
@@ -435,7 +436,7 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
 /// now, each shown as it arrives, unless another item was checked meanwhile (`item_gen`).
 async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_gen: u64) {
     let (game, league, ua) = (cfg.game, cfg.league(), cfg.user_agent());
-    let still_shown = move || ITEM_GEN.load(Ordering::SeqCst) == item_gen;
+    let still_shown = move || ITEMS.is_current(item_gen);
     let ninja = async {
         if let Some((main, detail)) = ninja::lookup(game, league, &name, stack, &ua).await {
             ui(move |mut b| {
@@ -464,7 +465,7 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_
 }
 
 async fn run_search(spec: trade::Spec) {
-    let generation = CHECK_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let generation = SEARCHES.next();
     ui(|mut b| {
         b.as_mut().set_overlay_state(q("loading"));
         // The suggestion was for the previous filters.
@@ -487,7 +488,7 @@ async fn run_search(spec: trade::Spec) {
             Err(anyhow::anyhow!("The search failed unexpectedly."))
         }
     };
-    let current = || CHECK_GEN.load(Ordering::SeqCst) == generation;
+    let current = || SEARCHES.is_current(generation);
     if !current() {
         return; // a newer search superseded this one
     }

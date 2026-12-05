@@ -190,9 +190,13 @@ async fn send_live(req: reqwest::RequestBuilder, ua: &str) -> Result<Value> {
     if let Some(e) = ratelimit::observe(&endpoint, status.as_u16(), r.headers()) {
         return Err(e);
     }
-    let body = r.text().await?;
-    let v: Value = serde_json::from_str(&body)
-        .with_context(|| format!("Unexpected response ({status}) from trade API"))?;
+    reply(status, &r.text().await?)
+}
+
+/// What a trade API reply says: its JSON, or for an error status the API's own message (the
+/// status where it gives none). A body that isn't JSON says the API isn't answering as expected.
+fn reply(status: reqwest::StatusCode, body: &str) -> Result<Value> {
+    let v: Value = serde_json::from_str(body).with_context(|| format!("Unexpected response ({status}) from trade API"))?;
     if !status.is_success() {
         bail!("{}", v["error"]["message"].as_str().unwrap_or(status.as_str()));
     }
@@ -765,6 +769,18 @@ mod tests {
     //! Run against `mock.rs` (always on in tests): no network, deterministic data.
     use super::*;
     use crate::item::parse;
+
+    #[test]
+    fn a_reply_is_its_json_or_the_apis_own_error_message() {
+        use reqwest::StatusCode;
+        assert_eq!(reply(StatusCode::OK, r#"{"id":"abc","result":[]}"#).unwrap()["id"], "abc");
+        let e = reply(StatusCode::BAD_REQUEST, r#"{"error":{"code":2,"message":"Invalid query"}}"#).unwrap_err();
+        assert_eq!(e.to_string(), "Invalid query");
+        let e = reply(StatusCode::SERVICE_UNAVAILABLE, r#"{}"#).unwrap_err();
+        assert_eq!(e.to_string(), "503", "no message of its own: the status");
+        let e = reply(StatusCode::BAD_GATEWAY, "<html>Bad gateway</html>").unwrap_err();
+        assert_eq!(e.to_string(), "Unexpected response (502 Bad Gateway) from trade API");
+    }
 
     fn block<T>(f: impl Future<Output = T>) -> T {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)

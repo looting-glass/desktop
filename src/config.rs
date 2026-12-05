@@ -587,6 +587,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn requests_say_who_we_are_and_how_to_reach_the_player_if_they_said() {
+        let version = env!("CARGO_PKG_VERSION");
+        let with = |contact: &str| Config { contact: contact.into(), ..Config::default() }.user_agent();
+        assert_eq!(with(""), format!("LootingGlass/{version}"));
+        assert_eq!(with("   "), format!("LootingGlass/{version}"), "blank is none");
+        assert_eq!(with(" me@example.com "), format!("LootingGlass/{version} (contact: me@example.com)"));
+    }
+
+    #[test]
     fn currency_pins_keep_their_order_and_never_repeat() {
         let mut g = GameConfig::default();
         let pin = |have: &str, want: &str| CurrencyPin { have: have.into(), want: want.into() };
