@@ -3,7 +3,7 @@
 //! - hotkeys:   RegisterHotKey on a dedicated thread; bindings live in config.toml
 //!              (`[shortcuts]`) and are edited in Looting Glass's own settings
 //! - copy_item: SendInput Ctrl+C to the game, then read the Win32 clipboard
-//! - send_chat: a chat line to the game through the clipboard: Enter, Ctrl+A, Ctrl+V, Enter
+//! - paste_into_game: a chat line or stash search into the game through the clipboard (Ctrl+V)
 //! - focus:     SetForegroundWindow on the game window (class `POEWindowClass`), whose title
 //!              tells the two games apart
 //! - tray:      QSystemTrayIcon in cpp/main.cpp, calling back into `lootingglass_tray_*` below
@@ -176,7 +176,7 @@ pub async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
 /// Hotkeys are edited directly in the settings window on Windows.
 pub async fn configure_shortcuts() {}
 
-// ── Sending keys: copying the item, chat lines ───────────────────────────────
+// ── Sending keys: copying the item, pasting ──────────────────────────────────
 
 fn key(vk: u16, up: bool) -> INPUT {
     INPUT {
@@ -207,9 +207,9 @@ fn send_copy() -> Result<()> {
     send_inputs(&ctrl_chord(VK_C), "Ctrl+C")
 }
 
-/// A chat line's step as key presses; a pause has none.
-fn chat_inputs(step: &crate::chat::Step) -> Vec<INPUT> {
-    use crate::chat::Step;
+/// A paste's step as key presses; a pause has none.
+fn step_inputs(step: &crate::game_paste::Step) -> Vec<INPUT> {
+    use crate::game_paste::Step;
     match step {
         Step::Wait(_) => Vec::new(),
         Step::Enter => vec![key(VK_RETURN, false), key(VK_RETURN, true)],
@@ -218,24 +218,32 @@ fn chat_inputs(step: &crate::chat::Step) -> Vec<INPUT> {
     }
 }
 
-/// Focus the game and paste it the chat line `line_for` gives for its window (`chat::chat_steps`),
-/// pressing the keys one at a time, then put the player's own clipboard text back.
-/// Nothing is sent unless the game is in front: the keys would go to whatever is, sending a
-/// message or replacing text there.
-pub async fn send_chat(line_for: impl FnOnce(&GameWindow) -> Result<String>) -> Result<()> {
+/// Focus the game and paste it what `paste_for` gives for its window (`game_paste`), pressing the
+/// keys one at a time, then put the player's own clipboard text back. Nothing is sent unless the
+/// game is in front: the keys would go to whatever is, sending a message or replacing text there.
+pub async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
+where
+    F: std::future::Future<Output = Result<crate::game_paste::Paste>>,
+{
     let Some(window) = focus_game_window() else {
-        bail!("The game window wasn't found, so the chat command wasn't sent.");
+        bail!("The game window wasn't found, so nothing was sent to it.");
     };
     tokio::time::sleep(FOCUS_WAIT).await;
     if !game_in_front() {
-        bail!("The game didn't come to the front, so the chat command wasn't sent.");
+        bail!("The game didn't come to the front, so nothing was sent to it.");
     }
-    let line = line_for(&window)?;
-    let steps = crate::chat::chat_steps(&line)?;
-    super::paste::with_line_on_clipboard(WinClipboard, line, press_chat_steps(steps)).await
+    let crate::game_paste::Paste { text, steps } = paste_for(window).await?;
+    // Working out the paste may have waited on the network (the first stash search of a session
+    // loads the game's mod texts), and the player may have switched windows meanwhile.
+    focus_game_window();
+    tokio::time::sleep(FOCUS_WAIT).await;
+    if !game_in_front() {
+        bail!("The game isn't in front any more, so nothing was sent to it.");
+    }
+    super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps)).await
 }
 
-/// The Win32 clipboard, for pasting a chat line.
+/// The Win32 clipboard, for pasting into the game.
 #[derive(Clone, Copy)]
 struct WinClipboard;
 
@@ -251,12 +259,12 @@ impl super::paste::TextClipboard for WinClipboard {
     }
 }
 
-async fn press_chat_steps(steps: Vec<crate::chat::Step>) -> Result<()> {
+async fn press_steps(steps: Vec<crate::game_paste::Step>) -> Result<()> {
     for step in &steps {
-        if let crate::chat::Step::Wait(pause) = step {
+        if let crate::game_paste::Step::Wait(pause) = step {
             tokio::time::sleep(*pause).await;
         }
-        for input in chat_inputs(step) {
+        for input in step_inputs(step) {
             tokio::task::spawn_blocking(move || send_inputs(&[input], "keys")).await??;
             tokio::time::sleep(KEY_GAP).await;
         }
@@ -284,8 +292,8 @@ fn with_clipboard<T>(f: impl FnOnce() -> T) -> Option<T> {
     None
 }
 
-/// Put `text` on the clipboard as Unicode text. The clipboard is opened without an owner window,
-/// as the clipboard-win crate does; Microsoft's docs warn that SetClipboardData may then fail, which
+/// Put `text` on the clipboard as Unicode text. The clipboard is opened without an owner window, as
+/// the clipboard-win crate does; Microsoft's docs warn that SetClipboardData may then fail, which
 /// shows up here as an error rather than a wrong clipboard.
 fn write_clipboard(text: &str) -> Result<()> {
     let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
@@ -314,7 +322,7 @@ fn write_clipboard(text: &str) -> Result<()> {
         }
     });
     if written != Some(true) {
-        bail!("Couldn't put the chat command on the clipboard");
+        bail!("Couldn't put the text on the clipboard");
     }
     Ok(())
 }

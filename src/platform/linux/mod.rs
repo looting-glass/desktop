@@ -20,11 +20,13 @@ mod shortcuts;
 mod tray;
 
 use super::{Copied, DesktopInfo, GameWindow, ShortcutCheck, ShortcutList};
+use crate::game_paste::Paste;
 use crate::Event;
 use anyhow::Result;
 use facts::Facts;
 use regex::Regex;
 use select::Selection;
+use std::future::Future;
 use std::sync::LazyLock;
 use std::time::Duration;
 use tokio::sync::OnceCell;
@@ -121,22 +123,28 @@ pub async fn copy_item() -> Result<Copied> {
     anyhow::bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
 }
 
-/// Focus the game and send it the chat line `line_for` gives for its window (`chat::chat_steps`),
-/// pasted from the clipboard, then put the player's own clipboard text back. Nothing is sent
-/// unless the game's window was found and focused: the keys would go to whatever has the focus,
-/// sending a message or replacing text there.
-pub async fn send_chat(line_for: impl FnOnce(&GameWindow) -> Result<String>) -> Result<()> {
+/// Focus the game and paste it what `paste_for` gives for its window (`game_paste`), then put the
+/// player's own clipboard text back. Nothing is sent unless the game's window was found and
+/// focused: the keys would go to whatever has the focus, sending a message or replacing text there.
+pub async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
+where
+    F: Future<Output = Result<Paste>>,
+{
     let selection = selection().await;
     let (keys, clipboard) = (selection.keys?, selection.clipboard?);
     if selection.focus == focus::Focus::None {
-        anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends no chat commands.");
+        anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends nothing to the game.");
     }
     let Some(window) = selection.focus.focus_game().await else {
-        anyhow::bail!("The game window wasn't found, so the chat command wasn't sent.");
+        anyhow::bail!("The game window wasn't found, so nothing was sent to it.");
     };
-    let line = line_for(&window)?;
-    let steps = crate::chat::chat_steps(&line)?;
-    super::paste::with_line_on_clipboard(clipboard, line, keys.send_chat(steps)).await
+    let Paste { text, steps } = paste_for(window).await?;
+    // Working out the paste may have waited on the network (the first stash search of a session
+    // loads the game's mod texts), and the player may have switched windows meanwhile.
+    if selection.focus.focus_game().await.is_none() {
+        anyhow::bail!("The game window is gone, so nothing was sent to it.");
+    }
+    super::paste::with_text_on_clipboard(clipboard, text, keys.send_steps(steps)).await
 }
 
 pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {

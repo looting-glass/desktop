@@ -12,6 +12,7 @@ mod mock;
 mod item;
 mod links;
 mod exchange;
+mod game_paste;
 mod map_check_ui;
 mod mapcheck;
 mod market;
@@ -61,6 +62,8 @@ pub enum Event {
     MarkMapMod(String, String),
     /// Send the chat command with this shortcut id to the game (`chat.rs`).
     Chat(String),
+    /// Paste the stash search from the deadly marks into the game's open search box.
+    PasteStashSearch,
     /// Build the stash search excluding these deadly mods of a game, for Settings → Maps.
     StashSearch(Game, Vec<String>),
     Quit,
@@ -261,6 +264,7 @@ async fn handle(ev: Event) {
         Event::MarkMapMod(template, level) => map_check_ui::mark(&template, &level).await,
         Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,
         Event::Chat(id) => chat_command(&id).await,
+        Event::PasteStashSearch => paste_stash_search().await,
         Event::Quit => quit(0),
     }
 }
@@ -314,14 +318,28 @@ impl Drop for Copying {
 /// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
 async fn chat_command(id: &str) {
     let cfg = config();
-    let sent = platform::send_chat(|window| {
+    let sent = platform::paste_into_game(|window| async move {
         // Whether the command is the game's: the game in front, or else the configured one.
-        let game = detect::from_window(window).unwrap_or(cfg.game);
-        chat::line_for(id, game, &cfg.chat.commands)
+        let game = detect::from_window(&window).unwrap_or(cfg.game);
+        chat::paste(&chat::line_for(id, game, &cfg.chat.commands)?)
     });
     if let Err(e) = sent.await {
         log::warn!("chat command {id}: {e:#}");
         platform::notify("Chat command not sent", &format!("{e:#}"), None).await;
+    }
+}
+
+/// Hotkey: paste the stash search from the deadly marks of the game in front (or else the
+/// configured one) into its open search box, one paste for one press.
+async fn paste_stash_search() {
+    let cfg = config();
+    let pasted = platform::paste_into_game(|window| async move {
+        let game = detect::from_window(&window).unwrap_or(cfg.game);
+        stash_search::paste(&map_check_ui::stash_search_for(game).await?)
+    });
+    if let Err(e) = pasted.await {
+        log::warn!("stash search: {e:#}");
+        platform::notify("Stash search not pasted", &format!("{e:#}"), None).await;
     }
 }
 

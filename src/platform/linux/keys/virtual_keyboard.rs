@@ -1,9 +1,9 @@
 //! Keys through a `zwp_virtual_keyboard_v1` keyboard, which Sway, Umbriel, Hyprland and other
-//! wlroots-style compositors offer to any client: Ctrl+C, and chat lines. EXPERIMENTAL, not yet
-//! tested with the game.
+//! wlroots-style compositors offer to any client: Ctrl+C, and the keys that paste into it.
+//! EXPERIMENTAL, not yet tested with the game.
 
 use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, KEY_RIGHTCTRL, PASTE_CHORD, SELECT_ALL_CHORD};
-use crate::chat;
+use crate::game_paste::Step as PasteStep;
 use anyhow::{Context, Result};
 use rustix::fs::{MemfdFlags, memfd_create};
 use std::fs::File;
@@ -37,9 +37,9 @@ const KEYMAP: &str = r#"xkb_keymap {
 };
 "#;
 
-/// The keymap for chat lines: Ctrl, A and V (for Ctrl+A and Ctrl+V) and Enter, whatever the
-/// user's layout.
-const CHAT_KEYMAP: &str = r#"xkb_keymap {
+/// The keymap for pasting (`game_paste`): Ctrl, A and V (for Ctrl+A and Ctrl+V) and Enter, whatever
+/// the user's layout.
+const PASTE_KEYMAP: &str = r#"xkb_keymap {
     xkb_keycodes "lootingglass" {
         minimum = 8;
         maximum = 255;
@@ -93,17 +93,17 @@ enum Action {
     Wait(Duration),
 }
 
-/// A chat line's steps as actions on `CHAT_KEYMAP`'s keys.
-fn chat_actions(steps: &[chat::Step]) -> Vec<Action> {
+/// A paste's steps as actions on `PASTE_KEYMAP`'s keys.
+fn paste_actions(steps: &[PasteStep]) -> Vec<Action> {
     let tap = |key| [Step { key, pressed: true, modifiers: None }, Step { key, pressed: false, modifiers: None }].map(Action::Key);
     steps
         .iter()
         .flat_map(|step| -> Vec<Action> {
             match step {
-                chat::Step::Wait(pause) => vec![Action::Wait(*pause)],
-                chat::Step::Enter => tap(KEY_ENTER).into(),
-                chat::Step::SelectAll => chord_steps(SELECT_ALL_CHORD).map(Action::Key).collect(),
-                chat::Step::Paste => chord_steps(PASTE_CHORD).map(Action::Key).collect(),
+                PasteStep::Wait(pause) => vec![Action::Wait(*pause)],
+                PasteStep::Enter => tap(KEY_ENTER).into(),
+                PasteStep::SelectAll => chord_steps(SELECT_ALL_CHORD).map(Action::Key).collect(),
+                PasteStep::Paste => chord_steps(PASTE_CHORD).map(Action::Key).collect(),
             }
         })
         .collect()
@@ -133,9 +133,9 @@ pub fn send_copy() -> Result<()> {
     send(KEYMAP, copy_steps().map(Action::Key))
 }
 
-/// Send a chat line's steps to the focused window. Blocking.
-pub fn send_chat(steps: &[chat::Step]) -> Result<()> {
-    send(CHAT_KEYMAP, chat_actions(steps).into_iter())
+/// Send a paste's steps to the focused window. Blocking.
+pub fn send_steps(steps: &[PasteStep]) -> Result<()> {
+    send(PASTE_KEYMAP, paste_actions(steps).into_iter())
 }
 
 /// Carry out `actions` on a virtual keyboard with `keymap`. Blocking.
@@ -201,14 +201,14 @@ mod tests {
 
     #[test]
     fn chat_lines_select_all_and_paste_with_ctrl_held() {
-        let actions = chat_actions(&chat::chat_steps("/a").unwrap());
+        let actions = paste_actions(&crate::chat::paste("/a").unwrap().steps);
         let key = |key, pressed, modifiers| Action::Key(Step { key, pressed, modifiers });
         assert_eq!(
             actions,
             [
-                Action::Wait(chat::KEYS_LET_GO),
+                Action::Wait(crate::game_paste::KEYS_LET_GO),
                 key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
-                Action::Wait(chat::CHAT_OPENS),
+                Action::Wait(crate::chat::CHAT_OPENS),
                 key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)), key(KEY_A, true, None), key(KEY_A, false, None), key(KEY_RIGHTCTRL, false, Some(0)),
                 key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)), key(KEY_V, true, None), key(KEY_V, false, None), key(KEY_RIGHTCTRL, false, Some(0)),
                 key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
@@ -217,9 +217,9 @@ mod tests {
     }
 
     #[test]
-    fn chat_keymap_maps_its_keys_to_ctrl_a_v_and_enter() {
+    fn paste_keymap_maps_its_keys_to_ctrl_a_v_and_enter() {
         for (name, code) in [("RCTL", KEY_RIGHTCTRL), ("RTRN", KEY_ENTER), ("AC01", KEY_A), ("AB04", KEY_V)] {
-            assert!(CHAT_KEYMAP.contains(&format!("<{name}> = {};", code + 8)), "{name}");
+            assert!(PASTE_KEYMAP.contains(&format!("<{name}> = {};", code + 8)), "{name}");
         }
     }
 

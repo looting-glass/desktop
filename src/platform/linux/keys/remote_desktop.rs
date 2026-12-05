@@ -1,8 +1,8 @@
 //! Keys through the RemoteDesktop portal's keyboard (keyboard only, no screen sharing): Ctrl+C,
-//! and chat lines.
+//! and the keys that paste into it (`game_paste`).
 
 use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, PASTE_CHORD, SELECT_ALL_CHORD};
-use crate::chat;
+use crate::game_paste::Step;
 use anyhow::{Context, Result};
 use ashpd::desktop::{
     PersistMode, Session,
@@ -95,20 +95,20 @@ pub async fn send_copy() -> Result<()> {
     send(&chord(COPY_CHORD)).await
 }
 
-/// Send a chat line's steps to the focused window.
-pub async fn send_chat(steps: &[chat::Step]) -> Result<()> {
-    send(&chat_keys(steps)).await
+/// Send a paste's steps to the focused window.
+pub async fn send_steps(steps: &[Step]) -> Result<()> {
+    send(&step_keys(steps)).await
 }
 
-/// The portal key events for a chat line's steps.
-fn chat_keys(steps: &[chat::Step]) -> Vec<Key> {
+/// The portal key events for a paste's steps.
+fn step_keys(steps: &[Step]) -> Vec<Key> {
     steps
         .iter()
         .flat_map(|step| match step {
-            chat::Step::Wait(pause) => vec![Key::Wait(*pause)],
-            chat::Step::Enter => vec![Key::Code(KEY_ENTER, true), Key::Code(KEY_ENTER, false)],
-            chat::Step::SelectAll => chord(SELECT_ALL_CHORD).to_vec(),
-            chat::Step::Paste => chord(PASTE_CHORD).to_vec(),
+            Step::Wait(pause) => vec![Key::Wait(*pause)],
+            Step::Enter => vec![Key::Code(KEY_ENTER, true), Key::Code(KEY_ENTER, false)],
+            Step::SelectAll => chord(SELECT_ALL_CHORD).to_vec(),
+            Step::Paste => chord(PASTE_CHORD).to_vec(),
         })
         .collect()
 }
@@ -116,7 +116,7 @@ fn chat_keys(steps: &[chat::Step]) -> Vec<Key> {
 /// Press `keys` in the focused window. First use shows KDE's "allow remote control" dialog;
 /// afterwards the grant is restored silently from the saved token. A session found gone before
 /// the first key is opened again, once; one lost partway isn't retried, since that would send
-/// part of a chat line and then all of it.
+/// part of a paste and then all of it.
 async fn send(keys: &[Key]) -> Result<()> {
     let mut guard = KEYBOARD.lock().await;
     for attempt in 0..2 {
@@ -157,14 +157,14 @@ mod tests {
 
     #[test]
     fn chat_lines_are_pasted_between_enter_presses() {
-        let keys = chat_keys(&chat::chat_steps("/a").unwrap());
+        let keys = step_keys(&crate::chat::paste("/a").unwrap().steps);
         let code = |c, p| Key::Code(c, p);
         assert_eq!(
             keys,
             [
-                Key::Wait(chat::KEYS_LET_GO),
+                Key::Wait(crate::game_paste::KEYS_LET_GO),
                 code(KEY_ENTER, true), code(KEY_ENTER, false),
-                Key::Wait(chat::CHAT_OPENS),
+                Key::Wait(crate::chat::CHAT_OPENS),
                 code(KEY_RIGHTCTRL, true), code(KEY_A, true), code(KEY_A, false), code(KEY_RIGHTCTRL, false),
                 code(KEY_RIGHTCTRL, true), code(KEY_V, true), code(KEY_V, false), code(KEY_RIGHTCTRL, false),
                 code(KEY_ENTER, true), code(KEY_ENTER, false),

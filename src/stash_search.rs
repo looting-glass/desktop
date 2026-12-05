@@ -7,6 +7,8 @@
 //! a deadly one never is.
 
 use crate::config::Game;
+use crate::game_paste::{KEYS_LET_GO, Paste, Step};
+use anyhow::{Result, bail};
 
 /// The longest search the game takes: 250 characters in both. PoE 1's since 3.26 (it was 50);
 /// PoE 2's since 0.4 (about 50 before), checked by typing into its stash search until it stopped.
@@ -62,8 +64,8 @@ pub struct StashSearch {
     pub left_out: Vec<String>,
 }
 
-/// When to paste it isn't obvious: Ctrl+F only opens the game's search box, and the next price check
-/// replaces the clipboard.
+/// When to paste it isn't obvious: Ctrl+F only opens the game's search box, and the next price
+/// check replaces the clipboard.
 pub const HOW_TO: &str = "It's on your clipboard now. In the stash, press Ctrl+F, then Ctrl+V to paste it: every map or \
      waystone that lights up has none of your deadly mods. Paste it before your next price check, which copies over it.";
 const WHY_LEFT_OUT: &str = "There's no room for it, it has no words of its own, or it isn't a mod the game knows";
@@ -84,6 +86,15 @@ impl StashSearch {
             (false, false) => format!("Not in it: {left_out}. {WHY_LEFT_OUT}."),
         }
     }
+}
+
+/// The paste that puts `search` into the stash's (or a vendor's) open search box, replacing what's
+/// there, or why there's nothing to paste. No Enter: the box searches as it's typed in.
+pub fn paste(search: &StashSearch) -> Result<Paste> {
+    if search.text.is_empty() {
+        bail!("{}", search.notice());
+    }
+    Ok(Paste { text: search.text.clone(), steps: vec![Step::Wait(KEYS_LET_GO), Step::SelectAll, Step::Paste] })
 }
 
 /// A search excluding every `deadly` mod (templates such as "Monsters reflect #% of Elemental
@@ -256,6 +267,22 @@ mod tests {
         let mods = ["Area contains a Mirage", "Area contains a Mirage of Kalandra"];
         let found = stash_search(&marks(&["Area contains a Mirage"]), &mods, NAMES, 250);
         assert_eq!(found, StashSearch { text: String::new(), left_out: marks(&["Area contains a Mirage"]) });
+    }
+
+    #[test]
+    fn pasting_replaces_whats_in_the_search_box_without_pressing_enter() {
+        use crate::game_paste::{KEYS_LET_GO, Step};
+        let found = search(&["Players are Cursed with Temporal Chains"]);
+        let pasted = paste(&found).unwrap();
+        assert_eq!(pasted.text, found.text);
+        // The box searches as it's typed in; Enter would do nothing there, or close it.
+        assert_eq!(pasted.steps, [Step::Wait(KEYS_LET_GO), Step::SelectAll, Step::Paste]);
+    }
+
+    #[test]
+    fn nothing_is_pasted_without_a_search_and_it_says_why() {
+        let e = paste(&search(&[])).unwrap_err().to_string();
+        assert_eq!(e, "Mark a mod as deadly to make a search.");
     }
 
     #[test]

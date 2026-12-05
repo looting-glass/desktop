@@ -15,7 +15,7 @@
 //! - `fn trigger(&str) -> Result<()>`          — `lootingglass trigger <id>`: hand a shortcut to the running instance
 //! - `async fn notify(&str, &str, Option<Event>) -> bool` — desktop notification (false: none shown)
 //! - `async fn copy_item() -> Result<Copied>`  — make the game copy the hovered item, return its text and window
-//! - `async fn send_chat(line_for) -> Result<()>` — focus the game, paste the chat line given for its window
+//! - `async fn paste_into_game(paste_for) -> Result<()>` — focus the game, paste what's given for its window
 //! - `async fn focus_game()`                   — give keyboard focus back to the game
 //! - `async fn spawn_tray(Game)` / `async fn set_tray_game(Game)` — system tray icon
 //! - `async fn set_tray_update(Option<String>)` — newer version for the tray menu ("Update to …")
