@@ -55,7 +55,9 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
     let mut stream = sc.gs.receive_activated().await?;
     while let Some(a) = stream.next().await {
         let Some(ev) = super::event(a.shortcut_id()) else { continue };
-        let _ = tx.send(ev).await;
+        if let Err(e) = tx.try_send(ev) {
+            log::warn!("shortcut {} dropped: {e}", a.shortcut_id());
+        }
     }
     Ok(())
 }

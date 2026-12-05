@@ -115,14 +115,21 @@ pub fn rt() -> &'static tokio::runtime::Runtime {
 }
 
 pub fn send_event(ev: Event) {
-    if let Some(tx) = EVENTS.get() {
-        let _ = tx.try_send(ev);
+    if let Some(tx) = EVENTS.get()
+        && let Err(e) = tx.try_send(ev)
+    {
+        log::warn!("event dropped: {e}");
     }
 }
 
+/// How many events may wait to be handled. Each is taken off at once and handled on a task of its
+/// own, so the queue only fills when the app is stuck; then key presses are dropped rather than
+/// all replayed later, each starting a price check.
+const QUEUED_EVENTS: usize = 16;
+
 /// Called once the QML Backend exists: wire up portals, tray and the event loop.
 pub fn start_background() {
-    let (tx, rx) = async_channel::unbounded();
+    let (tx, rx) = async_channel::bounded(QUEUED_EVENTS);
     if EVENTS.set(tx.clone()).is_err() {
         return;
     }
