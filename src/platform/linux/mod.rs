@@ -149,8 +149,8 @@ pub fn trigger(id: &str) -> Result<()> {
 }
 
 /// The config changed: the player's chat commands may have, so register the shortcuts anew.
-pub fn reload_shortcuts() {
-    crate::rt().spawn(async { selection().await.shortcuts.reload().await });
+pub async fn reload_shortcuts() {
+    selection().await.shortcuts.reload().await
 }
 
 /// How the app does each job on this desktop, for the settings window.

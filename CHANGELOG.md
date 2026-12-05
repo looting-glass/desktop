@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* **windows:** `[shortcuts]` in `config.toml` now lists hotkeys by shortcut id (`price-check = "Ctrl+D"`), so chat commands can have keys too. Hotkeys saved by 0.11 (`price_check`) still read, but once Settings saves them, 0.11 and earlier no longer find them.
+
 ## [0.11.1](https://github.com/looting-glass/desktop/compare/v0.11.0...v0.11.1) (2026-12-04)
 
 * **overlay:** Changing filters no longer searches by itself: set them, then press *Search*. The *Online*/*Any* button is now the *Sellers* option next to *Corrupted*.

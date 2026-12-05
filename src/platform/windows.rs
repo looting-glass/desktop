@@ -107,7 +107,7 @@ pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
     Ok(())
 }
 
-pub fn reload_shortcuts() {
+pub async fn reload_shortcuts() {
     if let Some(&tid) = HOTKEY_THREAD.get() {
         unsafe { PostThreadMessageW(tid, WM_RELOAD, 0, 0) };
     }
@@ -194,8 +194,13 @@ fn send_inputs(inputs: &[INPUT], what: &str) -> Result<()> {
     Ok(())
 }
 
+/// Ctrl and the key `vk`, pressed and let go.
+fn ctrl_chord(vk: u16) -> [INPUT; 4] {
+    [key(VK_CONTROL, false), key(vk, false), key(vk, true), key(VK_CONTROL, true)]
+}
+
 fn send_copy() -> Result<()> {
-    send_inputs(&[key(VK_CONTROL, false), key(VK_C, false), key(VK_C, true), key(VK_CONTROL, true)], "Ctrl+C")
+    send_inputs(&ctrl_chord(VK_C), "Ctrl+C")
 }
 
 /// A chat line's step as key presses; a pause has none.
@@ -204,8 +209,8 @@ fn chat_inputs(step: &crate::chat::Step) -> Vec<INPUT> {
     match step {
         Step::Wait(_) => Vec::new(),
         Step::Enter => vec![key(VK_RETURN, false), key(VK_RETURN, true)],
-        Step::SelectAll => vec![key(VK_CONTROL, false), key(VK_A, false), key(VK_A, true), key(VK_CONTROL, true)],
-        Step::Paste => vec![key(VK_CONTROL, false), key(VK_V, false), key(VK_V, true), key(VK_CONTROL, true)],
+        Step::SelectAll => ctrl_chord(VK_A).to_vec(),
+        Step::Paste => ctrl_chord(VK_V).to_vec(),
     }
 }
 
@@ -248,7 +253,7 @@ async fn press_chat_steps(steps: Vec<crate::chat::Step>) -> Result<()> {
             tokio::time::sleep(*pause).await;
         }
         for input in chat_inputs(step) {
-            send_inputs(&[input], "keys")?;
+            tokio::task::spawn_blocking(move || send_inputs(&[input], "keys")).await??;
             tokio::time::sleep(KEY_GAP).await;
         }
     }

@@ -10,7 +10,7 @@
 //! - `async fn set_shortcut(&str, i32)`        — bind a Qt key combination (KDE; elsewhere an error)
 //! - `async fn block_shortcuts(bool)`          — pause global shortcuts while recording keys
 //! - `async fn configure_shortcuts()`          — open the desktop's hotkey editor
-//! - `fn reload_shortcuts()`                   — config changed; re-register app-owned hotkeys
+//! - `async fn reload_shortcuts()`             — config changed; register the shortcuts anew
 //! - `fn trigger(&str) -> Result<()>`          — `lootingglass trigger <id>`: hand a shortcut to the running instance
 //! - `async fn notify(&str, &str, Option<Event>) -> bool` — desktop notification (false: none shown)
 //! - `async fn copy_item() -> Result<Copied>`  — make the game copy the hovered item, return its text and window

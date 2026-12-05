@@ -160,7 +160,6 @@ ApplicationWindow {
             // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
             cfg.chat = JSON.parse(Backend.configJson()).chat
             chatRev++
-            Backend.refreshShortcuts()
         }
         // After the config, so a chat command added here is known by its id.
         for (const id in pendingShortcuts)
@@ -181,114 +180,22 @@ ApplicationWindow {
         }
     }
 
-    // A global shortcut's keys (KDE): click, then press the combination. Global shortcuts are
-    // paused meanwhile, so the keys don't also trigger what they're bound to.
-    component KeyButton: Button {
-        id: kb
+    // A shortcut's keys, wired to this window's staged edits and the backend. Global shortcuts
+    // are paused while keys are recorded, so they don't also trigger what they're bound to.
+    component BoundKeys: ShortcutKeys {
+        id: bk
         property string shortcutId
-        property string keys
-        property bool changed: false
-        property bool recording: false
-        property int mods: 0
-        readonly property int modMask: Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier
-        Layout.preferredWidth: 170
-        highlighted: recording
-        text: recording ? win.modText(mods) + "…" : (keys || "None") + (changed ? " •" : "")
-        font.bold: changed && !recording
-        onClicked: {
-            if (recording) return
-            recording = true
-            mods = 0
-            Backend.shortcutError = ""
-            Backend.blockShortcuts(true)
-            forceActiveFocus()
+        appTheme: theme
+        mode: win.shortcutKeysMode
+        pending: win.pendingShortcuts[shortcutId]
+        typedKeys: win.typedKeys[shortcutId]
+        onRecordingChanged: {
+            if (recording) Backend.shortcutError = ""
+            Backend.blockShortcuts(recording)
         }
-        function stop() {
-            if (!recording) return
-            recording = false
-            Backend.blockShortcuts(false)
-        }
-        onActiveFocusChanged: if (!activeFocus) stop()
-        Keys.onPressed: e => {
-            if (!recording) return
-            e.accepted = true
-            const m = e.modifiers & modMask
-            if ([Qt.Key_Control, Qt.Key_Shift, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_AltGr, Qt.Key_Super_L, Qt.Key_Super_R].indexOf(e.key) >= 0) {
-                mods = m
-                return
-            }
-            if (e.key === Qt.Key_Escape && m === 0) { stop(); return }
-            const clear = (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete) && m === 0
-            stop()
-            if (clear) win.stageShortcut(shortcutId, 0, "", "")
-            else Backend.checkShortcut(shortcutId, m | e.key)
-        }
-        Keys.onReleased: e => { if (recording) { mods = e.modifiers & modMask; e.accepted = true } }
-    }
-    // A shortcut's keys as this desktop lets them be set (`shortcutKeysMode`).
-    component ShortcutKeys: ColumnLayout {
-        id: sk
-        property string shortcutId
-        property string savedKeys
-        // Shown where the clear button goes, instead of it: a chat command of your own has its
-        // delete button there (Backspace still clears its keys while recording).
-        property Component action: null
-        readonly property var pending: win.pendingShortcuts[shortcutId]
-        readonly property string keys: pending ? pending.keys : savedKeys
-        spacing: 0
-        RowLayout {
-            spacing: 4
-            Layout.alignment: Qt.AlignRight
-            KeyButton {
-                visible: win.shortcutKeysMode === "record"
-                shortcutId: sk.shortcutId
-                keys: sk.keys
-                changed: sk.pending !== undefined && sk.pending.keys !== sk.savedKeys
-            }
-            Loader {
-                active: sk.action !== null
-                visible: active
-                sourceComponent: sk.action
-            }
-            ToolButton {
-                visible: win.shortcutKeysMode === "record" && sk.action === null
-                enabled: sk.keys !== ""
-                opacity: enabled ? 1 : 0
-                icon.name: theme.desktopIcons ? "edit-clear" : ""
-                icon.source: "qrc:/lootingglass/icons/clear.svg"
-                ToolTip.visible: hovered
-                ToolTip.text: "Remove this shortcut"
-                onClicked: win.stageShortcut(sk.shortcutId, 0, "", "")
-            }
-            TextField {
-                visible: win.shortcutKeysMode === "type"
-                text: win.typedKeys[sk.shortcutId] !== undefined ? win.typedKeys[sk.shortcutId] : sk.savedKeys
-                placeholderText: "unassigned"
-                onTextEdited: win.typeKeys(sk.shortcutId, text)
-                Layout.preferredWidth: 170
-            }
-            Label {
-                visible: win.shortcutKeysMode === "show"
-                text: sk.savedKeys || "unassigned"
-                color: sk.savedKeys ? win.palette.windowText : theme.faintText
-            }
-        }
-        Label {
-            visible: sk.pending !== undefined && sk.pending.conflict !== ""
-            text: sk.pending ? sk.pending.keys + " is used by " + sk.pending.conflict + ". Save moves it here." : ""
-            color: theme.caution
-            font.pointSize: 8
-            wrapMode: Text.Wrap
-            Layout.maximumWidth: 260
-        }
-    }
-    function modText(m) {
-        const parts = []
-        if (m & Qt.MetaModifier) parts.push("Meta")
-        if (m & Qt.ControlModifier) parts.push("Ctrl")
-        if (m & Qt.AltModifier) parts.push("Alt")
-        if (m & Qt.ShiftModifier) parts.push("Shift")
-        return parts.length ? parts.join("+") + "+" : "Press keys"
+        onCombination: key => Backend.checkShortcut(bk.shortcutId, key)
+        onCleared: win.stageShortcut(bk.shortcutId, 0, "", "")
+        onTyped: text => win.typeKeys(bk.shortcutId, text)
     }
 
     function showAbout() {
@@ -603,7 +510,7 @@ ApplicationWindow {
                                                     background: Rectangle { color: "transparent"; border.color: theme.caution; radius: 3 }
                                                 }
                                                 Item { Layout.fillWidth: true }
-                                                ShortcutKeys { shortcutId: entry.modelData.id; savedKeys: entry.modelData.keys }
+                                                BoundKeys { shortcutId: entry.modelData.id; savedKeys: entry.modelData.keys }
                                             }
                                         }
                                         Repeater {
@@ -622,7 +529,7 @@ ApplicationWindow {
                                                     onTextEdited: own.modelData.line = text
                                                     Layout.fillWidth: true
                                                 }
-                                                ShortcutKeys {
+                                                BoundKeys {
                                                     visible: own.modelData.id !== ""
                                                     shortcutId: own.modelData.id
                                                     savedKeys: own.row ? own.row.keys : ""

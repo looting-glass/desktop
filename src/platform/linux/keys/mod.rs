@@ -73,12 +73,13 @@ impl KeySender {
         }
     }
 
-    /// Type a chat line's steps into the game, which has the focus.
+    /// Press a chat line's steps in the game, which has the focus.
     pub async fn send_chat(self, steps: Vec<crate::chat::Step>) -> Result<()> {
         match self {
-            Self::Hyprctl => hyprctl::send_chat(steps).await,
             Self::RemoteDesktop => remote_desktop::send_chat(&steps).await,
-            Self::VirtualKeyboard => tokio::task::spawn_blocking(move || virtual_keyboard::send_chat(&steps)).await?,
+            // Hyprland's dispatcher sends one key combination at a time, with no pauses between
+            // them, so chat lines go through its virtual keyboard like on other wlroots desktops.
+            Self::Hyprctl | Self::VirtualKeyboard => tokio::task::spawn_blocking(move || virtual_keyboard::send_chat(&steps)).await?,
         }
     }
 

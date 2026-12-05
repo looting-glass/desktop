@@ -62,26 +62,30 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
 
 /// Bind the shortcuts again when the player's chat commands changed (added, deleted or edited): a
 /// session's shortcuts are bound once, so they go into a new one. Returns the ids no longer bound.
+///
+/// The old session is closed first: closing it after the new one is bound could switch off the
+/// ids both have (KDE's portal marks a closed session's shortcuts inactive), which would leave
+/// even the price check without its keys. The keys themselves stay in the desktop's settings.
 pub async fn rebind() -> Vec<String> {
     let Some(sc) = SHORTCUTS.get() else { return Vec::new() };
     let shortcuts = super::shortcuts();
     let mut bound = sc.bound.lock().await;
-    if bound.names == names(&shortcuts) {
+    let new_names = names(&shortcuts);
+    if bound.names == new_names {
         return Vec::new();
     }
-    match bound_session(&sc.gs, &shortcuts).await {
-        Ok(session) => {
-            let old = std::mem::replace(&mut *bound, Bound { session, names: names(&shortcuts) });
-            if let Err(e) = old.session.close().await {
-                log::warn!("closing the previous shortcuts session: {e:#}");
-            }
-            old.names.into_iter().map(|(id, _)| id).filter(|id| !bound.names.iter().any(|(kept, _)| kept == id)).collect()
-        }
-        Err(e) => {
-            log::warn!("binding the changed shortcuts: {e:#}");
-            Vec::new()
-        }
+    if let Err(e) = bound.session.close().await {
+        log::warn!("closing the previous shortcuts session: {e:#}");
     }
+    let session = match bound_session(&sc.gs, &shortcuts).await {
+        Ok(session) => session,
+        Err(e) => {
+            log::error!("binding the changed shortcuts, they work again after a restart: {e:#}");
+            return Vec::new();
+        }
+    };
+    let old = std::mem::replace(&mut *bound, Bound { session, names: new_names });
+    old.names.into_iter().map(|(id, _)| id).filter(|id| !bound.names.iter().any(|(kept, _)| kept == id)).collect()
 }
 
 /// Current triggers as the portal describes them ("Ctrl+D"), by shortcut id.

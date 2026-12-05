@@ -22,6 +22,8 @@ fn main() {
             "qml/AppTheme.qml",
             "qml/AppearancePage.qml",
             "qml/SectionHeader.qml",
+            "qml/KeyButton.qml",
+            "qml/ShortcutKeys.qml",
             "qml/ResultButton.qml",
             "qml/LinkButton.qml",
             "qml/CopyButton.qml",

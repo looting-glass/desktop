@@ -327,7 +327,11 @@ impl qobject::Backend {
                 let game = c.game;
                 *crate::CONFIG.lock().unwrap() = c;
                 send_event(Event::SetGame(game));
-                crate::platform::reload_shortcuts();
+                // Listed again once they're registered, so a changed chat command shows its keys.
+                rt().spawn(async {
+                    crate::platform::reload_shortcuts().await;
+                    refresh_shortcuts().await;
+                });
                 QString::default()
             }
             Err(e) => q(e.to_string()),
