@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
+import "json.js" as Json
 
 // The currency window: pick what you have (and what you want) to see its price and the best
 // way to trade it, from GGG's Currency Exchange history; check a route on the bulk exchange.
@@ -16,9 +17,9 @@ ApplicationWindow {
     visible: false
     AppTheme { id: theme; target: win.palette }
 
-    readonly property var pins: Market.pins !== "" ? JSON.parse(Market.pins) : []
-    readonly property var conversion: Market.conversion !== "" ? JSON.parse(Market.conversion) : null
-    readonly property var checked: Market.checked !== "" ? JSON.parse(Market.checked) : []
+    readonly property var pins: Json.parse(Market.pins, [], "pinned trades")
+    readonly property var conversion: Json.parse(Market.conversion, null, "conversion")
+    readonly property var checked: Json.parse(Market.checked, [], "checked route")
     readonly property bool better: conversion !== null && conversion.better.length > 0
     // Whether `pin` is the trade in the fields.
     function inFields(pin) {
@@ -39,7 +40,7 @@ ApplicationWindow {
         id: snapPick
         interval: 1500
         onTriggered: {
-            const first = q => JSON.parse(Market.search(q))[0] || null
+            const first = q => Json.parse(Market.search(q), [], "item search")[0] || null
             amountField.text = "300"
             have.item = first("exalted orb")
             want.item = first("divine orb")

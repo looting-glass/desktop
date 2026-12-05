@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
+import "json.js" as Json
 
 Window {
     id: win
@@ -63,15 +64,9 @@ Window {
     // Search was pressed while a search ran: it goes out once that one is done, so the press
     // isn't lost (still one search per press).
     property bool searchWaiting: false
-    readonly property var rows: {
-        try { return JSON.parse(Backend.listings || "[]") } catch (e) { return [] }
-    }
-    readonly property var exchange: {
-        try { return Backend.exchange ? JSON.parse(Backend.exchange) : null } catch (e) { return null }
-    }
-    readonly property var mapInfo: {
-        try { return Backend.mapInfo ? JSON.parse(Backend.mapInfo) : null } catch (e) { return null }
-    }
+    readonly property var rows: Json.parse(Backend.listings, [], "listings")
+    readonly property var exchange: Json.parse(Backend.exchange, null, "bulk exchange")
+    readonly property var mapInfo: Json.parse(Backend.mapInfo, null, "map check")
     readonly property int enabledStats: {
         rev
         return hasSpec ? spec.filters.filter(f => f.enabled).length : 0

@@ -1,4 +1,5 @@
 import QtQuick
+import "json.js" as Json
 
 // The overlay's editable copy of a price check's search spec (`trade::Spec` as JSON). Edits change
 // it, and nothing is sent until search(): players go down the list setting several bounds, and a
@@ -23,7 +24,7 @@ QtObject {
 
     // A new price check's spec ("" for none), which Rust is already searching.
     function load(json) {
-        const next = json ? JSON.parse(json) : null
+        const next = Json.parse(json, null, "search spec")
         hasSpec = false
         spec = next
         hasSpec = next !== null

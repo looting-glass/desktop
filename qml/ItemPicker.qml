@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
+import "json.js" as Json
 
 // Picks an item traded on the Currency Exchange: type to search, or open the list and choose
 // with the mouse or the arrow keys and Enter. Each entry shows the item's icon and price.
@@ -18,7 +19,7 @@ FocusScope {
     implicitWidth: 240
 
     function search(query) {
-        results = JSON.parse(Market.search(query))
+        results = Json.parse(Market.search(query), [], "item search")
         list.currentIndex = 0
         popup.open()
     }

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import dev.lootingglass
+import "json.js" as Json
 
 // Settings → Appearance: theme tiles, a preset's light or dark variant, the theme code to share
 // it, and on the right a preview in the colours chosen, with Custom's colour fields below it.
@@ -23,7 +24,14 @@ RowLayout {
     property string mode: "system"
     property string colors: ""
 
-    readonly property var preview: JSON.parse(Backend.themePreview(JSON.stringify(appearance())))
+    // The preview for a theme Rust's answer couldn't be read for: no colours to show, and an error,
+    // so Settings won't save it.
+    readonly property var unreadablePreview: ({
+        looks: { light: { swatches: noSwatches }, dark: { swatches: noSwatches } },
+        error: "The theme couldn't be read.",
+    })
+    readonly property var noSwatches: ({ background: "", accent: "", selectionBar: "" })
+    readonly property var preview: Json.parse(Backend.themePreview(JSON.stringify(appearance())), unreadablePreview, "theme preview")
     readonly property var look: appTheme.dark ? preview.looks.dark : preview.looks.light
     // Why the theme code can't be used, or empty; Settings won't save until it's fixed.
     readonly property string error: preview.error || ""
@@ -63,7 +71,8 @@ RowLayout {
 
     function chooseTheme(id) {
         // Custom starts from the colours shown, unless it has working colours of its own.
-        const own = JSON.parse(Backend.themePreview(JSON.stringify({ theme: "custom", mode: mode, colors: colors })))
+        const own = Json.parse(Backend.themePreview(JSON.stringify({ theme: "custom", mode: mode, colors: colors })),
+                               unreadablePreview, "theme preview")
         if (id === "custom" && own.error !== null)
             colors = shownCode()
         themeId = id
