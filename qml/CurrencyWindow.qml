@@ -108,6 +108,7 @@ ApplicationWindow {
                         Layout.margins: 4
                     }
                     ListView {
+                        objectName: "pinList"
                         model: win.pins
                         clip: true
                         spacing: 2
@@ -143,6 +144,7 @@ ApplicationWindow {
                                     }
                                 }
                                 ToolButton {
+                                    objectName: "unpin"
                                     icon.source: "qrc:/lootingglass/icons/close.svg"
                                     icon.color: pinRow.textColor
                                     focusPolicy: Qt.TabFocus
@@ -175,6 +177,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     TextField {
                         id: amountField
+                        objectName: "amount"
                         text: "1"
                         // A point for decimals in every locale, as Number() reads it.
                         validator: DoubleValidator { bottom: 0; locale: "C" }
@@ -185,6 +188,7 @@ ApplicationWindow {
                     }
                     ItemPicker {
                         id: have
+                        objectName: "have"
                         placeholder: "Search what you have"
                         appTheme: theme
                         Layout.fillWidth: true
@@ -204,12 +208,14 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     ItemPicker {
                         id: want
+                        objectName: "want"
                         placeholder: "Search what you want"
                         appTheme: theme
                         Layout.fillWidth: true
                         onItemChanged: win.convertSoon()
                     }
                     Button {
+                        objectName: "pinTrade"
                         text: win.pinned ? "Unpin" : "Pin trade"
                         icon.source: "qrc:/lootingglass/icons/pin.svg"
                         icon.color: win.pinned ? win.palette.highlight : win.palette.buttonText
@@ -272,6 +278,7 @@ ApplicationWindow {
                 }
 
                 Button {
+                    objectName: "checkRoute"
                     readonly property int steps: win.conversion ? win.conversion.steps_to_check : 0
                     visible: steps > 0
                     text: "Check on the exchange (" + steps + (steps === 1 ? " trade request)" : " trade requests)")
@@ -305,6 +312,7 @@ ApplicationWindow {
                 }
 
                 Label {
+                    objectName: "marketError"
                     visible: Market.error !== ""
                     text: Market.error
                     color: theme.danger

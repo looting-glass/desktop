@@ -1,2 +1,3 @@
 module dev.lootingglass
 singleton Backend 1.0 Backend.qml
+singleton Market 1.0 Market.qml

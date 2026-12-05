@@ -67,6 +67,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillWidth: true }
                 ToolButton {
+                    objectName: "settings"
                     icon.name: theme.desktopIcons ? "configure" : ""
                     icon.color: theme.desktopIcons ? undefined : win.palette.windowText
                     icon.source: "qrc:/lootingglass/icons/settings.svg"
@@ -90,6 +91,7 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 TextArea {
                     id: input
+                    objectName: "itemText"
                     placeholderText: "Item Class: Boots\nRarity: Rare\n…"
                     font.family: "monospace"
                     wrapMode: TextEdit.NoWrap
@@ -106,6 +108,7 @@ ApplicationWindow {
 
             Label {
                 id: error
+                objectName: "checkError"
                 visible: text !== ""
                 color: theme.danger
                 wrapMode: Text.Wrap
@@ -115,11 +118,13 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Button {
+                    objectName: "paste"
                     text: "Paste"
                     icon.name: theme.desktopIcons ? "edit-paste" : ""
                     onClicked: { input.selectAll(); input.paste() }
                 }
                 Button {
+                    objectName: "clear"
                     text: "Clear"
                     icon.name: theme.desktopIcons ? "edit-clear" : ""
                     enabled: input.text !== ""
@@ -128,6 +133,7 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Label { text: "Ctrl+Enter"; color: theme.faintText }
                 Button {
+                    objectName: "checkPrice"
                     text: "Check price"
                     icon.source: "qrc:/lootingglass/icons/lootingglass.svg"
                     icon.color: "transparent"
