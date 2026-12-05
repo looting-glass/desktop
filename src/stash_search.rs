@@ -20,8 +20,8 @@ pub fn limit(game: Game) -> usize {
 /// Shorter parts match too many rare maps' names.
 const MIN_PART: usize = 3;
 
-/// What maps and waystones show besides their mods and names (`dev/map.txt`,
-/// `dev/waystone-poe2.txt`), which the game's search looks through too.
+/// What maps and waystones show besides their mods and names (`dev/map.txt`, `dev/waystone-*.txt`),
+/// which the game's search looks through too.
 const MAP_LINES: &[&str] = &[
     "Item Class: Maps",
     "Item Class: Waystones",
@@ -38,6 +38,7 @@ const MAP_LINES: &[&str] = &[
     "Monster Pack Size",
     "Pack Size",
     "Monster Rarity",
+    "Monster Effectiveness",
     "Monster Level",
     "Item Level",
     "Revives Available",

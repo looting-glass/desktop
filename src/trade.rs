@@ -841,6 +841,7 @@ mod tests {
         for (sample, game, cat, label, tier) in [
             (include_str!("../dev/map.txt"), Game::Poe1, "map", "Map Tier: 12", 12.0),
             (include_str!("../dev/waystone-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
+            (include_str!("../dev/waystone-magic-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
         ] {
             let s = spec_for(sample, game);
             assert_eq!((s.base.as_deref(), s.use_base), (None, false), "{label}: the base names only the tier");

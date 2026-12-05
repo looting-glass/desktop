@@ -465,6 +465,27 @@ mod tests {
     }
 
     #[test]
+    fn parses_magic_rare_and_corrupted_waystones() {
+        let templates = |item: &Item| item.mods.iter().map(|m| m.template.clone()).collect::<Vec<_>>();
+        let corrupted = parse(include_str!("../dev/waystone-corrupted-poe2.txt")).unwrap();
+        let bonuses = corrupted.map.clone().unwrap().bonuses;
+        assert!(bonuses.contains(&("Monster Effectiveness".to_string(), 13)), "{bonuses:?}");
+        assert_eq!(corrupted.mods.len(), 7);
+
+        let rare = parse(include_str!("../dev/waystone-rare-poe2.txt")).unwrap();
+        assert!(!rare.corrupted);
+        let rare_mods = templates(&rare);
+        assert!(rare_mods.iter().any(|t| t == "Area has patches of Shocked Ground"), "Unscalable Value is cut off: {rare_mods:?}");
+        assert!(rare_mods.iter().any(|t| t == "Monsters are Armoured"), "{rare_mods:?}");
+        assert_eq!(rare_mods.len(), 6);
+
+        let magic = parse(include_str!("../dev/waystone-magic-poe2.txt")).unwrap();
+        assert_eq!((magic.rarity, magic.map.as_ref().and_then(|m| m.tier)), (Rarity::Magic, Some(15)), "the tier is in a magic waystone's name");
+        assert_eq!(templates(&magic), ["Monsters have #% increased Stun Buildup", "Players are periodically Cursed with Enfeeble"]);
+        assert!(magic.is_map());
+    }
+
+    #[test]
     fn strips_poe2_markup() {
         let m = parse_mod("[Allies|Allies] in your [Presence] deal 74(70-80)% increased Damage");
         assert_eq!(m.template, "Allies in your Presence deal #% increased Damage");
@@ -498,6 +519,9 @@ mod tests {
             ("ring-poe2", include_str!("../dev/ring-poe2.txt")),
             ("map", include_str!("../dev/map.txt")),
             ("waystone-poe2", include_str!("../dev/waystone-poe2.txt")),
+            ("waystone-corrupted-poe2", include_str!("../dev/waystone-corrupted-poe2.txt")),
+            ("waystone-rare-poe2", include_str!("../dev/waystone-rare-poe2.txt")),
+            ("waystone-magic-poe2", include_str!("../dev/waystone-magic-poe2.txt")),
         ] {
             let it = parse(text).unwrap_or_else(|| panic!("{name} doesn't parse"));
             assert!(!it.base.is_empty(), "{name} has no base");

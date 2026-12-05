@@ -1,0 +1,28 @@
+Item Class: Waystones
+Rarity: Rare
+Morbid Navigation
+Waystone (Tier 15)
+--------
+Revives Available: 0 (augmented)
+Item Rarity: +27% (augmented)
+Pack Size: +7% (augmented)
+Monster Rarity: +18% (augmented)
+Monster Effectiveness: +26% (augmented)
+Waystone Drop Chance: +85% (augmented)
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Impacting" (Tier: 1) }
+Monsters have 93(90-100)% increased Stun Buildup
+{ Prefix Modifier "Puncturing" (Tier: 1) }
+Monsters have 20(15-20)% chance to inflict Bleeding on Hit
+{ Prefix Modifier "Profane" (Tier: 1) }
+Monsters deal 18(15-19)% of Damage as Extra Chaos
+{ Suffix Modifier "Shocking" (Tier: 1) }
+Area has patches of Shocked Ground — Unscalable Value
+{ Suffix Modifier "of Fatigue" (Tier: 1) }
+Players have 25(30-25)% less Cooldown Recovery Rate
+{ Suffix Modifier "of Enduring" (Tier: 1) }
+Monsters are Armoured
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
