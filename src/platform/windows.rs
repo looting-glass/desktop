@@ -3,15 +3,17 @@
 //! - hotkeys:   RegisterHotKey on a dedicated thread; bindings live in config.toml
 //!              (`[shortcuts]`) and are edited in Looting Glass's own settings
 //! - copy_item: SendInput Ctrl+C to the game, then read the Win32 clipboard
-//! - focus:     SetForegroundWindow on the game window (class `POEWindowClass`)
+//! - focus:     SetForegroundWindow on the game window (class `POEWindowClass`), whose title
+//!              tells the two games apart
 //! - tray:      QSystemTrayIcon in cpp/main.cpp, calling back into `lootingglass_tray_*` below
 //! - notify:    the tray icon's messages, shown as toasts
 //! - overlay:   frameless always-on-top Qt::Tool window (cpp/main.cpp); PoE must run in
 //!              windowed fullscreen, exclusive fullscreen can't be overlaid
 
-use super::hotkey;
+use super::{Copied, hotkey};
 use crate::Event;
 use crate::config::Game;
+use crate::platform::GameWindow;
 use anyhow::{Result, bail};
 use std::ffi::{CString, c_char};
 use std::sync::OnceLock;
@@ -28,7 +30,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, UnregisterHotKey, VK_C, VK_CONTROL,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
+    FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
     SetForegroundWindow, WM_APP, WM_HOTKEY,
 };
 
@@ -231,18 +233,18 @@ fn read_clipboard() -> Option<String> {
     .flatten()
 }
 
-/// Make the game copy the hovered item and return the clipboard text.
-pub async fn copy_item() -> Result<String> {
+/// Make the game copy the hovered item; return the clipboard text and the game's window.
+pub async fn copy_item() -> Result<Copied> {
     // Clear first so a missed keystroke can't silently return the previous item.
     tokio::task::spawn_blocking(clear_clipboard).await?;
-    focus_game().await;
+    let window = focus_game_window();
     tokio::time::sleep(Duration::from_millis(40)).await;
     tokio::task::spawn_blocking(send_copy).await??;
     for _ in 0..30 {
         tokio::time::sleep(Duration::from_millis(50)).await;
         if let Some(now) = tokio::task::spawn_blocking(read_clipboard).await? {
             if !now.trim().is_empty() {
-                return Ok(now.replace("\r\n", "\n"));
+                return Ok(Copied { text: now.replace("\r\n", "\n"), window });
             }
         }
     }
@@ -251,13 +253,57 @@ pub async fn copy_item() -> Result<String> {
 
 /// Return keyboard focus to the game after the overlay closes.
 pub async fn focus_game() {
-    let class = wide(GAME_CLASS);
-    let hwnd: HWND = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
-    if hwnd.is_null() {
+    focus_game_window();
+}
+
+/// Give the game window the focus and return it, or `None` when the game isn't running.
+fn focus_game_window() -> Option<GameWindow> {
+    let Some(hwnd) = game_window() else {
         log::debug!("game window not found");
-    } else if unsafe { SetForegroundWindow(hwnd) } == 0 {
+        return None;
+    };
+    // SAFETY: `hwnd` is a window handle Windows just returned; if the window has closed since, the
+    // call fails rather than touching anything else.
+    if unsafe { SetForegroundWindow(hwnd) } == 0 {
         log::debug!("SetForegroundWindow refused");
     }
+    Some(GameWindow { class: GAME_CLASS.into(), title: window_title(hwnd) })
+}
+
+/// The game's window: the one in front when it's the game (with both games open, that's the one
+/// being played), otherwise the first one Windows finds.
+fn game_window() -> Option<HWND> {
+    // SAFETY: takes no arguments; returns null when no window is in front.
+    let front = unsafe { GetForegroundWindow() };
+    if !front.is_null() && window_class(front) == GAME_CLASS {
+        return Some(front);
+    }
+    let class = wide(GAME_CLASS);
+    // SAFETY: `class` is a NUL-terminated UTF-16 string that outlives the call; a null window name
+    // matches any title.
+    let hwnd = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
+    (!hwnd.is_null()).then_some(hwnd)
+}
+
+/// A window's title: "Path of Exile" or "Path of Exile 2" for the game, which tells the two apart
+/// (they share the window class).
+fn window_title(hwnd: HWND) -> String {
+    // SAFETY: `hwnd` came from Windows, and GetWindowTextW writes at most `len` UTF-16 units into
+    // `buf`, its NUL included.
+    utf16_text(|buf, len| unsafe { GetWindowTextW(hwnd, buf, len) })
+}
+
+fn window_class(hwnd: HWND) -> String {
+    // SAFETY: as in `window_title`, for GetClassNameW.
+    utf16_text(|buf, len| unsafe { GetClassNameW(hwnd, buf, len) })
+}
+
+/// Text a Win32 call copies into a caller's buffer, given the buffer and its length, returning how
+/// many units it wrote before the NUL (0 on failure).
+fn utf16_text(copy: impl FnOnce(*mut u16, i32) -> i32) -> String {
+    let mut buf = [0u16; 256];
+    let written = copy(buf.as_mut_ptr(), buf.len() as i32);
+    String::from_utf16_lossy(&buf[..usize::try_from(written).unwrap_or(0)])
 }
 
 // ── Tray (QSystemTrayIcon in cpp/main.cpp) ───────────────────────────────────

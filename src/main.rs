@@ -4,6 +4,7 @@
 
 mod bridge;
 mod config;
+mod detect;
 mod dev;
 mod devcache;
 mod mock;
@@ -150,7 +151,7 @@ pub fn start_background() {
         // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
         if let Some(text) = dev::item_text(dev::DEMO) {
             tokio::time::sleep(Duration::from_millis(1500)).await;
-            tokio::spawn(check_text(text));
+            tokio::spawn(check_text(text, None));
         }
         while let Ok(ev) = rx.recv().await {
             tokio::spawn(handle(ev));
@@ -175,8 +176,12 @@ async fn handle(ev: Event) {
             Ok(spec) => run_search(spec).await,
             Err(e) => log::error!("bad spec from overlay: {e}"),
         },
-        Event::ToggleGame => set_game(config().game.other()).await,
-        Event::SetGame(g) => set_game(g).await,
+        Event::ToggleGame => {
+            set_game(config().game.other()).await;
+        }
+        Event::SetGame(g) => {
+            set_game(g).await;
+        }
         Event::OpenSettings => ui(|b| b.open_settings()),
         Event::OpenAbout => ui(|b| b.open_about()),
         // Tray "Check for updates…": answer with a notification; the About page (where updates
@@ -213,7 +218,7 @@ async fn handle(ev: Event) {
         }
         Event::OpenManual => ui(|b| b.open_manual()),
         Event::OpenCurrency => ui(|b| b.open_currency()),
-        Event::CheckText(text) => check_text(text).await,
+        Event::CheckText(text) => check_text(text, None).await,
         Event::HideOverlay => {
             ui(|b| b.set_overlay_visible(false));
             platform::focus_game().await;
@@ -224,7 +229,7 @@ async fn handle(ev: Event) {
     }
 }
 
-async fn set_game(g: Game) {
+async fn set_game(g: Game) -> Config {
     let cfg = {
         let mut c = CONFIG.lock().unwrap();
         c.game = g;
@@ -235,6 +240,7 @@ async fn set_game(g: Game) {
     };
     apply_config(&cfg);
     platform::set_tray_game(g).await;
+    cfg
 }
 
 async fn price_check() {
@@ -242,23 +248,24 @@ async fn price_check() {
     // Let focus return to the game if the overlay had it.
     tokio::time::sleep(Duration::from_millis(80)).await;
 
-    let text = match platform::copy_item().await {
-        Ok(t) => t,
+    let copied = match platform::copy_item().await {
+        Ok(c) => c,
         Err(e) => return show_error(format!("{e:#}")),
     };
-    check_text(text).await;
+    check_text(copied.text, copied.window.as_ref()).await;
 }
 
 /// Hotkey: copy the hovered item and open its page on the configured site, without a price check.
 async fn open_item_info() {
-    let text = match platform::copy_item().await {
-        Ok(t) => t,
+    let copied = match platform::copy_item().await {
+        Ok(c) => c,
         Err(e) => return show_error(format!("{e:#}")),
     };
-    let Some(item) = item::parse(&text) else {
+    let Some(item) = item::parse(&copied.text) else {
         return show_error("The clipboard does not contain a Path of Exile item.".into());
     };
-    let url = q(item_info_url(&item, &config()).await);
+    let cfg = follow_game(copied.window.as_ref(), &item).await;
+    let url = q(item_info_url(&item, &cfg).await);
     ui(move |b| b.open_url(url));
 }
 
@@ -293,8 +300,23 @@ async fn item_info_url(item: &item::Item, cfg: &Config) -> String {
     links::url(cfg.game, cfg.links.site, links::page_name(item, &base))
 }
 
-/// Parse item text, show the overlay with default filters and run the first search.
-async fn check_text(text: String) {
+/// Switch to the game the window or the item names, when that isn't the current one, and return
+/// the config to check with. Otherwise the game picked in Settings (or the tray) stays.
+async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Config {
+    let cfg = config();
+    log::debug!("game window {window:?}, item class {:?}", item.class);
+    match detect::switch_to(window, item, cfg.game) {
+        Some(game) => {
+            log::info!("switching to {} (game window {window:?}, item class {:?})", game.short(), item.class);
+            set_game(game).await
+        }
+        None => cfg,
+    }
+}
+
+/// Parse item text, show the overlay with default filters and run the first search. `window` is
+/// the game window it was copied from; pasted or sample text has none.
+async fn check_text(text: String, window: Option<&platform::GameWindow>) {
     // Keep the last copied item for troubleshooting parsing/matching problems.
     if let Some(dir) = dirs::state_dir().or_else(dirs::data_local_dir).map(|d| d.join("lootingglass")) {
         let _ = std::fs::create_dir_all(&dir);
@@ -307,7 +329,7 @@ async fn check_text(text: String) {
     replace_task(&SEARCH_TASK, None);
     replace_task(&EXCHANGE_TASK, None);
     ratelimit::refresh_warning();
-    let cfg = config();
+    let cfg = follow_game(window, &item).await;
     let title = q(item.display_name());
     // PoE 1 maps: the map check (marked mods) shows above the usual price check.
     let map = if wants_map_check(&item, &cfg) {

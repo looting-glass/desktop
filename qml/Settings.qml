@@ -43,6 +43,7 @@ ApplicationWindow {
     function load() {
         cfg = JSON.parse(Backend.configJson())
         game.currentIndex = cfg.game === "poe2" ? 1 : 0
+        gamePicked = false
         mapCheckOn.checked = cfg.map_check.enabled
         mapRev++
         syncLeague(league1, cfg.poe1.league)
@@ -70,8 +71,16 @@ ApplicationWindow {
         p[id] = { key: key, keys: keys, conflict: conflict }
         pendingShortcuts = p
     }
+    // The game was picked on the Game page since Settings opened. Until then the page follows the
+    // app's game, which a price check switches by itself (`detect`), so a Save of anything else
+    // doesn't switch it back.
+    property bool gamePicked: false
     Connections {
         target: Backend
+        function onGameLabelChanged() {
+            if (!win.gamePicked && win.visible)
+                game.currentIndex = JSON.parse(Backend.configJson()).game === "poe2" ? 1 : 0
+        }
         function onShortcutCheckChanged() {
             try {
                 const c = JSON.parse(Backend.shortcutCheck)
@@ -344,6 +353,7 @@ ApplicationWindow {
                         ComboBox {
                             id: game
                             model: ["Path of Exile", "Path of Exile 2"]
+                            onActivated: win.gamePicked = true
                         }
                         FormLabel { text: "PoE 1 league:" }
                         ComboBox {

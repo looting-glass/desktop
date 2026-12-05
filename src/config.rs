@@ -12,6 +12,7 @@ pub enum Game {
 impl Game {
     pub const ALL: [Game; 2] = [Game::Poe1, Game::Poe2];
 
+    /// The game's name, which is also its window's title (`detect` tells the games apart by it).
     pub fn label(self) -> &'static str {
         match self {
             Game::Poe1 => "Path of Exile",

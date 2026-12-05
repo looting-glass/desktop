@@ -16,7 +16,7 @@ Every key is optional: a missing key keeps its default, shown below.
 ## Game
 
 ```toml
-game = "poe1"            # the game price checks are made against: "poe1" or "poe2"
+game = "poe1"            # the current game, "poe1" or "poe2"; a price check that sees the game window switches it
 contact = ""             # optional contact info, appended to the User-Agent sent to the trade API
 
 [poe1]
