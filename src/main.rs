@@ -21,11 +21,14 @@ mod market_bridge;
 mod measure;
 mod ninja;
 mod number;
+mod overlay;
+mod overlay_view;
 mod placement;
 mod platform;
 mod pseudo;
 mod ratelimit;
 mod renderer;
+mod shared;
 mod shortcut_list;
 mod stash_search;
 mod suggest;
@@ -36,7 +39,8 @@ mod update;
 use bridge::{apply_config, q, ui};
 use config::{Config, Game};
 use generation::Generation;
-use std::sync::{LazyLock, Mutex, OnceLock};
+use overlay_view::OverlayView;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,8 +63,8 @@ pub enum Event {
     HideOverlay,
     /// Open the hovered item's wiki/poedb page.
     OpenItemInfo,
-    /// Mark a map mod template "deadly", "annoying" or "" (clear), from the overlay.
-    MarkMapMod(String, String),
+    /// Mark a map mod template, from the overlay.
+    MarkMapMod(String, mapcheck::MarkLevel),
     /// Send the chat command with this shortcut id to the game (`chat.rs`).
     Chat(String),
     /// Paste the stash search from the deadly marks into the game's open search box.
@@ -70,16 +74,6 @@ pub enum Event {
     Quit,
 }
 
-pub static CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| {
-    let mut c = Config::load();
-    // Dev aid: LOOTINGGLASS_GAME=poe1|poe2 overrides the game for this run (e.g. for screenshots).
-    match std::env::var("LOOTINGGLASS_GAME").as_deref() {
-        Ok("poe1") => c.game = Game::Poe1,
-        Ok("poe2") => c.game = Game::Poe2,
-        _ => {}
-    }
-    Mutex::new(c)
-});
 /// Whether this run keeps the desktop's colours (`theme::Theme::follows_desktop`), and the style
 /// that goes with them. Both are set before the first window opens, so they hold until the app
 /// restarts.
@@ -101,10 +95,6 @@ fn replace_task(slot: &Mutex<Option<tokio::task::AbortHandle>>, task: Option<tok
     if let Some(old) = std::mem::replace(&mut *slot.lock().unwrap(), task) {
         old.abort();
     }
-}
-
-pub fn config() -> Config {
-    CONFIG.lock().unwrap().clone()
 }
 
 pub fn rt() -> &'static tokio::runtime::Runtime {
@@ -146,7 +136,7 @@ pub fn start_background() {
         platform::init().await;
         let desktop = q(serde_json::to_string(&platform::desktop_info().await).unwrap_or_default());
         ui(move |b| b.set_desktop_info(desktop));
-        platform::spawn_tray(config().game).await;
+        platform::spawn_tray(Config::current().game).await;
         if let Some(problem) = Config::take_load_problem()
             && !platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
         {
@@ -185,42 +175,14 @@ pub fn start_background() {
     });
 }
 
+/// Say the check failed with `msg`, about the item shown.
 fn show_error(msg: String) {
-    ui(move |mut b| {
-        b.as_mut().set_overlay_state(q("error"));
-        b.as_mut().set_message(q(msg));
-        b.as_mut().set_listings(q("[]"));
-        b.as_mut().set_trade_url(q(""));
-        b.as_mut().set_suggestion(q(""));
-        b.as_mut().set_price_note(q(""));
-        b.as_mut().set_overlay_visible(true);
-    });
+    overlay::show(|view| view.fail(msg));
 }
 
-/// Show `msg` with no item: there was none to check (nothing copied, or not an item). The previous
-/// check's item would read as if the error were about it.
+/// Show `msg` with no item: there was none to check (nothing copied, or not an item).
 fn show_no_item(msg: String) {
-    ui(move |mut b| {
-        clear_item(b.as_mut());
-        b.as_mut().set_overlay_state(q("error"));
-        b.as_mut().set_message(q(msg));
-        b.as_mut().set_overlay_visible(true);
-    });
-}
-
-/// Forget everything the overlay shows about the previous item.
-fn clear_item(mut b: std::pin::Pin<&mut bridge::qobject::Backend>) {
-    b.as_mut().set_title(q(""));
-    b.as_mut().set_ninja(q(""));
-    b.as_mut().set_ninja_detail(q(""));
-    b.as_mut().set_exchange(q(""));
-    b.as_mut().set_map_info(q(""));
-    b.as_mut().set_spec(q(""));
-    b.as_mut().set_listings(q("[]"));
-    b.as_mut().set_trade_url(q(""));
-    b.as_mut().set_suggestion(q(""));
-    b.as_mut().set_price_note(q(""));
-    b.as_mut().set_info_url(q(""));
+    overlay::show(|view| *view = OverlayView::no_item(msg));
 }
 
 async fn handle(ev: Event) {
@@ -231,7 +193,7 @@ async fn handle(ev: Event) {
             Err(e) => log::error!("bad spec from overlay: {e}"),
         },
         Event::ToggleGame => {
-            set_game(config().game.other()).await;
+            set_game(Config::current().game.other()).await;
         }
         Event::SetGame(g) => {
             set_game(g).await;
@@ -278,7 +240,7 @@ async fn handle(ev: Event) {
             platform::focus_game().await;
         }
         Event::OpenItemInfo => open_item_info().await,
-        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, &level).await,
+        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, level).await,
         Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,
         Event::Chat(id) => chat_command(&id).await,
         Event::PasteStashSearch => paste_stash_search().await,
@@ -286,10 +248,10 @@ async fn handle(ev: Event) {
     }
 }
 
-async fn set_game(g: Game) -> Config {
+async fn set_game(g: Game) -> Arc<Config> {
     let cfg = Config::update(|c| c.game = g).await.unwrap_or_else(|e| {
         log::error!("saving config: {e:#}");
-        config()
+        Config::current()
     });
     apply_config(&cfg);
     platform::set_tray_game(g).await;
@@ -330,7 +292,7 @@ impl Drop for Copying {
 
 /// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
 async fn chat_command(id: &str) {
-    let cfg = config();
+    let cfg = Config::current();
     let sent = platform::paste_into_game(|window| async move {
         // Whether the command is the game's: the game in front, or else the configured one.
         let game = detect::from_window(&window).unwrap_or(cfg.game);
@@ -345,10 +307,10 @@ async fn chat_command(id: &str) {
 /// Hotkey: paste the stash search from the deadly marks of the game in front (or else the
 /// configured one) into its open search box, one paste for one press.
 async fn paste_stash_search() {
-    let cfg = config();
+    let cfg = Config::current();
     let pasted = platform::paste_into_game(|window| async move {
         let game = detect::from_window(&window).unwrap_or(cfg.game);
-        stash_search::paste(&map_check_ui::stash_search_for(game).await?)
+        stash_search::paste(&map_check_ui::stash_search_for(game, &cfg).await?)
     });
     if let Err(e) = pasted.await {
         log::warn!("stash search: {e:#}");
@@ -378,8 +340,8 @@ async fn item_info_url(item: &item::Item, cfg: &Config) -> String {
 
 /// Switch to the game the window or the item names, when that isn't the current one, and return
 /// the config to check with. Otherwise the game picked in Settings (or the tray) stays.
-async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Config {
-    let cfg = config();
+async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Arc<Config> {
+    let cfg = Config::current();
     log::debug!("game window {window:?}, item class {:?}", item.class);
     match detect::switch_to(window, item, cfg.game) {
         Some(game) => {
@@ -407,42 +369,35 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
     };
     ratelimit::refresh_warning();
     let cfg = follow_game(window, &item).await;
-    let title = q(item.display_name());
+    let title = item.display_name();
     // Maps and waystones: the map check (marked mods) shows above the usual price check.
-    let map = q(map_check_ui::show(&item, &text, &cfg));
+    let map = map_check_ui::show(&item, &text, &cfg);
     if item.rarity.has_market_prices() {
         let task = tokio::spawn(show_market_prices(item.base.clone(), item.stack_size, cfg.clone(), item_gen));
         replace_task(&MARKET_TASK, Some(task.abort_handle()));
     }
-    ui(move |mut b| {
-        clear_item(b.as_mut());
-        b.as_mut().set_title(title);
-        b.as_mut().set_map_info(map);
-        b.as_mut().set_overlay_state(q("loading"));
-        b.as_mut().set_overlay_visible(true);
-    });
-    let info = q(item_info_url(&item, &cfg).await);
-    ui(move |b| b.set_info_url(info));
+    overlay::show(|view| *view = OverlayView::checking(title, map));
+    let info_url = item_info_url(&item, &cfg).await;
+    overlay::update(|view| view.info_url = info_url);
     let spec = match trade::prepare(&item, &cfg).await {
         Ok(s) => s,
         Err(e) => return show_error(format!("{e:#}")),
     };
-    let json = q(serde_json::to_string(&spec).unwrap_or_default());
-    ui(move |b| b.set_spec(json));
+    let json = serde_json::to_string(&spec).unwrap_or_default();
+    overlay::update(|view| view.spec = json);
     run_search(spec).await;
 }
 
 /// The poe.ninja average and, next to it, what people ask on the trade site's bulk exchange right
 /// now, each shown as it arrives, unless another item was checked meanwhile (`item_gen`).
-async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_gen: u64) {
+async fn show_market_prices(name: String, stack: Option<u32>, cfg: Arc<Config>, item_gen: u64) {
     let (game, league, ua) = (cfg.game, cfg.league(), cfg.user_agent());
     let still_shown = move || ITEMS.is_current(item_gen);
     let ninja = async {
         if let Some((main, detail)) = ninja::lookup(game, league, &name, stack, &ua).await {
-            ui(move |mut b| {
+            overlay::update(move |view| {
                 if still_shown() {
-                    b.as_mut().set_ninja(q(main));
-                    b.as_mut().set_ninja_detail(q(detail));
+                    (view.ninja, view.ninja_detail) = (main, detail);
                 }
             });
         }
@@ -450,10 +405,10 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_
     let exchange = async {
         match exchange::lookup(game, league, &cfg.trade.status, &name, &ua).await {
             Ok(Some(ex)) => {
-                let json = q(serde_json::to_string(&ex).unwrap_or_default());
-                ui(move |b| {
+                let json = serde_json::to_string(&ex).unwrap_or_default();
+                overlay::update(move |view| {
                     if still_shown() {
-                        b.set_exchange(json);
+                        view.exchange = json;
                     }
                 });
             }
@@ -466,13 +421,8 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_
 
 async fn run_search(spec: trade::Spec) {
     let generation = SEARCHES.next();
-    ui(|mut b| {
-        b.as_mut().set_overlay_state(q("loading"));
-        // The suggestion was for the previous filters.
-        b.as_mut().set_suggestion(q(""));
-        b.as_mut().set_price_note(q(""));
-    });
-    let cfg = config();
+    overlay::update(OverlayView::start_search);
+    let cfg = Config::current();
     let task = tokio::spawn({
         let (spec, cfg) = (spec.clone(), cfg.clone());
         async move { trade::search(&spec, &cfg).await }
@@ -500,34 +450,22 @@ async fn run_search(spec: trade::Spec) {
             if spec.suggest_price {
                 trade::mark_stale(&mut r.listings, now);
             }
-            let listings = q(serde_json::to_string(&r.listings).unwrap_or_default());
-            let msg = q(format!("Matched: {}", r.total));
-            let url = q(r.url);
-            ui(move |mut b| {
-                b.as_mut().set_listings(listings);
-                b.as_mut().set_message(msg);
-                b.as_mut().set_trade_url(url);
-                b.as_mut().set_overlay_state(q("result"));
-            });
+            let listings = serde_json::to_string(&r.listings).unwrap_or_default();
+            let (total, url) = (r.total, r.url);
+            overlay::update(move |view| view.found(listings, total, url));
             // After the listings are on screen: the exchange rates can take a moment once an hour.
             if spec.suggest_price {
                 let suggestion = suggest_price(&r.listings, &spec, &cfg, now).await;
                 if current() {
-                    let (text, note) = (q(suggestion.text()), q(suggestion.price_note().unwrap_or_default()));
-                    ui(move |mut b| {
-                        b.as_mut().set_suggestion(text);
-                        b.as_mut().set_price_note(note);
-                    });
+                    let (text, note) = (suggestion.text(), suggestion.price_note().unwrap_or_default());
+                    overlay::update(|view| (view.suggestion, view.price_note) = (text, note));
                 }
             }
         }
         Err(e) => {
             log::warn!("search failed: {e:#}");
-            let msg = q(format!("{e:#}"));
-            ui(move |mut b| {
-                b.as_mut().set_message(msg);
-                b.as_mut().set_overlay_state(q("searchError"));
-            });
+            let msg = format!("{e:#}");
+            overlay::update(|view| view.fail_search(msg));
         }
     }
 }
@@ -632,7 +570,7 @@ fn main() {
     }
     cxx_qt::init_crate!(cxx_qt_lib);
     cxx_qt::init_qml_module!("dev.lootingglass");
-    let desktop_colors = *DESKTOP_COLORS.get_or_init(|| theme::Theme::from_config(&config().appearance).follows_desktop());
+    let desktop_colors = *DESKTOP_COLORS.get_or_init(|| theme::Theme::from_config(&Config::current().appearance).follows_desktop());
     // QT_QUICK_CONTROLS_STYLE beats our choice; LOOTINGGLASS_FUSION previews Fusion with any theme.
     let forced = std::env::var("QT_QUICK_CONTROLS_STYLE")
         .ok()

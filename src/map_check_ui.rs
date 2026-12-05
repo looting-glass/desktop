@@ -7,7 +7,8 @@ use crate::config::{Config, Game, MapMarks};
 use crate::generation::Generation;
 use crate::item::{self, Item};
 use crate::stash_search::{self, HOW_TO, StashSearch};
-use crate::{mapcheck, trade};
+use crate::mapcheck::{self, MarkLevel};
+use crate::{overlay, trade};
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -82,38 +83,36 @@ fn view_json(item: &Item, marks: &MapMarks, search: Option<SearchView>) -> Strin
 
 async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, generation: u64) {
     let search = SearchView::of(build(game, marks.deadly.clone(), &ua).await);
-    let json = q(view_json(&item, &marks, Some(search)));
+    let json = view_json(&item, &marks, Some(search));
     // Compared on the Qt thread, where views are set, so a newer one can't slip in between.
-    ui(move |b| {
+    overlay::update(move |view| {
         if VIEWS.is_current(generation) {
-            b.set_map_info(json);
+            view.map_info = json;
         }
     });
 }
 
-/// Mark a mod of the shown map "deadly", "annoying" or "" (clear), in the shown map's game, and
-/// show the map again with it.
-pub async fn mark(template: &str, level: &str) {
+/// Mark a mod of the shown map, in the shown map's game, and show the map again with it.
+pub async fn mark(template: &str, level: MarkLevel) {
     let Some((game, text)) = SHOWN.lock().unwrap().clone() else { return };
     let cfg = Config::update(|c| mapcheck::mark(&mut c.game_cfg_mut(game).map_check, template, level)).await.unwrap_or_else(|e| {
         log::error!("saving the mark: {e:#}");
-        crate::config()
+        Config::current()
     });
     if let Some(item) = item::parse(&text) {
-        let json = q(show_for(game, &item, &text, &cfg));
-        ui(move |b| b.set_map_info(json));
+        let json = show_for(game, &item, &text, &cfg);
+        overlay::update(|view| view.map_info = json);
     }
 }
 
-/// The stash search excluding the deadly mods marked for `game`, for the paste shortcut.
-pub async fn stash_search_for(game: Game) -> Result<StashSearch> {
-    let cfg = crate::config();
+/// The stash search excluding the deadly mods marked for `game` in `cfg`, for the paste shortcut.
+pub async fn stash_search_for(game: Game, cfg: &Config) -> Result<StashSearch> {
     build(game, cfg.game_cfg(game).map_check.deadly.clone(), &cfg.user_agent()).await
 }
 
 /// Build the stash search excluding `game`'s `deadly` mods, for Settings → Maps.
 pub async fn send_to_settings(game: Game, deadly: Vec<String>) {
-    let ua = crate::config().user_agent();
+    let ua = Config::current().user_agent();
     let json = q(serde_json::to_string(&SearchView::of(build(game, deadly, &ua).await)).unwrap_or_default());
     ui(move |b| b.stash_search_ready(json));
 }

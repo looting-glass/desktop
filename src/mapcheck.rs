@@ -1,21 +1,54 @@
 //! Map check (PoE 1 maps, PoE 2 waystones): a map's mods, coloured by how the player marked them
-//! (deadly / annoying / neutral). Marks are mod templates stored per game, in the config's
+//! (deadly / annoying / unmarked). Marks are mod templates stored per game, in the config's
 //! `[poe1.map_check]` and `[poe2.map_check]`.
 
 use crate::config::MapMarks;
 use crate::item::Item;
+use anyhow::Context;
 use serde::Serialize;
 
-pub const DEADLY: &str = "deadly";
-pub const ANNOYING: &str = "annoying";
+/// How the player marked a map mod. Serialized as its name, which the overlay colours by and
+/// sends back when a mod is clicked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(into = "&'static str")]
+pub enum MarkLevel {
+    Unmarked,
+    Annoying,
+    Deadly,
+}
+
+impl MarkLevel {
+    const ALL: [Self; 3] = [Self::Unmarked, Self::Annoying, Self::Deadly];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Unmarked => "",
+            Self::Annoying => "annoying",
+            Self::Deadly => "deadly",
+        }
+    }
+}
+
+impl From<MarkLevel> for &'static str {
+    fn from(level: MarkLevel) -> Self {
+        level.name()
+    }
+}
+
+impl std::str::FromStr for MarkLevel {
+    type Err = anyhow::Error;
+
+    fn from_str(name: &str) -> anyhow::Result<Self> {
+        Self::ALL.into_iter().find(|l| l.name() == name).with_context(|| format!("no mark level named {name:?}"))
+    }
+}
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct MapMod {
     pub text: String,
     /// What a mark is stored as: the text with numbers replaced by `#`.
     pub template: String,
-    /// "deadly", "annoying" or "".
-    pub level: &'static str,
+    pub level: MarkLevel,
 }
 
 /// What the overlay shows for a map check.
@@ -32,13 +65,13 @@ pub struct MapView {
     pub annoying: usize,
 }
 
-pub fn level_of(template: &str, marks: &MapMarks) -> &'static str {
+pub fn level_of(template: &str, marks: &MapMarks) -> MarkLevel {
     if marks.deadly.iter().any(|t| t == template) {
-        DEADLY
+        MarkLevel::Deadly
     } else if marks.annoying.iter().any(|t| t == template) {
-        ANNOYING
+        MarkLevel::Annoying
     } else {
-        ""
+        MarkLevel::Unmarked
     }
 }
 
@@ -54,20 +87,20 @@ pub fn view(item: &Item, marks: &MapMarks) -> MapView {
         tier: info.tier,
         bonuses: info.bonuses,
         corrupted: item.corrupted,
-        deadly: mods.iter().filter(|m| m.level == DEADLY).count(),
-        annoying: mods.iter().filter(|m| m.level == ANNOYING).count(),
+        deadly: mods.iter().filter(|m| m.level == MarkLevel::Deadly).count(),
+        annoying: mods.iter().filter(|m| m.level == MarkLevel::Annoying).count(),
         mods,
     }
 }
 
-/// Set a mod's mark: "deadly", "annoying", or anything else to clear it.
-pub fn mark(marks: &mut MapMarks, template: &str, level: &str) {
+/// Set a mod's mark; `Unmarked` clears it.
+pub fn mark(marks: &mut MapMarks, template: &str, level: MarkLevel) {
     marks.deadly.retain(|t| t != template);
     marks.annoying.retain(|t| t != template);
     match level {
-        DEADLY => marks.deadly.push(template.to_string()),
-        ANNOYING => marks.annoying.push(template.to_string()),
-        _ => {}
+        MarkLevel::Deadly => marks.deadly.push(template.to_string()),
+        MarkLevel::Annoying => marks.annoying.push(template.to_string()),
+        MarkLevel::Unmarked => {}
     }
 }
 
@@ -80,12 +113,12 @@ mod tests {
     fn marks_colour_every_roll_of_a_mod() {
         let map = parse(include_str!("../dev/map.txt")).unwrap();
         let mut marks = MapMarks::default();
-        mark(&mut marks, "#% more Monster Life", DEADLY);
-        mark(&mut marks, "Area contains a Mirage", ANNOYING);
+        mark(&mut marks, "#% more Monster Life", MarkLevel::Deadly);
+        mark(&mut marks, "Area contains a Mirage", MarkLevel::Annoying);
         let v = view(&map, &marks);
         assert_eq!((v.tier, v.bonuses.len()), (Some(12), 3));
-        let levels: Vec<&str> = v.mods.iter().map(|m| m.level).collect();
-        assert_eq!(levels, vec!["", DEADLY, ANNOYING, ""]);
+        let levels: Vec<MarkLevel> = v.mods.iter().map(|m| m.level).collect();
+        assert_eq!(levels, vec![MarkLevel::Unmarked, MarkLevel::Deadly, MarkLevel::Annoying, MarkLevel::Unmarked]);
         assert_eq!((v.deadly, v.annoying), (1, 1));
         assert_eq!(v.mods[1].text, "44% more Monster Life");
     }
@@ -94,23 +127,30 @@ mod tests {
     fn waystone_mods_are_marked_the_same_way() {
         let waystone = parse(include_str!("../dev/waystone-poe2.txt")).unwrap();
         let mut marks = MapMarks::default();
-        mark(&mut marks, "+#% Monster Elemental Resistances", DEADLY);
-        mark(&mut marks, "Monsters have #% increased Attack, Cast and Movement Speed", ANNOYING);
+        mark(&mut marks, "+#% Monster Elemental Resistances", MarkLevel::Deadly);
+        mark(&mut marks, "Monsters have #% increased Attack, Cast and Movement Speed", MarkLevel::Annoying);
         let v = view(&waystone, &marks);
         assert_eq!((v.class.as_str(), v.tier, v.corrupted), ("Waystones", Some(15), true));
         assert_eq!(v.mods.len(), 9, "{:?}", v.mods.iter().map(|m| &m.template).collect::<Vec<_>>());
         assert_eq!((v.deadly, v.annoying), (1, 1));
-        assert_eq!(v.mods.last().map(|m| (m.text.as_str(), m.level)), Some(("+30% Monster Elemental Resistances", DEADLY)));
+        assert_eq!(v.mods.last().map(|m| (m.text.as_str(), m.level)), Some(("+30% Monster Elemental Resistances", MarkLevel::Deadly)));
     }
 
     #[test]
     fn re_marking_moves_and_clears() {
         let t = "Players are Cursed with Enfeeble";
         let mut marks = MapMarks::default();
-        mark(&mut marks, t, ANNOYING);
-        mark(&mut marks, t, DEADLY);
+        mark(&mut marks, t, MarkLevel::Annoying);
+        mark(&mut marks, t, MarkLevel::Deadly);
         assert_eq!((marks.deadly.len(), marks.annoying.len()), (1, 0));
-        mark(&mut marks, t, "");
+        mark(&mut marks, t, MarkLevel::Unmarked);
         assert_eq!(marks, MapMarks::default());
+    }
+
+    #[test]
+    fn levels_have_the_names_the_overlay_sends_and_colours_by() {
+        assert_eq!(serde_json::to_string(&MarkLevel::ALL).unwrap(), r#"["","annoying","deadly"]"#);
+        assert_eq!(["", "annoying", "deadly"].map(|name| name.parse::<MarkLevel>().unwrap()), MarkLevel::ALL);
+        assert!("Deadly".parse::<MarkLevel>().is_err());
     }
 }
