@@ -4,7 +4,9 @@ use crate::config::{Config, Game, urlencode};
 use crate::item::{Item, ModKind, Rarity};
 use crate::pseudo;
 use crate::ratelimit;
+use crate::suggest::Asking;
 use anyhow::{Context, Result, bail};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -35,6 +37,11 @@ pub struct Listing {
     pub age: String,
     pub ilvl: Option<u64>,
     pub corrupted: bool,
+    /// Listed so long ago that it's dimmed and left out of the suggested price (`suggest`).
+    pub stale: bool,
+    /// The price and when it was listed, for the suggestion; `None` without a price or a time.
+    #[serde(skip)]
+    pub asking: Option<Asking>,
 }
 
 #[derive(Debug, Clone)]
@@ -151,6 +158,10 @@ pub struct Spec {
     pub class: String,
     pub item_level: Option<u32>,
     pub filters: Vec<Filter>,
+    /// Whether the listings say what to list the item at (`suggest`). Not for currency,
+    /// divination cards and gems: they sell in stacks or by level, and poe.ninja and the bulk
+    /// exchange price them already.
+    pub suggest_price: bool,
 }
 
 pub(crate) async fn send(req: reqwest::RequestBuilder, ua: &str) -> Result<Value> {
@@ -239,9 +250,34 @@ async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
         .await
 }
 
-fn age(indexed: &str) -> String {
-    let Ok(t) = chrono::DateTime::parse_from_rfc3339(indexed) else { return String::new() };
-    let mins = (chrono::Utc::now() - t.with_timezone(&chrono::Utc)).num_minutes().max(0);
+/// A listing from a fetch reply's `result` array, as of `now`. Not yet marked stale: that's decided
+/// with the suggested price (`suggest`).
+fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
+    let l = &r["listing"];
+    let (amount, currency) = (l["price"]["amount"].as_f64(), l["price"]["currency"].as_str());
+    let price = match (amount, currency) {
+        (Some(a), Some(c)) => format!("{} {c}", (a * 100.0).round() / 100.0),
+        _ => "—".into(),
+    };
+    let listed = l["indexed"].as_str().and_then(|t| DateTime::parse_from_rfc3339(t).ok()).map(|t| t.to_utc());
+    let asking = match (amount, currency, listed) {
+        (Some(amount), Some(currency), Some(listed)) => Some(Asking { amount, currency: currency.into(), listed }),
+        _ => None,
+    };
+    Listing {
+        price,
+        seller: l["account"]["name"].as_str().unwrap_or_default().to_string(),
+        age: listed.map(|t| age(t, now)).unwrap_or_default(),
+        ilvl: r["item"]["ilvl"].as_u64(),
+        corrupted: r["item"]["corrupted"].as_bool().unwrap_or(false),
+        stale: false,
+        asking,
+    }
+}
+
+/// How long ago a listing was listed, as the overlay's Listed column shows it: "5m", "3h", "84d".
+fn age(listed: DateTime<Utc>, now: DateTime<Utc>) -> String {
+    let mins = (now - listed).num_minutes().max(0);
     match mins {
         0..60 => format!("{mins}m"),
         60..1440 => format!("{}h", mins / 60),
@@ -582,6 +618,7 @@ pub async fn prepare(item: &Item, cfg: &Config) -> Result<Spec> {
         class: item.class.clone(),
         item_level: item.item_level,
         filters,
+        suggest_price: !matches!(item.rarity, Rarity::Currency | Rarity::DivinationCard | Rarity::Gem),
     })
 }
 
@@ -681,6 +718,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
         .collect();
 
     let mut listings = Vec::new();
+    let now = Utc::now();
     // The fetch endpoint takes at most 10 ids per request.
     for chunk in hashes.chunks(10) {
         let mut url = format!("{}/fetch/{}?query={id}", game.api(), chunk.join(","));
@@ -688,20 +726,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
             url.push_str("&realm=poe2");
         }
         let fetched = send(HTTP.get(url), &ua).await?;
-        for r in fetched["result"].as_array().into_iter().flatten() {
-            let l = &r["listing"];
-            let price = match (l["price"]["amount"].as_f64(), l["price"]["currency"].as_str()) {
-                (Some(a), Some(c)) => format!("{} {c}", (a * 100.0).round() / 100.0),
-                _ => "—".into(),
-            };
-            listings.push(Listing {
-                price,
-                seller: l["account"]["name"].as_str().unwrap_or_default().to_string(),
-                age: age(l["indexed"].as_str().unwrap_or_default()),
-                ilvl: r["item"]["ilvl"].as_u64(),
-                corrupted: r["item"]["corrupted"].as_bool().unwrap_or(false),
-            });
-        }
+        listings.extend(fetched["result"].as_array().into_iter().flatten().map(|r| listing(r, now)));
     }
     Ok(PriceResult { total, listings, url: game.web_search(&spec.league, &id) })
 }
@@ -1016,7 +1041,40 @@ mod tests {
         assert_eq!(r.listings.len(), 13, "10 + 3 ids over two fetches");
         assert_eq!(r.listings[0].price, "1 chaos");
         assert!(r.listings[4].corrupted);
+        let first = r.listings[0].asking.as_ref().unwrap();
+        assert_eq!((first.amount, first.currency.as_str()), (1.0, "chaos"));
+        // The mock's cheapest is 84 days old (`mock.rs`), less the moment the fetch took.
+        assert!(["83d", "84d"].contains(&r.listings[0].age.as_str()), "{}", r.listings[0].age);
         assert_eq!(r.url, "https://www.pathofexile.com/trade/search/Standard/mock");
+    }
+
+    #[test]
+    fn only_items_priced_by_their_listings_get_a_suggestion() {
+        assert!(spec_for(include_str!("../dev/boots.txt"), Game::Poe1).suggest_price);
+        assert!(spec_for(include_str!("../dev/waystone-poe2.txt"), Game::Poe2).suggest_price);
+        assert!(!spec_for(include_str!("../dev/divine.txt"), Game::Poe1).suggest_price);
+        assert!(!spec_for(include_str!("../dev/chaos-poe2.txt"), Game::Poe2).suggest_price);
+    }
+
+    #[test]
+    fn a_listing_keeps_its_asking_price_and_time() {
+        let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
+        let r = json!({
+            "listing": { "price": { "amount": 4.0, "currency": "exalted" }, "account": { "name": "Seller#1" },
+                         "indexed": "2026-12-05T09:00:00Z" },
+            "item": { "ilvl": 81, "corrupted": false },
+        });
+        let l = listing(&r, now);
+        assert_eq!((l.price.as_str(), l.age.as_str(), l.ilvl), ("4 exalted", "3h", Some(81)));
+        let listed = DateTime::parse_from_rfc3339("2026-12-05T09:00:00Z").unwrap().to_utc();
+        assert_eq!(l.asking, Some(Asking { amount: 4.0, currency: "exalted".into(), listed }));
+    }
+
+    #[test]
+    fn a_listing_without_a_price_has_nothing_to_suggest_from() {
+        let now = Utc::now();
+        let l = listing(&json!({ "listing": { "account": { "name": "Seller#2" }, "indexed": "2026-12-05T09:00:00Z" } }), now);
+        assert_eq!((l.price.as_str(), l.asking), ("—", None));
     }
 
     #[test]

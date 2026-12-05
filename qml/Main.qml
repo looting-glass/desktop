@@ -190,23 +190,29 @@ Window {
         }
     }
 
-    // Opens a page in the browser: text first, then a small "opens externally" icon with a tight gap.
-    // While there's no link yet it stays enabled and on screen, dimmed, and a click does nothing:
-    // the Breeze style repaints a button with a new palette on every `enabled` or `visible`
-    // change, and each repaint leaves a picture in Qt's pixmap cache that's never used again: one
-    // per price check, until the cache reaches its 10 MB limit (#95).
-    component LinkButton: Button {
-        id: linkBtn
-        property string url
-        // Not `text`: the Breeze style would paint that itself, on top of the label below.
+    // A button in the result area that has nothing to do until the check's results arrive. Until
+    // then it stays enabled and on screen, dimmed, and a click does nothing: the Breeze style
+    // repaints a button with a new palette on every `enabled` or `visible` change, and each repaint
+    // leaves a picture in Qt's pixmap cache that's never used again: one per price check, until
+    // the cache reaches its 10 MB limit (#95).
+    component ResultButton: Button {
+        // Not `text`: the Breeze style would paint that itself, on top of the label.
         property string label
-        readonly property bool hasLink: url !== ""
-        readonly property color labelColor: hasLink ? pal.buttonText : theme.secondaryText
+        // There's something to do: a link to open, a note to copy.
+        property bool ready
+        readonly property color labelColor: ready ? pal.buttonText : theme.secondaryText
         focusPolicy: Qt.NoFocus
         // The Breeze style doesn't pad a custom contentItem; add normal button padding.
         leftPadding: 12
         rightPadding: 10
-        onClicked: if (hasLink) Qt.openUrlExternally(url)
+    }
+
+    // Opens a page in the browser: text first, then a small "opens externally" icon with a tight gap.
+    component LinkButton: ResultButton {
+        id: linkBtn
+        property string url
+        ready: url !== ""
+        onClicked: if (ready) Qt.openUrlExternally(url)
         contentItem: RowLayout {
             spacing: 4
             Label { text: linkBtn.label; color: linkBtn.labelColor }
@@ -220,6 +226,26 @@ Window {
             }
         }
     }
+
+    // Copies `copied`, such as the price note, to the clipboard.
+    component CopyButton: ResultButton {
+        id: copyBtn
+        property string copied
+        ready: copied !== ""
+        rightPadding: 12
+        onClicked: if (ready) win.copyText(copied)
+        contentItem: Label { text: copyBtn.label; color: copyBtn.labelColor }
+        ToolTip.visible: hovered && ready
+        ToolTip.text: copied
+    }
+
+    // Puts `text` on the clipboard, through an editor nobody sees (QML has no clipboard API).
+    function copyText(text) {
+        clipboardEditor.text = text
+        clipboardEditor.selectAll()
+        clipboardEditor.copy()
+    }
+    TextEdit { id: clipboardEditor; visible: false }
 
     component Chip: Rectangle {
         property alias text: lbl.text
@@ -705,8 +731,18 @@ Window {
                             onClicked: if (win.canSearch) editable.search()
                         }
                     }
+                    // What to list the item at, from the fresh listings (`suggest.rs`).
+                    Label {
+                        visible: text !== ""
+                        text: Backend.suggestion
+                        font.bold: Backend.priceNote !== ""
+                        color: Backend.priceNote !== "" ? pal.windowText : theme.secondaryText
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
                     RowLayout {
                         Layout.fillWidth: true
+                        CopyButton { label: "Copy price note"; copied: Backend.priceNote }
                         Item { Layout.fillWidth: true }
                         LinkButton {
                             label: Backend.infoLabel
@@ -730,18 +766,25 @@ Window {
                 Repeater {
                     model: win.rows
                     delegate: Rectangle {
+                        id: listingRow
                         required property var modelData
                         required property int index
+                        // Listed over a week ago: faint, and left out of the suggested price.
+                        readonly property color textColor: modelData.stale ? theme.faintText : pal.windowText
                         Layout.fillWidth: true
                         implicitHeight: rl.implicitHeight + 6
                         // Zebra stripes from the text colour: alternateBase is unusable on Windows.
                         color: index % 2 ? Qt.rgba(pal.windowText.r, pal.windowText.g, pal.windowText.b, 0.05) : "transparent"
+                        HoverHandler { id: rowHover; enabled: listingRow.modelData.stale }
+                        // The window's one shared tooltip, rather than one per row.
+                        ToolTip.visible: rowHover.hovered
+                        ToolTip.text: "Listed over a week ago, so it's left out of the suggested price"
                         RowLayout {
                             id: rl
                             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                            Label { text: modelData.price; font.bold: true; Layout.preferredWidth: 120; elide: Text.ElideRight }
-                            Label { text: modelData.ilvl ? modelData.ilvl : "—"; Layout.preferredWidth: 36 }
-                            Label { text: modelData.age; color: theme.secondaryText; Layout.preferredWidth: 56 }
+                            Label { text: modelData.price; color: listingRow.textColor; font.bold: !modelData.stale; Layout.preferredWidth: 120; elide: Text.ElideRight }
+                            Label { text: modelData.ilvl ? modelData.ilvl : "—"; color: listingRow.textColor; Layout.preferredWidth: 36 }
+                            Label { text: modelData.age; color: modelData.stale ? theme.faintText : theme.secondaryText; Layout.preferredWidth: 56 }
                             Label {
                                 text: modelData.seller
                                 elide: Text.ElideRight
