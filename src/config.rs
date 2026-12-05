@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// Set by `Config::load` when the file couldn't be used (`take_load_problem`).
+static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -409,35 +412,83 @@ impl Config {
     pub fn dir() -> PathBuf {
         dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("lootingglass")
     }
+    /// What was wrong with the config file at start, once, for the app to tell the player when
+    /// it can show a notification.
+    pub fn take_load_problem() -> Option<String> {
+        LOAD_PROBLEM.lock().unwrap().take()
+    }
+
     fn path() -> PathBuf {
         Self::dir().join("config.toml")
     }
 
     pub fn load() -> Self {
         Self::migrate_from_old_names();
-        match std::fs::read_to_string(Self::path()) {
-            Ok(s) => match toml::from_str::<Self>(&s) {
-                Ok(c) => {
-                    let mut c = c.migrate_map_marks();
-                    // Chat commands added by hand get their ids before anything binds them.
-                    if c.chat.assign_ids()
-                        && let Err(e) = c.save()
-                    {
-                        log::error!("saving config: {e}");
-                    }
-                    c
-                }
-                Err(e) => {
-                    log::error!("invalid config, using defaults: {e}");
-                    Self::default()
-                }
-            },
-            Err(_) => {
-                let c = Self::default();
-                let _ = c.save();
-                c
-            }
+        let path = Self::path();
+        let first_start = !path.exists();
+        let (mut c, problem) = Self::load_from(&path);
+        if let Some(problem) = problem {
+            log::error!("{problem}");
+            *LOAD_PROBLEM.lock().unwrap() = Some(problem);
         }
+        // A first start writes the defaults; chat commands added by hand get their ids before
+        // anything binds them.
+        if (c.chat.assign_ids() || first_start)
+            && let Err(e) = c.save()
+        {
+            log::error!("saving config: {e}");
+        }
+        c
+    }
+
+    /// The config in the file at `path`, and what to tell the player if it couldn't be used. A
+    /// file that can't be read is kept beside it (`config.toml.broken`) rather than overwritten
+    /// with the defaults by the next save, so the player's settings aren't lost.
+    fn load_from(path: &Path) -> (Self, Option<String>) {
+        let error = match std::fs::read_to_string(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Self::default(), None),
+            // Not UTF-8, not readable: kept aside too, or the next save would replace it.
+            Err(e) => e.to_string(),
+            Ok(text) => match toml::from_str::<Self>(&text) {
+                Ok(c) => return (c.migrate_map_marks(), None),
+                Err(e) => match e.span() {
+                    Some(span) => format!("line {}: {}", text[..span.start].matches('\n').count() + 1, e.message()),
+                    None => e.message().to_string(),
+                },
+            },
+        };
+        (Self::default(), Some(Self::keep_aside(path, &error)))
+    }
+
+    /// Move the unusable file at `path` aside, and say so, with `error`.
+    fn keep_aside(path: &Path, error: &str) -> String {
+        let kept = path.with_extension("toml.broken");
+        match std::fs::rename(path, &kept) {
+            Ok(()) => format!(
+                "Looting Glass couldn't read its settings ({error}), so it started with the defaults. Your file is kept \
+                 as {}: fix it, rename it back to config.toml and restart, or set things again in Settings.",
+                kept.display()
+            ),
+            Err(rename) => format!(
+                "Looting Glass couldn't read its settings ({error}), so it started with the defaults, and couldn't \
+                 keep the file aside ({rename}). Copy {} somewhere safe before saving Settings.",
+                path.display()
+            ),
+        }
+    }
+
+    /// Change the live config, then save it off the async runtime and the Qt thread: saving is
+    /// file I/O, and the lock isn't held for it. Saves run one at a time and each writes the config
+    /// as it is by its turn, so a later change can't be overwritten by an earlier save. Returns the
+    /// changed config, or why it couldn't be saved (the change stays in use either way).
+    pub async fn update(change: impl FnOnce(&mut Config)) -> anyhow::Result<Config> {
+        let cfg = {
+            let mut c = crate::CONFIG.lock().unwrap();
+            change(&mut c);
+            c.clone()
+        };
+        tokio::task::spawn_blocking(|| Self::save_current(crate::config)).await??;
+        Ok(cfg)
     }
 
     /// Marks from older versions move to their game's `map_check`: 0.9 to 0.11's `[map_check]`
@@ -602,6 +653,53 @@ mod tests {
         assert_eq!(c.poe1.league, "Standard");
         let off: Config = toml::from_str("[updates]\ncheck = false\n").unwrap();
         assert!(!off.updates.check);
+    }
+
+    /// A folder of its own under the system's temporary folder, for a test's files.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("lootingglass-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_broken_config_is_kept_aside_and_the_player_told() {
+        let dir = scratch("broken-config");
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "game = \"poe2\"\n[trade\nmax_results = 7\n").unwrap();
+        let (cfg, problem) = Config::load_from(&path);
+        assert_eq!(cfg.game, Config::default().game, "defaults until it's fixed");
+        let kept = dir.join("config.toml.broken");
+        assert!(std::fs::read_to_string(&kept).unwrap().contains("max_results = 7"), "the player's settings aren't lost");
+        assert!(!path.exists(), "the next save writes a fresh file beside it");
+        let problem = problem.expect("the player is told");
+        assert!(problem.starts_with("Looting Glass couldn't read its settings"), "{problem}");
+        assert!(problem.contains(&kept.display().to_string()), "and where the old file is: {problem}");
+        assert!(problem.contains("(line 2: "), "and which line to fix: {problem}");
+        assert!(problem.contains("rename it back to config.toml"), "{problem}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_config_that_cant_be_read_is_kept_aside_too() {
+        let dir = scratch("unreadable-config");
+        let path = dir.join("config.toml");
+        std::fs::write(&path, b"game = \"poe2\"\n# \xff\xfe\n").unwrap();
+        let (_, problem) = Config::load_from(&path);
+        assert!(problem.is_some() && dir.join("config.toml.broken").exists(), "not UTF-8: not overwritten either");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_good_or_missing_config_loads_without_a_word() {
+        let dir = scratch("good-config");
+        let path = dir.join("config.toml");
+        assert_eq!(Config::load_from(&path).1, None, "a first start has no file yet");
+        std::fs::write(&path, "game = \"poe2\"\n").unwrap();
+        let (cfg, problem) = Config::load_from(&path);
+        assert_eq!((cfg.game, problem), (Game::Poe2, None));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

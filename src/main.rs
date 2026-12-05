@@ -136,6 +136,12 @@ pub fn start_background() {
         let desktop = q(serde_json::to_string(&platform::desktop_info().await).unwrap_or_default());
         ui(move |b| b.set_desktop_info(desktop));
         platform::spawn_tray(config().game).await;
+        if let Some(problem) = Config::take_load_problem()
+            && !platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
+        {
+            // No notification service: the overlay says it instead.
+            show_error(problem);
+        }
         tokio::spawn(update::run());
         // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
         // that the app is ready. It leaves the shortcuts to the copy in the tray.
@@ -270,14 +276,10 @@ async fn handle(ev: Event) {
 }
 
 async fn set_game(g: Game) -> Config {
-    let cfg = {
-        let mut c = CONFIG.lock().unwrap();
-        c.game = g;
-        if let Err(e) = c.save() {
-            log::error!("saving config: {e}");
-        }
-        c.clone()
-    };
+    let cfg = Config::update(|c| c.game = g).await.unwrap_or_else(|e| {
+        log::error!("saving config: {e:#}");
+        config()
+    });
     apply_config(&cfg);
     platform::set_tray_game(g).await;
     cfg

@@ -325,15 +325,26 @@ impl qobject::Backend {
         let res = serde_json::from_str::<Config>(&json.to_string())
             .map_err(anyhow::Error::from)
             .and_then(|mut c| {
-                c.keep_unedited(&config());
-                c.chat.assign_ids();
-                c.save()?;
+                // Under the lock, so a move or a game switch made meanwhile can't be lost
+                // between reading the live config and replacing it.
+                let previous = {
+                    let mut live = crate::CONFIG.lock().unwrap();
+                    c.keep_unedited(&live);
+                    c.chat.assign_ids();
+                    std::mem::replace(&mut *live, c.clone())
+                };
+                // The player pressed Save and waits for the answer, so this one is saved here. A
+                // failed save puts the settings back: they'd otherwise be in use, unsaved and
+                // half applied.
+                if let Err(e) = Config::save_current(config) {
+                    *crate::CONFIG.lock().unwrap() = previous;
+                    return Err(e);
+                }
                 Ok(c)
             });
         match res {
             Ok(c) => {
                 let game = c.game;
-                *crate::CONFIG.lock().unwrap() = c;
                 send_event(Event::SetGame(game));
                 // Listed again once they're registered, so a changed chat command shows its keys.
                 rt().spawn(async {
@@ -427,16 +438,18 @@ impl qobject::Backend {
 
     /// Persist the monitor, size and position chosen by moving and resizing the overlay.
     fn save_overlay(&self) {
-        let mut c = crate::CONFIG.lock().unwrap();
-        c.overlay.screen = self.overlay_screen().to_string();
-        c.overlay.width = *self.overlay_width();
-        c.overlay.max_height = *self.overlay_max_height();
-        c.overlay.margin_top = *self.margin_top();
-        c.overlay.margin_side = *self.margin_side();
-        c.overlay.pinned = *self.pinned();
-        if let Err(e) = c.save() {
-            log::error!("saving config: {e}");
-        }
+        let (screen, width, max_height) = (self.overlay_screen().to_string(), *self.overlay_width(), *self.overlay_max_height());
+        let (margin_top, margin_side, pinned) = (*self.margin_top(), *self.margin_side(), *self.pinned());
+        rt().spawn(async move {
+            let saved = Config::update(|c| {
+                let o = &mut c.overlay;
+                (o.screen, o.width, o.max_height, o.margin_top, o.margin_side, o.pinned) =
+                    (screen, width, max_height, margin_top, margin_side, pinned);
+            });
+            if let Err(e) = saved.await {
+                log::error!("saving the overlay's place: {e:#}");
+            }
+        });
     }
 
     /// Move the overlay's top-left corner to `corner` on a monitor of the given size, kept on

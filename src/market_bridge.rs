@@ -189,21 +189,20 @@ impl qobject::Market {
     }
 
     fn pin(self: Pin<&mut Self>, have: &QString, want: &QString, on: bool) {
-        {
-            let mut c = crate::CONFIG.lock().unwrap();
-            let game = c.game;
-            let pin = CurrencyPin { have: have.to_string(), want: want.to_string() };
-            c.game_cfg_mut(game).pin_currency(pin, on);
-        }
+        let pin = CurrencyPin { have: have.to_string(), want: want.to_string() };
         let thread = self.qt_thread();
-        self.show_pins();
-        // Writing config.toml is file I/O: off the Qt thread, reporting back only a failure. It
-        // saves the config as it is at its turn, so two quick pins can't be written out of order.
-        rt().spawn_blocking(move || {
-            if let Err(e) = crate::config::Config::save_current(config) {
-                let e = e.context("Couldn't save the pin");
-                let _ = thread.queue(move |m| m.set_error(shown(&e)));
-            }
+        rt().spawn(async move {
+            let saved = crate::config::Config::update(|c| {
+                let game = c.game;
+                c.game_cfg_mut(game).pin_currency(pin, on);
+            });
+            let saved = saved.await;
+            let _ = thread.queue(move |mut m| {
+                m.as_mut().show_pins();
+                if let Err(e) = saved {
+                    m.set_error(shown(&e.context("Couldn't save the pin")));
+                }
+            });
         });
     }
 
