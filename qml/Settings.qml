@@ -252,7 +252,7 @@ ApplicationWindow {
             { file: "settings-custom-theme.png", page: "Appearance",
               appearance: { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8" } },
             // Tall enough for all three sections and a chat command of your own.
-            { file: "settings-shortcuts.png", page: "Shortcuts", height: 720 },
+            { file: "settings-shortcuts.png", page: "Shortcuts", height: 760 },
             { file: "settings-about.png", page: "About" }]
         function showShot(shot) {
             win.height = shot.height || 440

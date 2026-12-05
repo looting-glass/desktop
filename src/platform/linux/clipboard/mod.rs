@@ -1,4 +1,4 @@
-//! Reading what the game copied, and putting a chat line where the game pastes it from. The
+//! Reading what the game copied, and putting text where the game pastes it from (`game_paste`). The
 //! overlay doesn't have keyboard focus meanwhile, and Wayland only lets a focused window use the
 //! clipboard, so this needs a protocol for clipboard managers.
 

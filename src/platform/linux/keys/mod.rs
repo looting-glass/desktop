@@ -1,4 +1,5 @@
-//! Sending keys to the game: Ctrl+C, which copies the hovered item, and chat lines.
+//! Sending keys to the game: Ctrl+C, which copies the hovered item, and the keys that paste into it
+//! (`game_paste`).
 
 mod hyprctl;
 mod remote_desktop;
@@ -27,9 +28,9 @@ const KEY_V: u32 = 47;
 /// Ctrl+C as key events in order: (key, pressed).
 const COPY_CHORD: [(u32, bool); 4] = [(KEY_RIGHTCTRL, true), (KEY_C, true), (KEY_C, false), (KEY_RIGHTCTRL, false)];
 
-/// Ctrl+A, which selects what's in the chat box: (key, pressed).
+/// Ctrl+A, which selects what's in the chat or search box: (key, pressed).
 const SELECT_ALL_CHORD: [(u32, bool); 4] = [(KEY_RIGHTCTRL, true), (KEY_A, true), (KEY_A, false), (KEY_RIGHTCTRL, false)];
-/// Ctrl+V, which pastes the chat line over it: (key, pressed).
+/// Ctrl+V, which pastes over it: (key, pressed).
 const PASTE_CHORD: [(u32, bool); 4] = [(KEY_RIGHTCTRL, true), (KEY_V, true), (KEY_V, false), (KEY_RIGHTCTRL, false)];
 
 /// Games often sample key state once per frame, so space key events out by more than a frame.
@@ -80,13 +81,13 @@ impl KeySender {
         }
     }
 
-    /// Press a chat line's steps in the game, which has the focus.
-    pub async fn send_chat(self, steps: Vec<crate::chat::Step>) -> Result<()> {
+    /// Press a paste's steps in the game, which has the focus.
+    pub async fn send_steps(self, steps: Vec<crate::game_paste::Step>) -> Result<()> {
         match self {
-            Self::RemoteDesktop => remote_desktop::send_chat(&steps).await,
+            Self::RemoteDesktop => remote_desktop::send_steps(&steps).await,
             // Hyprland's dispatcher sends one key combination at a time, with no pauses between
-            // them, so chat lines go through its virtual keyboard like on other wlroots desktops.
-            Self::Hyprctl | Self::VirtualKeyboard => tokio::task::spawn_blocking(move || virtual_keyboard::send_chat(&steps)).await?,
+            // them, so pastes go through its virtual keyboard like on other wlroots desktops.
+            Self::Hyprctl | Self::VirtualKeyboard => tokio::task::spawn_blocking(move || virtual_keyboard::send_steps(&steps)).await?,
         }
     }
 

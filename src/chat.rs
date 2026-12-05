@@ -1,10 +1,9 @@
 //! Chat commands: shortcuts that send one line to the game's chat, such as `/hideout`. One key
-//! press sends one line, as GGG's rules for tools ask. The game takes no commands from other
-//! programs, so the line goes in as a player would put it: open the chat, paste, Enter. What the
-//! keys are is decided here; the key senders (`platform`) only press them, around putting the line
-//! on the clipboard and the player's own text back.
+//! press sends one line, as GGG's rules for tools ask. The line is pasted (`game_paste`): open the
+//! chat, paste, Enter.
 
 use crate::config::{Game, OwnCommand};
+use crate::game_paste::{KEYS_LET_GO, Paste, Step};
 use anyhow::{Result, bail};
 use std::time::Duration;
 
@@ -42,40 +41,20 @@ pub fn line_for(id: &str, game: Game, own: &[OwnCommand]) -> Result<String> {
     }
 }
 
-/// The shortcut fires while its keys are still down; a moment later they're let go, so Enter isn't
-/// read as Ctrl+Enter (which starts a whisper reply in the game) or the line typed with Ctrl held.
-pub const KEYS_LET_GO: Duration = Duration::from_millis(250);
 /// The game opens its chat box on Enter, a frame or a few later; text typed before that would be
 /// read as hotkeys.
 pub const CHAT_OPENS: Duration = Duration::from_millis(100);
 
-/// How long the game takes to read the clipboard after Ctrl+V, before the player's own clipboard
-/// text is put back (Awakened PoE Trade waits 120 ms too).
-pub const CLIPBOARD_READ: Duration = Duration::from_millis(120);
-
-/// One step of sending a chat line.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Step {
-    /// Waits this long before the next step.
-    Wait(Duration),
-    /// Enter: opens the chat box, and later sends the line.
-    Enter,
-    /// Ctrl+A: selects whatever was left in the chat box, so the line replaces it.
-    SelectAll,
-    /// Ctrl+V, with the line on the clipboard: the game takes the line exactly, whatever the
-    /// keyboard layout (typed, `/` on a Swedish layout came out as `7`).
-    Paste,
-}
-
-/// The steps that send `line` to the chat, or why it can't be sent.
-pub fn chat_steps(line: &str) -> Result<Vec<Step>> {
+/// The paste that sends `line` to the chat, or why it can't be sent.
+pub fn paste(line: &str) -> Result<Paste> {
     if line.trim().is_empty() {
         bail!("The chat command is empty.");
     }
     if line.contains(['\n', '\r']) {
         bail!("A chat command is one line: a line break would send a second message from the same key press.");
     }
-    Ok(vec![Step::Wait(KEYS_LET_GO), Step::Enter, Step::Wait(CHAT_OPENS), Step::SelectAll, Step::Paste, Step::Enter])
+    let steps = vec![Step::Wait(KEYS_LET_GO), Step::Enter, Step::Wait(CHAT_OPENS), Step::SelectAll, Step::Paste, Step::Enter];
+    Ok(Paste { text: line.into(), steps })
 }
 
 #[cfg(test)]
@@ -84,7 +63,7 @@ mod tests {
 
     #[test]
     fn opens_chat_replaces_what_was_there_and_sends() {
-        let steps = chat_steps("/hideout").unwrap();
+        let paste = paste("/hideout").unwrap();
         let expected = [
             Step::Wait(KEYS_LET_GO),
             Step::Enter,
@@ -93,16 +72,17 @@ mod tests {
             Step::Paste,
             Step::Enter,
         ];
-        assert_eq!(steps, expected);
+        assert_eq!(paste.steps, expected);
+        assert_eq!(paste.text, "/hideout");
     }
 
     #[test]
     fn one_press_sends_one_line() {
         // A line break would send the rest as a second message.
-        assert!(chat_steps("/hideout\n/exit").is_err());
-        assert!(chat_steps("/hideout\r").is_err());
-        assert!(chat_steps("").is_err());
-        assert!(chat_steps("   ").is_err());
+        assert!(paste("/hideout\n/exit").is_err());
+        assert!(paste("/hideout\r").is_err());
+        assert!(paste("").is_err());
+        assert!(paste("   ").is_err());
     }
 
     fn own() -> Vec<OwnCommand> {

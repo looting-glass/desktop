@@ -13,6 +13,7 @@ The global shortcuts work anywhere, in the game too. How to set them depends on 
 | Open hovered item on poedb or the wiki | unassigned | `item-info` |
 | Hide price overlay | unassigned | `hide-overlay` |
 | Switch between PoE 1 and PoE 2, for when the price check [can't tell](usage.md#price-check) | unassigned | `toggle-game` |
+| Paste the [stash search](usage.md#stash-search) into the open search box | unassigned | `paste-stash-search` |
 | **Windows** | | |
 | Currency prices | Ctrl+Shift+D | `currency` |
 | Manual price check | unassigned | `manual-check` |

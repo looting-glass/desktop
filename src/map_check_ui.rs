@@ -109,6 +109,12 @@ pub async fn mark(template: &str, level: &str) {
     }
 }
 
+/// The stash search excluding the deadly mods marked for `game`, for the paste shortcut.
+pub async fn stash_search_for(game: Game) -> Result<StashSearch> {
+    let cfg = crate::config();
+    build(game, cfg.game_cfg(game).map_check.deadly.clone(), &cfg.user_agent()).await
+}
+
 /// Build the stash search excluding `game`'s `deadly` mods, for Settings → Maps.
 pub async fn send_to_settings(game: Game, deadly: Vec<String>) {
     let ua = crate::config().user_agent();

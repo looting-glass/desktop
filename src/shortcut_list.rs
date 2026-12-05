@@ -71,6 +71,7 @@ const FIXED: &[(&str, &str, Section, Event, Option<&str>)] = &[
     ("item-info", "Open hovered item on poedb or the wiki", Section::PriceCheck, Event::OpenItemInfo, None),
     ("hide-overlay", "Hide price overlay", Section::PriceCheck, Event::HideOverlay, None),
     ("toggle-game", "Switch between PoE 1 and PoE 2", Section::PriceCheck, Event::ToggleGame, None),
+    ("paste-stash-search", "Paste stash search", Section::PriceCheck, Event::PasteStashSearch, None),
     ("currency", "Currency prices", Section::Windows, Event::OpenCurrency, Some("CTRL+SHIFT+D")),
     ("manual-check", "Manual price check", Section::Windows, Event::OpenManual, None),
     ("settings", "Looting Glass settings", Section::Windows, Event::OpenSettings, None),
@@ -92,6 +93,7 @@ mod tests {
             ("item-info", Section::PriceCheck),
             ("hide-overlay", Section::PriceCheck),
             ("toggle-game", Section::PriceCheck),
+            ("paste-stash-search", Section::PriceCheck),
             ("currency", Section::Windows),
             ("manual-check", Section::Windows),
             ("settings", Section::Windows),
@@ -116,6 +118,8 @@ mod tests {
         assert_eq!(find("kingsmarch").kind, Kind::Chat { line: "/kingsmarch", only_in: Some(Game::Poe1) });
         assert_eq!(find("chat-3").kind, Kind::OwnChat);
         assert_eq!(find("price-check").kind, Kind::App);
+        assert_eq!(find("paste-stash-search").event, Event::PasteStashSearch);
+        assert_eq!(find("paste-stash-search").default_keys, None, "unassigned, like the chat commands");
     }
 
     #[test]
