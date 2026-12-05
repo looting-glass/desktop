@@ -1,7 +1,7 @@
 # Shortcuts
 
-The global shortcuts work anywhere, in the game too. How to set them depends on the desktop
-(below); the keys that work inside Looting Glass's own windows are
+The global shortcuts work while you play, with the game in front. How to set them depends on the
+desktop (below); the keys that work inside Looting Glass's own windows are
 [at the end](#keys-inside-the-windows).
 
 *Settings → Shortcuts* lists them in three sections:
@@ -24,6 +24,13 @@ The global shortcuts work anywhere, in the game too. How to set them depends on 
 | Go to the menagerie (`/menagerie`, PoE 1) | unassigned | `menagerie` |
 | Leave to character selection (`/exit`) | unassigned | `exit` |
 | Your own commands | unassigned | `chat-1`, `chat-2`, … |
+
+On KDE and Windows, the shortcuts that act on the game (price check, item info, paste stash search
+and the chat commands, marked *In game* in Settings) work only while Path of Exile or one of
+Looting Glass's own windows is in front. Elsewhere their keys stay the other programs': with *Go
+to hideout* on F5, F5 still reloads a web page in your browser. The window shortcuts (currency
+prices, manual check, Settings, switching game, hiding the overlay) work anywhere. Elsewhere,
+every shortcut is global, so give the game ones keys nothing else uses.
 
 On KDE, Sway and Umbriel, Looting Glass presses the game's Ctrl+C (and a chat command's Ctrl+A and
 Ctrl+V) with **Right** Ctrl, so the Left Ctrl you may still be holding from Ctrl+D can't get in its

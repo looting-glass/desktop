@@ -447,6 +447,8 @@ ApplicationWindow {
                         }
                         readonly property var rows: sc ? sc.rows : []
                         readonly property bool editableHere: sc ? sc.editable_here : false
+                        // Game shortcuts take their keys only while the game is in front (KDE, Windows).
+                        readonly property bool gameOnly: sc ? sc.game_only : false
                         readonly property var bindHelp: sc ? sc.bind_help : ({ text: "", snippet: "", desktop_editor: false })
 
                         Repeater {
@@ -526,14 +528,17 @@ ApplicationWindow {
                                                     font.family: "monospace"
                                                     color: theme.secondaryText
                                                 }
-                                                Label {
+                                                Tag {
                                                     visible: text !== ""
                                                     text: entry.modelData.only_in
-                                                    font.pointSize: 8
-                                                    color: theme.caution
-                                                    leftPadding: 5
-                                                    rightPadding: 5
-                                                    background: Rectangle { color: "transparent"; border.color: theme.caution; radius: 3 }
+                                                    tint: theme.caution
+                                                }
+                                                Tag {
+                                                    visible: scPage.gameOnly && entry.modelData.in_game
+                                                    text: "In game"
+                                                    tint: theme.secondaryText
+                                                    ToolTip.visible: hovered
+                                                    ToolTip.text: "Works only while Path of Exile is in front. Elsewhere its keys stay the other programs'."
                                                 }
                                                 Item { Layout.fillWidth: true }
                                                 BoundKeys { shortcutId: entry.modelData.id; savedKeys: entry.modelData.keys }
@@ -554,6 +559,13 @@ ApplicationWindow {
                                                     font.family: "monospace"
                                                     onTextEdited: win.setOwnCommandLine(own.index, text)
                                                     Layout.fillWidth: true
+                                                }
+                                                Tag {
+                                                    visible: scPage.gameOnly
+                                                    text: "In game"
+                                                    tint: theme.secondaryText
+                                                    ToolTip.visible: hovered
+                                                    ToolTip.text: "Works only while Path of Exile is in front. Elsewhere its keys stay the other programs'."
                                                 }
                                                 BoundKeys {
                                                     visible: own.modelData.id !== ""

@@ -15,9 +15,11 @@ use super::{Copied, hotkey};
 use crate::Event;
 use crate::config::Game;
 use crate::platform::GameWindow;
+use crate::shortcut_list::Scope;
 use anyhow::{Result, bail};
 use std::ffi::{CString, c_char};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{GlobalFree, HANDLE, HWND};
 use windows_sys::Win32::System::DataExchange::{
@@ -25,14 +27,15 @@ use windows_sys::Win32::System::DataExchange::{
 };
 use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
-use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
+use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_NOREPEAT, RegisterHotKey,
     SendInput, UnregisterHotKey, VK_A, VK_C, VK_CONTROL, VK_RETURN, VK_V,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
-    SetForegroundWindow, WM_APP, WM_HOTKEY,
+    EVENT_SYSTEM_FOREGROUND, FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, GetWindowThreadProcessId, MSG,
+    PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SetForegroundWindow, WINEVENT_OUTOFCONTEXT, WM_APP, WM_HOTKEY,
 };
 
 /// Window class of both PoE 1 and PoE 2.
@@ -54,24 +57,31 @@ fn wide(s: &str) -> Vec<u16> {
 
 // ── Hotkeys ──────────────────────────────────────────────────────────────────
 
-/// Hotkey id (index) → (keys, event), for every shortcut (`shortcut_list`).
-fn bindings() -> Vec<(String, Event)> {
+/// Hotkey id (index) → (keys, event, scope), for every shortcut (`shortcut_list`).
+fn bindings() -> Vec<(String, Event, Scope)> {
     let cfg = crate::config();
     crate::shortcut_list::all(&cfg.chat.commands)
         .into_iter()
-        .map(|s| (cfg.shortcuts.keys(&s.id, s.default_keys), s.event))
+        .map(|s| (cfg.shortcuts.keys(&s.id, s.default_keys), s.event, s.scope))
         .collect()
 }
 
-/// (Re-)register all configured hotkeys for the current thread; returns the events by id.
+/// Whether the game, or one of our own windows (the overlay has the keyboard after a check), is in
+/// front: the game's hotkeys are registered only then, so elsewhere their keys stay the other
+/// programs' (F5 reloads a web page).
+static GAME_IN_FRONT: AtomicBool = AtomicBool::new(true);
+
+/// (Re-)register the configured hotkeys that are active now (`Scope::active`) for the current
+/// thread; returns the events by id, all of them, so ids stay the same.
 fn register_all(previous: usize) -> Vec<Event> {
     for id in 0..previous {
         unsafe { UnregisterHotKey(std::ptr::null_mut(), id as i32) };
     }
+    let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
     let mut events = Vec::new();
-    for (id, (key, ev)) in bindings().into_iter().enumerate() {
+    for (id, (key, ev, scope)) in bindings().into_iter().enumerate() {
         events.push(ev);
-        if key.trim().is_empty() {
+        if key.trim().is_empty() || !scope.active(game_in_front) {
             continue;
         }
         let Some((mods, vk)) = hotkey::parse(&key) else {
@@ -91,6 +101,15 @@ pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
         // Create this thread's message queue before anyone posts WM_RELOAD to it.
         PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
         let _ = HOTKEY_THREAD.set(GetCurrentThreadId());
+        // SAFETY (this block): `on_foreground` matches WINEVENTPROC and lives as long as the
+        // program; out of context, its calls come through this thread's message loop below.
+        let hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, std::ptr::null_mut(), Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
+        if hook.is_null() {
+            // Without word of the window in front, the game's hotkeys stay registered all along.
+            log::warn!("can't follow the window in front, so the game's hotkeys work everywhere");
+        } else {
+            GAME_IN_FRONT.store(game_or_ours(GetForegroundWindow()), Ordering::SeqCst);
+        }
         let mut events = register_all(0);
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
             match msg.message {
@@ -105,6 +124,30 @@ pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
         }
     })?;
     Ok(())
+}
+
+/// A window came to the front: re-register the hotkeys when that changes whether the game is in
+/// front.
+unsafe extern "system" fn on_foreground(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, _object: i32, _child: i32, _thread: u32, _time: u32) {
+    let in_front = game_or_ours(hwnd);
+    if GAME_IN_FRONT.swap(in_front, Ordering::SeqCst) != in_front
+        && let Some(&tid) = HOTKEY_THREAD.get()
+    {
+        // SAFETY: posts a message with no pointers to our own hotkey thread, which handles it.
+        unsafe { PostThreadMessageW(tid, WM_RELOAD, 0, 0) };
+    }
+}
+
+/// Whether `hwnd` is the game's window or one of ours.
+fn game_or_ours(hwnd: HWND) -> bool {
+    if hwnd.is_null() {
+        return false;
+    }
+    let mut process = 0;
+    // SAFETY: `hwnd` is a window handle Windows just gave us, and `process` outlives the call.
+    unsafe { GetWindowThreadProcessId(hwnd, &mut process) };
+    // SAFETY: takes no arguments.
+    window_class(hwnd) == GAME_CLASS || process == unsafe { GetCurrentProcessId() }
 }
 
 pub async fn reload_shortcuts() {
@@ -131,6 +174,7 @@ pub async fn shortcut_list() -> super::ShortcutList {
     let rows = super::shortcut_rows(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
     super::ShortcutList {
         editable_here: true,
+        game_only: true,
         bind_help: super::BindHelp {
             text: "Examples: Ctrl+D, Ctrl+Shift+F7, Alt+W. Leave empty to unassign.".into(),
             ..Default::default()
