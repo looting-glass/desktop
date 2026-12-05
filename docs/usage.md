@@ -17,8 +17,16 @@ keyboard, click the handle or Tab to it, then use the arrow keys: 10 pixels a pr
 To keep it open while you play, click the pin next to ✕: it then stays until you press ✕ or Esc,
 and remembers that setting.
 
-Path of Exile 1 and 2 are both supported, each with its own league. Switch game from the tray
-menu, in *Settings → Game*, or with the *Switch between PoE 1 and PoE 2* [shortcut](shortcuts.md).
+Path of Exile 1 and 2 are both supported, each with its own league. A price check works out which
+game it's for by itself, from the game window: its Steam app id, or its title ("Path of Exile" or
+"Path of Exile 2"). Where Looting Glass can't see the game window (the manual check, or a desktop
+whose Focus is *none* in [Desktops](desktops.md)), an item only one game has decides: maps,
+divination cards, blueprints and contracts are PoE 1's, waystones and charms PoE 2's. Otherwise
+it's the game you picked last. Either way the game it found becomes the current one, and the
+overlay's first chip shows which game and league it searched.
+
+Pick the game yourself from the tray menu, in *Settings → Game*, or with the
+*Switch between PoE 1 and PoE 2* [shortcut](shortcuts.md), for the times it can't tell.
 
 ## What gets searched
 

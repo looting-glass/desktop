@@ -13,13 +13,30 @@
 //! - `fn reload_shortcuts()`                   — config changed; re-register app-owned hotkeys
 //! - `fn trigger(&str) -> Result<()>`          — `lootingglass trigger <id>`: hand a shortcut to the running instance
 //! - `async fn notify(&str, &str, Option<Event>) -> bool` — desktop notification (false: none shown)
-//! - `async fn copy_item() -> Result<String>`  — make the game copy the hovered item, return its text
+//! - `async fn copy_item() -> Result<Copied>`  — make the game copy the hovered item, return its text and window
 //! - `async fn focus_game()`                   — give keyboard focus back to the game
 //! - `async fn spawn_tray(Game)` / `async fn set_tray_game(Game)` — system tray icon
 //! - `async fn set_tray_update(Option<String>)` — newer version for the tray menu ("Update to …")
 //!
 //! The overlay window itself is set up in `cpp/main.cpp` (layer-shell on Linux), as is the
 //! Windows tray icon (QSystemTrayIcon).
+
+/// What a copy from the game brought back.
+#[derive(Debug, Clone)]
+pub struct Copied {
+    /// The item's text.
+    pub text: String,
+    /// The game's window, where the desktop says which it is.
+    pub window: Option<GameWindow>,
+}
+
+/// The game window as the desktop describes it, which tells the two games apart (`detect`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GameWindow {
+    /// Window class (X11, Windows) or app id (Wayland).
+    pub class: String,
+    pub title: String,
+}
 
 /// How the app does each job on this desktop, for the settings window.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

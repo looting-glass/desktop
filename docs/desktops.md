@@ -20,7 +20,8 @@ Looting Glass picks how it does each job (showing the overlay over the game, sho
 the item, reading the clipboard, refocusing the game) by what the desktop can do rather than by
 its name. The table shows what it picks on each desktop, in the words *Settings → Shortcuts* uses.
 **missing** means the desktop doesn't allow that job, and Settings says so too. Focus *none* means
-Looting Glass can't switch you back to the game, so you click it yourself.
+Looting Glass can't switch you back to the game, so you click it yourself, and can't see which game
+you're playing (see [Usage](usage.md#price-check)).
 
 A desktop stays experimental until someone has run it with the game. If you play on one of
 them, a report of how it went, good or bad, is very welcome.
@@ -61,7 +62,7 @@ XWayland:
 | Make the game copy the hovered item | KDE: XDG **RemoteDesktop** portal, keyboard only (you approve it once). Hyprland: its `send_shortcut` dispatcher, through `hyprctl`. Sway, Umbriel: a Wayland **virtual keyboard** |
 | Read the clipboard without focus | Wayland **data-control** protocol |
 | Overlay above a fullscreen game | **wlr-layer-shell**, through KDE's LayerShellQt |
-| Give focus back to the game | KDE: a one-shot KWin script. Hyprland: its focus dispatcher, through `hyprctl`. Sway: `swaymsg focus`. Umbriel: `umbriel msg window-focus` |
+| Give focus back to the game, and see which game it is | KDE: a one-shot KWin script, which reports the window back over D-Bus. Hyprland: its focus dispatcher and `hyprctl activewindow`, through `hyprctl`. Sway: `swaymsg focus` after finding the window in `swaymsg -t get_tree`. Umbriel: `umbriel msg window-focus` after `umbriel windows` |
 | Tray icon | StatusNotifierItem |
 
 On Hyprland, Sway and Umbriel no permission dialog appears: copying and refocusing go through the

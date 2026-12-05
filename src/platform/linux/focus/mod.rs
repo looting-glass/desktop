@@ -1,5 +1,6 @@
-//! Giving keyboard focus back to the game (after the overlay closes, before copying). Wayland
-//! clients can't activate another window themselves, so this needs the compositor's help.
+//! Giving keyboard focus back to the game (after the overlay closes, before copying), and saying
+//! which window that was, so a price check knows which game it's for. Wayland clients can't
+//! activate another window themselves, so this needs the compositor's help.
 
 mod hyprctl;
 mod kwin_script;
@@ -8,6 +9,7 @@ mod umbriel_ipc;
 
 use super::facts::Facts;
 use super::select::Role;
+use crate::platform::GameWindow;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
@@ -49,13 +51,14 @@ impl Focus {
         }
     }
 
-    pub async fn focus_game(self) {
+    /// Focus the game's window and return it, or `None` when it couldn't be found.
+    pub async fn focus_game(self) -> Option<GameWindow> {
         match self {
             Self::Hyprctl => hyprctl::focus_game().await,
             Self::KWinScript => kwin_script::focus_game().await,
             Self::SwayIpc => sway_ipc::focus_game().await,
             Self::UmbrielIpc => umbriel_ipc::focus_game().await,
-            Self::None => {}
+            Self::None => None,
         }
     }
 }

@@ -19,11 +19,13 @@ mod select;
 mod shortcuts;
 mod tray;
 
-use super::{DesktopInfo, ShortcutCheck, ShortcutList};
+use super::{Copied, DesktopInfo, ShortcutCheck, ShortcutList};
 use crate::Event;
 use anyhow::Result;
 use facts::Facts;
+use regex::Regex;
 use select::Selection;
+use std::sync::LazyLock;
 use std::time::Duration;
 use tokio::sync::OnceCell;
 
@@ -36,6 +38,12 @@ const APP_ID: &str = "dev.lootingglass.LootingGlass";
 /// The game window's title as a regex: PoE 1 or PoE 2, but not e.g. a "Trade - Path of Exile"
 /// browser tab, thanks to the anchors.
 const GAME_TITLE: &str = "^Path of Exile( 2)?$";
+
+/// Whether a window with this title is the game (`GAME_TITLE`).
+fn is_game_title(title: &str) -> bool {
+    static GAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(GAME_TITLE).unwrap());
+    GAME.is_match(title)
+}
 
 /// The desktop this session runs on and the providers chosen for it.
 struct Desktop {
@@ -87,18 +95,18 @@ async fn register_app() {
 
 /// Give keyboard focus back to the game (after the overlay closes, before copying).
 pub async fn focus_game() {
-    selection().await.focus.focus_game().await
+    selection().await.focus.focus_game().await;
 }
 
-/// Make the game copy the hovered item and return the clipboard text.
-pub async fn copy_item() -> Result<String> {
+/// Make the game copy the hovered item; return the clipboard text and the game's window.
+pub async fn copy_item() -> Result<Copied> {
     let selection = selection().await;
     let clipboard = selection.clipboard?;
     let keys = selection.keys?;
     // Clear first so a missed keystroke can't silently return the previous item.
     tokio::task::spawn_blocking(move || clipboard.clear()).await?;
     // The overlay may have held keyboard focus; make sure Ctrl+C reaches the game.
-    selection.focus.focus_game().await;
+    let window = selection.focus.focus_game().await;
     tokio::time::sleep(Duration::from_millis(40)).await;
     keys.send_copy().await?;
     // Wine/XWayland can take a while to publish the selection; poll for up to 1.5s.
@@ -107,7 +115,7 @@ pub async fn copy_item() -> Result<String> {
         if let Some(now) = tokio::task::spawn_blocking(move || clipboard.read()).await?
             && !now.trim().is_empty()
         {
-            return Ok(now);
+            return Ok(Copied { text: now, window });
         }
     }
     anyhow::bail!("The game didn't copy anything — is the cursor over an item and the game focused?")
