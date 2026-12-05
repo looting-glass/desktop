@@ -11,6 +11,7 @@ mod mock;
 mod item;
 mod links;
 mod exchange;
+mod map_check_ui;
 mod mapcheck;
 mod market;
 mod market_bridge;
@@ -22,6 +23,7 @@ mod platform;
 mod pseudo;
 mod ratelimit;
 mod renderer;
+mod stash_search;
 mod suggest;
 mod theme;
 mod trade;
@@ -55,6 +57,8 @@ pub enum Event {
     OpenItemInfo,
     /// Mark a map mod template "deadly", "annoying" or "" (clear), from the overlay.
     MarkMapMod(String, String),
+    /// Build the stash search excluding these deadly mods of a game, for Settings → Maps.
+    StashSearch(Game, Vec<String>),
     Quit,
 }
 
@@ -87,9 +91,6 @@ fn replace_task(slot: &Mutex<Option<tokio::task::AbortHandle>>, task: Option<tok
         old.abort();
     }
 }
-
-/// Item text of the map last shown by the map check (re-coloured when a mod is marked).
-static LAST_MAP: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn config() -> Config {
     CONFIG.lock().unwrap().clone()
@@ -227,7 +228,8 @@ async fn handle(ev: Event) {
             platform::focus_game().await;
         }
         Event::OpenItemInfo => open_item_info().await,
-        Event::MarkMapMod(template, level) => mark_map_mod(&template, &level),
+        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, &level).await,
+        Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,
         Event::Quit => quit(0),
     }
 }
@@ -272,31 +274,6 @@ async fn open_item_info() {
     ui(move |b| b.open_url(url));
 }
 
-/// A price check on a PoE 1 map also shows the map check (its mods, coloured by the player's
-/// marks) when that's turned on.
-fn wants_map_check(item: &item::Item, cfg: &Config) -> bool {
-    item.is_map() && cfg.game == Game::Poe1 && cfg.map_check.enabled
-}
-
-fn map_view(item: &item::Item) -> cxx_qt_lib::QString {
-    q(serde_json::to_string(&mapcheck::view(item, &config().map_check)).unwrap_or_default())
-}
-
-fn mark_map_mod(template: &str, level: &str) {
-    {
-        let mut c = CONFIG.lock().unwrap();
-        mapcheck::mark(&mut c.map_check, template, level);
-        if let Err(e) = c.save() {
-            log::error!("saving config: {e}");
-        }
-    }
-    let text = LAST_MAP.lock().unwrap().clone();
-    if let Some(item) = text.as_deref().and_then(item::parse) {
-        let view = map_view(&item);
-        ui(move |b| b.set_map_info(view));
-    }
-}
-
 /// Wiki/poedb page for an item; magic items are resolved to their base type first.
 async fn item_info_url(item: &item::Item, cfg: &Config) -> String {
     let base = trade::base_type(item, cfg).await.unwrap_or_else(|| item.base.clone());
@@ -334,14 +311,8 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
     ratelimit::refresh_warning();
     let cfg = follow_game(window, &item).await;
     let title = q(item.display_name());
-    // PoE 1 maps: the map check (marked mods) shows above the usual price check.
-    let map = if wants_map_check(&item, &cfg) {
-        *LAST_MAP.lock().unwrap() = Some(text.clone());
-        map_view(&item)
-    } else {
-        *LAST_MAP.lock().unwrap() = None;
-        q("")
-    };
+    // Maps and waystones: the map check (marked mods) shows above the usual price check.
+    let map = q(map_check_ui::show(&item, &text, &cfg));
     use item::Rarity::*;
     if matches!(item.rarity, Currency | DivinationCard | Normal | Gem | Other) {
         let (game, league, ua) = (cfg.game, cfg.league().to_string(), cfg.user_agent());

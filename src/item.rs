@@ -135,9 +135,9 @@ impl Item {
         })
     }
 
-    /// A PoE 1 map: what the map check works on. (PoE 2 waystones parse too, but aren't checked.)
+    /// A PoE 1 map or PoE 2 waystone: what the map check works on.
     pub fn is_map(&self) -> bool {
-        self.class == "Maps"
+        matches!(self.class.as_str(), "Maps" | "Waystones")
     }
 
     pub fn display_name(&self) -> String {
@@ -452,7 +452,7 @@ mod tests {
         assert_eq!(map.mods[1].ranges, vec![(40.0, 49.0)]);
 
         let way = parse(include_str!("../dev/waystone-poe2.txt")).unwrap();
-        assert!(!way.is_map(), "the map check is PoE 1 only");
+        assert!(way.is_map(), "the map check covers PoE 2 waystones too");
         let info = way.map.clone().unwrap();
         assert_eq!(info.tier, Some(15));
         assert_eq!(info.bonuses, vec![b("Item Rarity", 51), b("Pack Size", 18), b("Monster Rarity", 37), b("Waystone Drop Chance", 115)]);
@@ -462,6 +462,27 @@ mod tests {
         assert_eq!(fatigue.ranges, vec![(25.0, 30.0)], "a range listed high to low is put in order");
 
         assert!(!parse(RING).unwrap().is_map());
+    }
+
+    #[test]
+    fn parses_magic_rare_and_corrupted_waystones() {
+        let templates = |item: &Item| item.mods.iter().map(|m| m.template.clone()).collect::<Vec<_>>();
+        let corrupted = parse(include_str!("../dev/waystone-corrupted-poe2.txt")).unwrap();
+        let bonuses = corrupted.map.clone().unwrap().bonuses;
+        assert!(bonuses.contains(&("Monster Effectiveness".to_string(), 13)), "{bonuses:?}");
+        assert_eq!(corrupted.mods.len(), 7);
+
+        let rare = parse(include_str!("../dev/waystone-rare-poe2.txt")).unwrap();
+        assert!(!rare.corrupted);
+        let rare_mods = templates(&rare);
+        assert!(rare_mods.iter().any(|t| t == "Area has patches of Shocked Ground"), "Unscalable Value is cut off: {rare_mods:?}");
+        assert!(rare_mods.iter().any(|t| t == "Monsters are Armoured"), "{rare_mods:?}");
+        assert_eq!(rare_mods.len(), 6);
+
+        let magic = parse(include_str!("../dev/waystone-magic-poe2.txt")).unwrap();
+        assert_eq!((magic.rarity, magic.map.as_ref().and_then(|m| m.tier)), (Rarity::Magic, Some(15)), "the tier is in a magic waystone's name");
+        assert_eq!(templates(&magic), ["Monsters have #% increased Stun Buildup", "Players are periodically Cursed with Enfeeble"]);
+        assert!(magic.is_map());
     }
 
     #[test]
@@ -498,6 +519,9 @@ mod tests {
             ("ring-poe2", include_str!("../dev/ring-poe2.txt")),
             ("map", include_str!("../dev/map.txt")),
             ("waystone-poe2", include_str!("../dev/waystone-poe2.txt")),
+            ("waystone-corrupted-poe2", include_str!("../dev/waystone-corrupted-poe2.txt")),
+            ("waystone-rare-poe2", include_str!("../dev/waystone-rare-poe2.txt")),
+            ("waystone-magic-poe2", include_str!("../dev/waystone-magic-poe2.txt")),
         ] {
             let it = parse(text).unwrap_or_else(|| panic!("{name} doesn't parse"));
             assert!(!it.base.is_empty(), "{name} has no base");

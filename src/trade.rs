@@ -251,6 +251,26 @@ async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
         .await
 }
 
+/// The texts of every mod an item can show as its own (the explicit and implicit stat groups),
+/// sorted, each once: what a stash search must tell a marked mod apart from (`stash_search`).
+pub async fn mod_texts(game: Game, ua: &str) -> Result<Vec<String>> {
+    let d = data(game, ua).await.context("Failed to load trade data")?;
+    let mut texts: Vec<String> = d
+        .stats
+        .keys()
+        .filter(|(group, _)| group == "explicit" || group == "implicit")
+        .map(|(_, text)| text.clone())
+        .collect();
+    texts.sort();
+    texts.dedup();
+    Ok(texts)
+}
+
+/// Every base type ("Temple Map", "Waystone (Tier 15)"'s "Waystone"), which item names are made of.
+pub async fn base_types(game: Game, ua: &str) -> Result<Vec<String>> {
+    Ok(data(game, ua).await.context("Failed to load trade data")?.bases.clone())
+}
+
 /// A listing from a fetch reply's `result` array, as of `now`. Not yet marked stale: that's decided
 /// with the suggested price (`suggest`).
 fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
@@ -830,6 +850,7 @@ mod tests {
         for (sample, game, cat, label, tier) in [
             (include_str!("../dev/map.txt"), Game::Poe1, "map", "Map Tier: 12", 12.0),
             (include_str!("../dev/waystone-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
+            (include_str!("../dev/waystone-magic-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
         ] {
             let s = spec_for(sample, game);
             assert_eq!((s.base.as_deref(), s.use_base), (None, false), "{label}: the base names only the tier");
@@ -1063,6 +1084,22 @@ mod tests {
         assert!(spec_for(include_str!("../dev/waystone-poe2.txt"), Game::Poe2).suggest_price);
         assert!(!spec_for(include_str!("../dev/divine.txt"), Game::Poe1).suggest_price);
         assert!(!spec_for(include_str!("../dev/chaos-poe2.txt"), Game::Poe2).suggest_price);
+    }
+
+    #[test]
+    fn mod_texts_are_the_explicit_and_implicit_stats() {
+        let mods = block(mod_texts(Game::Poe1, "test")).unwrap();
+        assert!(mods.iter().any(|m| m == "Monsters reflect #% of Elemental Damage"));
+        assert!(!mods.iter().any(|m| m.contains("total")), "pseudo stats never show on an item");
+        let mut unique = mods.clone();
+        unique.dedup();
+        assert_eq!(unique.len(), mods.len(), "each text once");
+    }
+
+    #[test]
+    fn base_types_name_the_bases() {
+        let bases = block(base_types(Game::Poe1, "test")).unwrap();
+        assert!(bases.iter().any(|b| b == "Slink Boots"), "{bases:?}");
     }
 
     #[test]

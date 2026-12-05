@@ -135,17 +135,34 @@ way to trade one into another. Click the tray icon or press Ctrl+Shift+D (see
 
 ## Map check
 
-For Path of Exile 1 maps, the price check also lists the map's mods above the listings, with its
-tier and bonuses (atlas drops, rarity, pack size). Mark the mods you care about:
+For Path of Exile 1 maps and Path of Exile 2 waystones, the price check also lists the mods above
+the listings, with the tier and bonuses (atlas drops, rarity, pack size). Mark the mods you care
+about:
 
 - Click a mod once to mark it **annoying** (yellow), again for **deadly** (red), and once more to
   clear it.
 - Marks cover every roll of a mod, so the next map with a mod you can't run shows it in red right
   away.
-- *Settings → Maps* lists the marks and takes pasted mod lines.
+- Each game keeps its own marks. *Settings → Maps* lists those of the game picked under
+  *Settings → Game*, and takes pasted mod lines.
 
-The map check is on by default; turn it off under *Settings → Game* while Path of Exile is
-selected. The price check works on maps either way.
+The map check is on by default; turn it off under *Settings → Game*. The price check works on maps
+either way.
+
+### Stash search
+
+*Copy stash search*, next to the mods in the overlay and in *Settings → Maps*, copies a search for
+the game's stash or vendor search (Ctrl+F) that highlights every map or waystone without any of
+your deadly mods. Everything it highlights is safe to run, without checking maps one by one.
+
+The search names each deadly mod by the shortest part of its text that's nowhere else on a safe
+map: not in another mod, a base name or the lines every map shows. A part can still turn up in a
+rare map's random name; that safe map then just isn't highlighted, and a deadly one never is.
+Unidentified maps are never highlighted either: their mods are hidden until you identify them.
+
+Both games take 250 characters at most. When your deadly mods don't all fit, when one has no words
+of its own (its whole text is part of another mod's), or when a mark isn't a mod the game knows (a
+typo in a pasted line), Looting Glass says which ones the search leaves out.
 
 ![Map check: a map's mods with deadly and annoying ones marked](screenshots/map-check.png)
 
