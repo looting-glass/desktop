@@ -189,8 +189,8 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
         Ok(s) => s,
         Err(e) => return show_if(ticket, move |view| view.fail(format!("{e:#}"))),
     };
-    let json = serde_json::to_string(&spec).unwrap_or_default();
-    update_if(ticket, |view| view.spec = json);
+    let shown = spec.clone();
+    update_if(ticket, |view| view.spec = Some(shown));
     run_search(ticket, spec).await;
 }
 
@@ -215,8 +215,7 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Arc<Config>, 
     let exchange = async {
         match exchange::lookup(game, league, &cfg.trade.status, &name, &ua).await {
             Ok(Some(ex)) => {
-                let json = serde_json::to_string(&ex).unwrap_or_default();
-                update_if(item, move |view| view.exchange = json);
+                update_if(item, move |view| view.exchange = Some(ex));
             }
             Ok(None) => {}
             Err(e) => log::warn!("bulk exchange: {e:#}"),
@@ -266,12 +265,12 @@ async fn run_search(item: Ticket, spec: trade::Spec) {
             if spec.suggest_price {
                 trade::mark_stale(&mut r.listings, now);
             }
-            let listings = serde_json::to_string(&r.listings).unwrap_or_default();
-            let (total, url) = (r.total, r.url);
+            let asking: Vec<suggest::Asking> = r.listings.iter().filter_map(|l| l.asking.clone()).collect();
+            let (listings, total, url) = (r.listings, r.total, r.url);
             update_if(ticket, move |view| view.found(listings, total, url));
             // After the listings are on screen: the exchange rates can take a moment once an hour.
             if spec.suggest_price {
-                let suggestion = suggest_price(&r.listings, &spec, &cfg, now).await;
+                let suggestion = suggest_price(&asking, &spec, &cfg, now).await;
                 let (text, note) = (suggestion.text(), suggestion.price_note().unwrap_or_default());
                 update_if(ticket, |view| (view.suggestion, view.price_note) = (text, note));
             }
@@ -284,14 +283,13 @@ async fn run_search(item: Ticket, spec: trade::Spec) {
     }
 }
 
-/// What to list the item at, from the listings just fetched, as of `now`. Listings in different
-/// currencies are compared at the Currency Exchange's latest hourly rates; without them, only the
-/// most common currency counts.
-async fn suggest_price(listings: &[trade::Listing], spec: &trade::Spec, cfg: &Config, now: chrono::DateTime<chrono::Utc>) -> suggest::Suggestion {
+/// What to list the item at, from what the listings just fetched ask, as of `now`. Listings in
+/// different currencies are compared at the Currency Exchange's latest hourly rates; without them,
+/// only the most common currency counts.
+async fn suggest_price(asking: &[suggest::Asking], spec: &trade::Spec, cfg: &Config, now: chrono::DateTime<chrono::Utc>) -> suggest::Suggestion {
     let rates = market::listing_rates(spec.game, &spec.league, &cfg.user_agent())
         .await
         .inspect_err(|e| log::warn!("exchange rates for the suggested price: {e:#}"))
         .ok();
-    let asking: Vec<suggest::Asking> = listings.iter().filter_map(|l| l.asking.clone()).collect();
-    suggest::suggest(&asking, |from, to| rates.as_ref()?.rate(from, to), now)
+    suggest::suggest(asking, |from, to| rates.as_ref()?.rate(from, to), now)
 }

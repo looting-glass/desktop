@@ -6,82 +6,43 @@ use crate::bridge::{q, ui};
 use crate::config::{Config, Game, MapMarks};
 use crate::check::{self, Ticket};
 use crate::item::{self, Item};
-use crate::stash_search::{self, HOW_TO, StashSearch};
-use crate::mapcheck::{self, MarkLevel};
+use crate::stash_search::{self, StashSearch};
+use crate::mapcheck::{self, MapCheck, MarkLevel, SearchView};
 use crate::trade;
 use anyhow::Result;
-use serde::Serialize;
 use std::sync::Mutex;
 
 /// The map the overlay shows the map check for: its game, item text and check, re-shown when a mod
 /// is marked. A mark goes into that game's marks, even if the game has switched since (`detect`).
 static SHOWN: Mutex<Option<(Game, String, Ticket)>> = Mutex::new(None);
 
-/// The map check as the overlay shows it.
-#[derive(Serialize)]
-struct MapCheck {
-    #[serde(flatten)]
-    view: mapcheck::MapView,
-    /// The stash search from the deadly marks; `None` while it's being built.
-    search: Option<SearchView>,
-}
-
-/// A stash search as the windows show it.
-#[derive(Serialize)]
-struct SearchView {
-    text: String,
-    /// What to do with it once copied (`stash_search::HOW_TO`).
-    how_to: &'static str,
-    notice: String,
-    /// The notice is a warning: the search leaves deadly mods out, or couldn't be built.
-    warn: bool,
-}
-
-impl SearchView {
-    fn of(search: Result<StashSearch>) -> SearchView {
-        match search {
-            Ok(search) => SearchView { notice: search.notice(), warn: !search.left_out.is_empty(), text: search.text, how_to: HOW_TO },
-            Err(e) => SearchView {
-                text: String::new(),
-                how_to: HOW_TO,
-                notice: format!("Couldn't build the stash search: {e:#}"),
-                warn: true,
-            },
-        }
-    }
-}
-
-/// The map check for a price check on `item` (whose text is `text`), as JSON for the overlay, or
-/// empty when it gets none. Its stash search follows once it's built, for the map check `view`.
-pub fn show(item: &Item, text: &str, cfg: &Config, view: Ticket) -> String {
+/// The map check for a price check on `item` (whose text is `text`), or none for an item that gets
+/// none. Its stash search follows once it's built, for the map check `view`.
+pub fn show(item: &Item, text: &str, cfg: &Config, view: Ticket) -> Option<MapCheck> {
     show_for(cfg.game, item, text, cfg, view)
 }
 
 /// `show`, with `game`'s marks.
-fn show_for(game: Game, item: &Item, text: &str, cfg: &Config, view: Ticket) -> String {
+fn show_for(game: Game, item: &Item, text: &str, cfg: &Config, view: Ticket) -> Option<MapCheck> {
     if !(item.is_map() && cfg.map_check.enabled) {
         *SHOWN.lock().unwrap() = None;
-        return String::new();
+        return None;
     }
     *SHOWN.lock().unwrap() = Some((game, text.to_string(), view.item()));
     let marks = cfg.game_cfg(game).map_check.clone();
     // Usually the marks haven't changed since the last map, and the search comes with the view.
     if let Some(search) = reuse_last(game, &marks.deadly) {
-        return view_json(item, &marks, Some(SearchView::of(Ok(search))));
+        return Some(MapCheck::new(item, &marks, Some(SearchView::of(Ok(search)))));
     }
     tokio::spawn(fill_in_search(item.clone(), marks.clone(), game, cfg.user_agent(), view));
-    view_json(item, &marks, None)
-}
-
-fn view_json(item: &Item, marks: &MapMarks, search: Option<SearchView>) -> String {
-    serde_json::to_string(&MapCheck { view: mapcheck::view(item, marks), search }).unwrap_or_default()
+    Some(MapCheck::new(item, &marks, None))
 }
 
 /// Fill in the stash search for `view`, unless the map or its marks have changed since.
 async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, view: Ticket) {
     let search = SearchView::of(build(game, marks.deadly.clone(), &ua).await);
-    let json = view_json(&item, &marks, Some(search));
-    check::update_if(view, move |overlay| overlay.map_info = json);
+    let shown = MapCheck::new(&item, &marks, Some(search));
+    check::update_if(view, move |overlay| overlay.map_info = Some(shown));
 }
 
 /// Mark a mod of the shown map, in the shown map's game, and show the map again with it while it's
@@ -93,8 +54,8 @@ pub async fn mark(template: &str, level: MarkLevel) {
         Config::current()
     });
     if let (Some(view), Some(item)) = (check::new_map_view(shown), item::parse(&text)) {
-        let json = show_for(game, &item, &text, &cfg, view);
-        check::update_if(view, |overlay| overlay.map_info = json);
+        let shown = show_for(game, &item, &text, &cfg, view);
+        check::update_if(view, |overlay| overlay.map_info = shown);
     }
 }
 
@@ -165,14 +126,5 @@ mod tests {
         assert!(already_built(Some(&last), Game::Poe1, &["#% more Monster Life".to_string()]).is_none(), "other marks");
         assert!(already_built(None, Game::Poe1, &deadly).is_none(), "nothing built yet");
         assert_eq!(already_built(None, Game::Poe2, &[]).map(|s| s.text), Some(String::new()), "no marks: nothing to search for");
-    }
-
-    #[test]
-    fn a_search_that_leaves_mods_out_or_failed_is_a_warning() {
-        assert!(!SearchView::of(Ok(search("\"!emp\"", &[]))).warn);
-        assert!(SearchView::of(Ok(search("\"!emp\"", &["#% more Monster Life"]))).warn, "left a deadly mod out");
-        let failed = SearchView::of(Err(anyhow::anyhow!("trade data unavailable")));
-        assert!(failed.warn && failed.text.is_empty());
-        assert_eq!(failed.notice, "Couldn't build the stash search: trade data unavailable");
     }
 }
