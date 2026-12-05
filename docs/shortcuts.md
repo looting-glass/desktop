@@ -80,16 +80,55 @@ change them in either place.
 > dispatchers and portal, but nobody has run it on Hyprland yet. Bug reports and fixes are very
 > welcome.
 
-Hyprland doesn't let apps choose their own keys, so bind them in its config, using the ids from
-the table above. *Settings → Shortcuts* shows the lines for the config your Hyprland runs. In
-`hyprland.lua` (Hyprland 0.55 and later):
+Hyprland doesn't let apps choose their own keys: its config binds them. Looting Glass can write
+those binds for you, so you set the keys in *Settings → Shortcuts* as on KDE, or you can write
+them yourself.
+
+### Set them in Settings
+
+The first time, *Settings → Shortcuts* asks where Looting Glass may put a file of its own, next to
+your config: `~/.config/hypr/lootingglass.lua` when you have `hyprland.lua`,
+`~/.config/hypr/lootingglass.conf` otherwise. Change the place if you like, and click *Set up*.
+Looting Glass writes the file and shows the line that loads it, with a *Copy* button. Add that
+line to your own config yourself; Looting Glass never reads or changes it:
+
+```lua
+require("lootingglass")          -- hyprland.lua (Hyprland 0.55 and later)
+```
+
+```ini
+source = /home/you/.config/hypr/lootingglass.conf     # hyprland.conf (up to Hyprland 0.56)
+```
+
+Then click a shortcut, press the keys you want (Esc cancels, Backspace clears) and Save. When the
+keys changed, Looting Glass writes the whole file again and runs `hyprctl reload`, which reloads
+all of Hyprland's config: anything you set for the session with `hyprctl keyword` goes back to
+what your config says. Each of its binds has a description (`Looting Glass: price-check`), by
+which it checks with `hyprctl binds -j` that Hyprland has loaded them; it shows the line again
+while it hasn't.
+The keys are kept in Looting Glass's config (`[hyprland]` in [Configuration](configuration.md)),
+so a deleted file is written again; changes made in the file by hand are overwritten.
+
+If your own config also binds one of Looting Glass's shortcuts, such as a `price-check` bind from
+before, Settings names it: remove that bind, or the key may do the action twice. A key Hyprland
+already binds to something else doesn't reach the Settings window, so it can't be recorded there.
+
+To go back to binding the keys yourself, quit Looting Glass and remove `[hyprland]` from its
+config (see [Configuration](configuration.md)); while that's there, it writes a deleted file
+again. Then remove the line from your Hyprland config, delete the file and bind the keys as
+below.
+
+### Write them yourself
+
+Skip *Set up* and bind the keys in your config, using the ids from the table above. *Settings →
+Shortcuts* shows the lines for the config your Hyprland runs. In `hyprland.lua`:
 
 ```lua
 hl.bind("CTRL + D", hl.dsp.global("dev.lootingglass.LootingGlass:price-check"))
 hl.bind("F7", hl.dsp.global("dev.lootingglass.LootingGlass:toggle-game"))     -- optional
 ```
 
-In `hyprland.conf` (up to Hyprland 0.56):
+In `hyprland.conf`:
 
 ```ini
 bind = CTRL, D, global, dev.lootingglass.LootingGlass:price-check

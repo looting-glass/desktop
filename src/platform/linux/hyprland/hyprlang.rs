@@ -1,6 +1,7 @@
 //! hyprlang, the language of `hyprland.conf` (Hyprland up to 0.56).
 
 use super::{GameAction, Syntax, game_window};
+use std::path::Path;
 
 pub struct Hyprlang;
 
@@ -22,6 +23,15 @@ impl Syntax for Hyprlang {
 
     fn bind(&self, trigger: Option<&str>, global: &str) -> String {
         format!("bind = {}, global, {global}", keys(trigger))
+    }
+
+    /// `bindd`: the description goes between the key and the dispatcher.
+    fn described_bind(&self, trigger: &str, global: &str, description: &str) -> String {
+        format!("bindd = {}, {description}, global, {global}", keys(Some(trigger)))
+    }
+
+    fn source(&self, file: &Path, _config_dir: &Path) -> String {
+        format!("source = {}", file.display())
     }
 }
 
@@ -50,6 +60,20 @@ mod tests {
     fn dispatchers_take_the_name_and_its_arguments() {
         assert_eq!(Hyprlang.dispatch(GameAction::SendCopy), ["sendshortcut", "CTRL, C, title:^Path of Exile( 2)?$"]);
         assert_eq!(Hyprlang.dispatch(GameAction::FocusGame), ["focuswindow", "title:^Path of Exile( 2)?$"]);
+    }
+
+    #[test]
+    fn described_binds_carry_their_description() {
+        assert_eq!(
+            Hyprlang.described_bind("CTRL+D", "app:price-check", "Looting Glass: price-check"),
+            "bindd = CTRL, D, Looting Glass: price-check, global, app:price-check"
+        );
+    }
+
+    #[test]
+    fn files_are_sourced_by_their_path() {
+        let source = Hyprlang.source(Path::new("/home/me/.config/hypr/lootingglass.conf"), Path::new("/home/me/.config/hypr"));
+        assert_eq!(source, "source = /home/me/.config/hypr/lootingglass.conf");
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub use lua::Lua;
 
 use super::{GAME_TITLE, cli};
 use anyhow::{Result, bail};
+use std::path::Path;
 use tokio::sync::OnceCell;
 
 /// What we ask Hyprland to do to the game window, each through one of its dispatchers.
@@ -37,6 +38,11 @@ pub trait Syntax: Sync {
     /// A line binding the portal shortcut `global` ("app id:shortcut id") to `trigger`, a key in
     /// the portal's notation ("CTRL+SHIFT+F7"), or a placeholder line without one.
     fn bind(&self, trigger: Option<&str>, global: &str) -> String;
+    /// A line binding `global` to `trigger` with a `description`, which `hyprctl binds -j` reports
+    /// back: it tells the binds of Looting Glass's file from the user's own.
+    fn described_bind(&self, trigger: &str, global: &str, description: &str) -> String;
+    /// The line that makes the user's config load `file`, given the folder their config is in.
+    fn source(&self, file: &Path, config_dir: &Path) -> String;
 }
 
 /// The window rule for the game, which both languages take.
@@ -68,14 +74,29 @@ pub async fn syntax() -> &'static dyn Syntax {
     })
 }
 
+/// The binds Hyprland has loaded, as `hyprctl binds -j` lists them.
+pub async fn binds() -> Result<String> {
+    cli::run("hyprctl", &["binds", "-j"]).await
+}
+
+/// Have Hyprland read its config again, with the files it sources.
+pub async fn reload() -> Result<()> {
+    ok(&["reload"]).await
+}
+
 pub async fn dispatch(action: GameAction) -> Result<()> {
     let args = syntax().await.dispatch(action);
     let mut command = vec!["dispatch"];
     command.extend(args.iter().map(String::as_str));
-    // hyprctl exits successfully even when the dispatcher fails, and says so instead of "ok".
-    let reply = cli::run("hyprctl", &command).await?;
+    ok(&command).await
+}
+
+/// Run hyprctl with `args`. It exits successfully even when the request fails, and says so
+/// instead of "ok".
+async fn ok(args: &[&str]) -> Result<()> {
+    let reply = cli::run("hyprctl", args).await?;
     if reply.trim() != "ok" {
-        bail!("hyprctl dispatch {} failed: {}", args.join(" "), reply.trim());
+        bail!("hyprctl {} failed: {}", args.join(" "), reply.trim());
     }
     Ok(())
 }

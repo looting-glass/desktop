@@ -164,12 +164,17 @@ pub async fn shortcut_list() -> ShortcutList {
     selection().await.shortcuts.list().await
 }
 
-/// Bind `key` (a Qt key combination, 0 = none) to shortcut `id` (KDE only).
-pub async fn set_shortcut(id: &str, key: i32) -> Result<()> {
-    selection().await.shortcuts.set(id, key).await
+/// Bind each shortcut id in `keys` to its key, a Qt key combination (0 = none) (KDE, Hyprland).
+pub async fn set_shortcuts(keys: &[(String, i32)]) -> Result<()> {
+    selection().await.shortcuts.set(keys).await
 }
 
-/// How `key` reads ("Ctrl+D") and who else uses it, before it's saved (KDE only).
+/// Keep the shortcuts' binds in a file at `path`, which the desktop's config sources (Hyprland).
+pub async fn use_shortcut_file(path: &str) -> Result<()> {
+    selection().await.shortcuts.use_file(path).await
+}
+
+/// How `key` reads ("Ctrl+D") and who else uses it, before it's saved (KDE, Hyprland).
 pub async fn check_shortcut(id: &str, key: i32) -> ShortcutCheck {
     selection().await.shortcuts.check(id, key).await
 }

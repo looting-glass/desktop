@@ -140,8 +140,12 @@ pub async fn shortcut_list() -> super::ShortcutList {
     }
 }
 
-pub async fn set_shortcut(_id: &str, _key: i32) -> anyhow::Result<()> {
+pub async fn set_shortcuts(_keys: &[(String, i32)]) -> anyhow::Result<()> {
     anyhow::bail!("Windows hotkeys are set in the settings fields")
+}
+
+pub async fn use_shortcut_file(_path: &str) -> anyhow::Result<()> {
+    anyhow::bail!("Windows hotkeys are kept in Looting Glass's own config")
 }
 
 pub async fn block_shortcuts(_on: bool) {}
