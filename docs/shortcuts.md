@@ -24,6 +24,10 @@ The global shortcuts work anywhere, in the game too. How to set them depends on 
 | Leave to character selection (`/exit`) | unassigned | `exit` |
 | Your own commands | unassigned | `chat-1`, `chat-2`, … |
 
+On KDE, Sway and Umbriel, Looting Glass presses the game's Ctrl+C (and a chat command's Ctrl+A and
+Ctrl+V) with **Right** Ctrl, so the Left Ctrl you may still be holding from Ctrl+D can't get in its
+way. Keep Right Ctrl out of your own shortcuts there for the same reason.
+
 ## Chat commands
 
 A chat command shortcut sends one line to the game's chat, the way Awakened PoE Trade does: the

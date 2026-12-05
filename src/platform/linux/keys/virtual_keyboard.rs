@@ -2,7 +2,7 @@
 //! wlroots-style compositors offer to any client: Ctrl+C, and chat lines. EXPERIMENTAL, not yet
 //! tested with the game.
 
-use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, KEY_LEFTCTRL, PASTE_CHORD, SELECT_ALL_CHORD};
+use super::{COPY_CHORD, KEY_ENTER, KEY_GAP, KEY_RIGHTCTRL, PASTE_CHORD, SELECT_ALL_CHORD};
 use crate::chat;
 use anyhow::{Context, Result};
 use rustix::fs::{MemfdFlags, memfd_create};
@@ -19,20 +19,20 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 
 /// A virtual keyboard brings its own keymap. This one has just the two keys we press, mapped to
 /// Ctrl and C whatever the user's layout, so the game gets Ctrl+C on Dvorak too. Keycodes are
-/// evdev codes plus 8: `<LCTL>` is `KEY_LEFTCTRL`, `<AB03>` is `KEY_C`.
+/// evdev codes plus 8: `<RCTL>` is `KEY_RIGHTCTRL`, `<AB03>` is `KEY_C`.
 const KEYMAP: &str = r#"xkb_keymap {
     xkb_keycodes "lootingglass" {
         minimum = 8;
         maximum = 255;
-        <LCTL> = 37;
+        <RCTL> = 105;
         <AB03> = 54;
     };
     xkb_types "lootingglass" { include "complete" };
     xkb_compatibility "lootingglass" { include "complete" };
     xkb_symbols "lootingglass" {
-        key <LCTL> { [ Control_L ] };
+        key <RCTL> { [ Control_R ] };
         key <AB03> { [ c, C ] };
-        modifier_map Control { <LCTL> };
+        modifier_map Control { <RCTL> };
     };
 };
 "#;
@@ -43,7 +43,7 @@ const CHAT_KEYMAP: &str = r#"xkb_keymap {
     xkb_keycodes "lootingglass" {
         minimum = 8;
         maximum = 255;
-        <LCTL> = 37;
+        <RCTL> = 105;
         <RTRN> = 36;
         <AC01> = 38;
         <AB04> = 55;
@@ -51,11 +51,11 @@ const CHAT_KEYMAP: &str = r#"xkb_keymap {
     xkb_types "lootingglass" { include "complete" };
     xkb_compatibility "lootingglass" { include "complete" };
     xkb_symbols "lootingglass" {
-        key <LCTL> { [ Control_L ] };
+        key <RCTL> { [ Control_R ] };
         key <RTRN> { [ Return ] };
         key <AC01> { [ a, A ] };
         key <AB04> { [ v, V ] };
-        modifier_map Control { <LCTL> };
+        modifier_map Control { <RCTL> };
     };
 };
 "#;
@@ -78,7 +78,7 @@ fn chord_steps(chord: [(u32, bool); 4]) -> impl Iterator<Item = Step> {
     chord.into_iter().map(|(key, pressed)| Step {
         key,
         pressed,
-        modifiers: (key == KEY_LEFTCTRL).then_some(if pressed { CONTROL_MASK } else { 0 }),
+        modifiers: (key == KEY_RIGHTCTRL).then_some(if pressed { CONTROL_MASK } else { 0 }),
     })
 }
 
@@ -191,10 +191,10 @@ mod tests {
         assert_eq!(
             copy_steps().collect::<Vec<_>>(),
             [
-                step(KEY_LEFTCTRL, true, Some(CONTROL_MASK)),
+                step(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)),
                 step(KEY_C, true, None),
                 step(KEY_C, false, None),
-                step(KEY_LEFTCTRL, false, Some(0)),
+                step(KEY_RIGHTCTRL, false, Some(0)),
             ]
         );
     }
@@ -209,8 +209,8 @@ mod tests {
                 Action::Wait(chat::KEYS_LET_GO),
                 key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
                 Action::Wait(chat::CHAT_OPENS),
-                key(KEY_LEFTCTRL, true, Some(CONTROL_MASK)), key(KEY_A, true, None), key(KEY_A, false, None), key(KEY_LEFTCTRL, false, Some(0)),
-                key(KEY_LEFTCTRL, true, Some(CONTROL_MASK)), key(KEY_V, true, None), key(KEY_V, false, None), key(KEY_LEFTCTRL, false, Some(0)),
+                key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)), key(KEY_A, true, None), key(KEY_A, false, None), key(KEY_RIGHTCTRL, false, Some(0)),
+                key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)), key(KEY_V, true, None), key(KEY_V, false, None), key(KEY_RIGHTCTRL, false, Some(0)),
                 key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
             ]
         );
@@ -218,14 +218,14 @@ mod tests {
 
     #[test]
     fn chat_keymap_maps_its_keys_to_ctrl_a_v_and_enter() {
-        for (name, code) in [("LCTL", KEY_LEFTCTRL), ("RTRN", KEY_ENTER), ("AC01", KEY_A), ("AB04", KEY_V)] {
+        for (name, code) in [("RCTL", KEY_RIGHTCTRL), ("RTRN", KEY_ENTER), ("AC01", KEY_A), ("AB04", KEY_V)] {
             assert!(CHAT_KEYMAP.contains(&format!("<{name}> = {};", code + 8)), "{name}");
         }
     }
 
     #[test]
     fn keymap_maps_the_chord_keys_to_ctrl_and_c() {
-        assert!(KEYMAP.contains(&format!("<LCTL> = {};", KEY_LEFTCTRL + 8)));
+        assert!(KEYMAP.contains(&format!("<RCTL> = {};", KEY_RIGHTCTRL + 8)));
         assert!(KEYMAP.contains(&format!("<AB03> = {};", KEY_C + 8)));
     }
 }
