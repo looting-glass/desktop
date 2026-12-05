@@ -22,8 +22,8 @@ game it's for by itself, from the game window: its Steam app id, or its title ("
 "Path of Exile 2"). Where Looting Glass can't see the game window (the manual check, or a desktop
 whose Focus is *none* in [Desktops](desktops.md)), an item only one game has decides: maps,
 divination cards, blueprints and contracts are PoE 1's, waystones and charms PoE 2's. Otherwise
-it's the game you picked last. Either way the game it found becomes the current one, and the
-overlay's first chip shows which game and league it searched.
+it's the game you picked last. Either way the game it found becomes the current one, which the
+overlay's first chip shows with its league.
 
 Pick the game yourself from the tray menu, in *Settings → Game*, or with the
 *Switch between PoE 1 and PoE 2* [shortcut](shortcuts.md), for the times it can't tell.

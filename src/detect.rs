@@ -12,6 +12,11 @@ pub fn game(window: Option<&GameWindow>, item: &Item) -> Option<Game> {
     window.and_then(from_window).or_else(|| from_item_class(&item.class))
 }
 
+/// The game to switch to for a check, when the window or the item names one other than `current`.
+pub fn switch_to(window: Option<&GameWindow>, item: &Item, current: Game) -> Option<Game> {
+    game(window, item).filter(|&game| game != current)
+}
+
 /// Item classes ("Item Class: Waystones") only one of the games has.
 const ONE_GAME_CLASSES: &[(&str, Game)] = &[
     ("Maps", Game::Poe1),
@@ -43,6 +48,14 @@ mod tests {
 
     fn window(class: &str, title: &str) -> GameWindow {
         GameWindow { class: class.into(), title: title.into() }
+    }
+
+    #[test]
+    fn switches_only_to_another_game_it_can_tell() {
+        let poe2 = window("steam_app_2694490", "Path of Exile 2");
+        assert_eq!(switch_to(Some(&poe2), &Item::default(), Game::Poe1), Some(Game::Poe2));
+        assert_eq!(switch_to(Some(&poe2), &Item::default(), Game::Poe2), None, "already the current game");
+        assert_eq!(switch_to(None, &Item::default(), Game::Poe1), None, "can't tell: the configured game stays");
     }
 
     #[test]

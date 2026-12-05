@@ -305,12 +305,12 @@ async fn item_info_url(item: &item::Item, cfg: &Config) -> String {
 async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Config {
     let cfg = config();
     log::debug!("game window {window:?}, item class {:?}", item.class);
-    match detect::game(window, item) {
-        Some(game) if game != cfg.game => {
+    match detect::switch_to(window, item, cfg.game) {
+        Some(game) => {
             log::info!("switching to {} (game window {window:?}, item class {:?})", game.short(), item.class);
             set_game(game).await
         }
-        _ => cfg,
+        None => cfg,
     }
 }
 
