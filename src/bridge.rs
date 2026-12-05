@@ -246,7 +246,7 @@ pub fn ui(f: impl FnOnce(Pin<&mut qobject::Backend>) + Send + 'static) {
 /// `len`, nothing is written and the caller asks again with a bigger buffer.
 #[unsafe(no_mangle)]
 extern "C" fn lootingglass_user_agent(buf: *mut u8, len: usize) -> usize {
-    let agent = config().user_agent();
+    let agent = Config::current().user_agent();
     let needed = agent.len() + 1;
     if !buf.is_null() && needed <= len {
         // SAFETY: the caller passes a writable buffer of `len` bytes, and `needed <= len`.
@@ -306,14 +306,14 @@ impl cxx_qt::Initialize for qobject::Backend {
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));
         // Set right away rather than queued, so the windows open in their colours.
-        config_values(&config())(self.as_mut());
+        config_values(&Config::current())(self.as_mut());
         crate::start_background();
     }
 }
 
 impl qobject::Backend {
     fn config_json(&self) -> QString {
-        q(serde_json::to_string(&config()).unwrap_or_default())
+        q(serde_json::to_string(&*Config::current()).unwrap_or_default())
     }
 
     fn config_path(&self) -> QString {
@@ -322,26 +322,7 @@ impl qobject::Backend {
 
     /// Returns an empty string on success, otherwise an error message.
     fn save_config(self: Pin<&mut Self>, json: &QString) -> QString {
-        let res = serde_json::from_str::<Config>(&json.to_string())
-            .map_err(anyhow::Error::from)
-            .and_then(|mut c| {
-                // Under the lock, so a move or a game switch made meanwhile can't be lost
-                // between reading the live config and replacing it.
-                let previous = {
-                    let mut live = crate::CONFIG.lock().unwrap();
-                    c.keep_unedited(&live);
-                    c.chat.assign_ids();
-                    std::mem::replace(&mut *live, c.clone())
-                };
-                // The player pressed Save and waits for the answer, so this one is saved here. A
-                // failed save puts the settings back: they'd otherwise be in use, unsaved and
-                // half applied.
-                if let Err(e) = Config::save_current(config) {
-                    *crate::CONFIG.lock().unwrap() = previous;
-                    return Err(e);
-                }
-                Ok(c)
-            });
+        let res = serde_json::from_str::<Config>(&json.to_string()).map_err(anyhow::Error::from).and_then(Config::save_edited);
         match res {
             Ok(c) => {
                 let game = c.game;
@@ -410,7 +391,7 @@ impl qobject::Backend {
     }
 
     fn refresh_leagues(&self) {
-        let ua = config().user_agent();
+        let ua = Config::current().user_agent();
         rt().spawn(async move {
             let mut map = serde_json::Map::new();
             for g in Game::ALL {
@@ -512,7 +493,11 @@ impl qobject::Backend {
     }
 
     fn mark_map_mod(&self, mod_template: &QString, level: &QString) {
-        send_event(Event::MarkMapMod(mod_template.to_string(), level.to_string()));
+        // From QML: a panic in an invokable would take the whole app down.
+        match level.to_string().parse() {
+            Ok(level) => send_event(Event::MarkMapMod(mod_template.to_string(), level)),
+            Err(e) => log::error!("map mark from the overlay: {e}"),
+        }
     }
 
     fn copy_stash_search(&self, game: i32, deadly: &QString) {

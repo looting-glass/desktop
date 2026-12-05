@@ -28,6 +28,7 @@ mod platform;
 mod pseudo;
 mod ratelimit;
 mod renderer;
+mod shared;
 mod shortcut_list;
 mod stash_search;
 mod suggest;
@@ -39,7 +40,7 @@ use bridge::{apply_config, q, ui};
 use config::{Config, Game};
 use generation::Generation;
 use overlay_view::OverlayView;
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,8 +63,8 @@ pub enum Event {
     HideOverlay,
     /// Open the hovered item's wiki/poedb page.
     OpenItemInfo,
-    /// Mark a map mod template "deadly", "annoying" or "" (clear), from the overlay.
-    MarkMapMod(String, String),
+    /// Mark a map mod template, from the overlay.
+    MarkMapMod(String, mapcheck::MarkLevel),
     /// Send the chat command with this shortcut id to the game (`chat.rs`).
     Chat(String),
     /// Paste the stash search from the deadly marks into the game's open search box.
@@ -73,16 +74,6 @@ pub enum Event {
     Quit,
 }
 
-pub static CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| {
-    let mut c = Config::load();
-    // Dev aid: LOOTINGGLASS_GAME=poe1|poe2 overrides the game for this run (e.g. for screenshots).
-    match std::env::var("LOOTINGGLASS_GAME").as_deref() {
-        Ok("poe1") => c.game = Game::Poe1,
-        Ok("poe2") => c.game = Game::Poe2,
-        _ => {}
-    }
-    Mutex::new(c)
-});
 /// Whether this run keeps the desktop's colours (`theme::Theme::follows_desktop`), and the style
 /// that goes with them. Both are set before the first window opens, so they hold until the app
 /// restarts.
@@ -104,10 +95,6 @@ fn replace_task(slot: &Mutex<Option<tokio::task::AbortHandle>>, task: Option<tok
     if let Some(old) = std::mem::replace(&mut *slot.lock().unwrap(), task) {
         old.abort();
     }
-}
-
-pub fn config() -> Config {
-    CONFIG.lock().unwrap().clone()
 }
 
 pub fn rt() -> &'static tokio::runtime::Runtime {
@@ -149,7 +136,7 @@ pub fn start_background() {
         platform::init().await;
         let desktop = q(serde_json::to_string(&platform::desktop_info().await).unwrap_or_default());
         ui(move |b| b.set_desktop_info(desktop));
-        platform::spawn_tray(config().game).await;
+        platform::spawn_tray(Config::current().game).await;
         if let Some(problem) = Config::take_load_problem()
             && !platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
         {
@@ -206,7 +193,7 @@ async fn handle(ev: Event) {
             Err(e) => log::error!("bad spec from overlay: {e}"),
         },
         Event::ToggleGame => {
-            set_game(config().game.other()).await;
+            set_game(Config::current().game.other()).await;
         }
         Event::SetGame(g) => {
             set_game(g).await;
@@ -253,7 +240,7 @@ async fn handle(ev: Event) {
             platform::focus_game().await;
         }
         Event::OpenItemInfo => open_item_info().await,
-        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, &level).await,
+        Event::MarkMapMod(template, level) => map_check_ui::mark(&template, level).await,
         Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,
         Event::Chat(id) => chat_command(&id).await,
         Event::PasteStashSearch => paste_stash_search().await,
@@ -261,10 +248,10 @@ async fn handle(ev: Event) {
     }
 }
 
-async fn set_game(g: Game) -> Config {
+async fn set_game(g: Game) -> Arc<Config> {
     let cfg = Config::update(|c| c.game = g).await.unwrap_or_else(|e| {
         log::error!("saving config: {e:#}");
-        config()
+        Config::current()
     });
     apply_config(&cfg);
     platform::set_tray_game(g).await;
@@ -305,7 +292,7 @@ impl Drop for Copying {
 
 /// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
 async fn chat_command(id: &str) {
-    let cfg = config();
+    let cfg = Config::current();
     let sent = platform::paste_into_game(|window| async move {
         // Whether the command is the game's: the game in front, or else the configured one.
         let game = detect::from_window(&window).unwrap_or(cfg.game);
@@ -320,10 +307,10 @@ async fn chat_command(id: &str) {
 /// Hotkey: paste the stash search from the deadly marks of the game in front (or else the
 /// configured one) into its open search box, one paste for one press.
 async fn paste_stash_search() {
-    let cfg = config();
+    let cfg = Config::current();
     let pasted = platform::paste_into_game(|window| async move {
         let game = detect::from_window(&window).unwrap_or(cfg.game);
-        stash_search::paste(&map_check_ui::stash_search_for(game).await?)
+        stash_search::paste(&map_check_ui::stash_search_for(game, &cfg).await?)
     });
     if let Err(e) = pasted.await {
         log::warn!("stash search: {e:#}");
@@ -353,8 +340,8 @@ async fn item_info_url(item: &item::Item, cfg: &Config) -> String {
 
 /// Switch to the game the window or the item names, when that isn't the current one, and return
 /// the config to check with. Otherwise the game picked in Settings (or the tray) stays.
-async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Config {
-    let cfg = config();
+async fn follow_game(window: Option<&platform::GameWindow>, item: &item::Item) -> Arc<Config> {
+    let cfg = Config::current();
     log::debug!("game window {window:?}, item class {:?}", item.class);
     match detect::switch_to(window, item, cfg.game) {
         Some(game) => {
@@ -403,7 +390,7 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
 
 /// The poe.ninja average and, next to it, what people ask on the trade site's bulk exchange right
 /// now, each shown as it arrives, unless another item was checked meanwhile (`item_gen`).
-async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_gen: u64) {
+async fn show_market_prices(name: String, stack: Option<u32>, cfg: Arc<Config>, item_gen: u64) {
     let (game, league, ua) = (cfg.game, cfg.league(), cfg.user_agent());
     let still_shown = move || ITEMS.is_current(item_gen);
     let ninja = async {
@@ -435,7 +422,7 @@ async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_
 async fn run_search(spec: trade::Spec) {
     let generation = SEARCHES.next();
     overlay::update(OverlayView::start_search);
-    let cfg = config();
+    let cfg = Config::current();
     let task = tokio::spawn({
         let (spec, cfg) = (spec.clone(), cfg.clone());
         async move { trade::search(&spec, &cfg).await }
@@ -583,7 +570,7 @@ fn main() {
     }
     cxx_qt::init_crate!(cxx_qt_lib);
     cxx_qt::init_qml_module!("dev.lootingglass");
-    let desktop_colors = *DESKTOP_COLORS.get_or_init(|| theme::Theme::from_config(&config().appearance).follows_desktop());
+    let desktop_colors = *DESKTOP_COLORS.get_or_init(|| theme::Theme::from_config(&Config::current().appearance).follows_desktop());
     // QT_QUICK_CONTROLS_STYLE beats our choice; LOOTINGGLASS_FUSION previews Fusion with any theme.
     let forced = std::env::var("QT_QUICK_CONTROLS_STYLE")
         .ok()

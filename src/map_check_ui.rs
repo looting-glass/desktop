@@ -7,7 +7,8 @@ use crate::config::{Config, Game, MapMarks};
 use crate::generation::Generation;
 use crate::item::{self, Item};
 use crate::stash_search::{self, HOW_TO, StashSearch};
-use crate::{mapcheck, overlay, trade};
+use crate::mapcheck::{self, MarkLevel};
+use crate::{overlay, trade};
 use anyhow::Result;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -91,13 +92,12 @@ async fn fill_in_search(item: Item, marks: MapMarks, game: Game, ua: String, gen
     });
 }
 
-/// Mark a mod of the shown map "deadly", "annoying" or "" (clear), in the shown map's game, and
-/// show the map again with it.
-pub async fn mark(template: &str, level: &str) {
+/// Mark a mod of the shown map, in the shown map's game, and show the map again with it.
+pub async fn mark(template: &str, level: MarkLevel) {
     let Some((game, text)) = SHOWN.lock().unwrap().clone() else { return };
     let cfg = Config::update(|c| mapcheck::mark(&mut c.game_cfg_mut(game).map_check, template, level)).await.unwrap_or_else(|e| {
         log::error!("saving the mark: {e:#}");
-        crate::config()
+        Config::current()
     });
     if let Some(item) = item::parse(&text) {
         let json = show_for(game, &item, &text, &cfg);
@@ -105,15 +105,14 @@ pub async fn mark(template: &str, level: &str) {
     }
 }
 
-/// The stash search excluding the deadly mods marked for `game`, for the paste shortcut.
-pub async fn stash_search_for(game: Game) -> Result<StashSearch> {
-    let cfg = crate::config();
+/// The stash search excluding the deadly mods marked for `game` in `cfg`, for the paste shortcut.
+pub async fn stash_search_for(game: Game, cfg: &Config) -> Result<StashSearch> {
     build(game, cfg.game_cfg(game).map_check.deadly.clone(), &cfg.user_agent()).await
 }
 
 /// Build the stash search excluding `game`'s `deadly` mods, for Settings → Maps.
 pub async fn send_to_settings(game: Game, deadly: Vec<String>) {
-    let ua = crate::config().user_agent();
+    let ua = Config::current().user_agent();
     let json = q(serde_json::to_string(&SearchView::of(build(game, deadly, &ua).await)).unwrap_or_default());
     ui(move |b| b.stash_search_ready(json));
 }
