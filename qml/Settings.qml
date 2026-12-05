@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import dev.lootingglass
+import "json.js" as Json
 
 // Settings window: category sidebar (like KDE System Settings) + one short form per page.
 ApplicationWindow {
@@ -20,9 +21,9 @@ ApplicationWindow {
     FirstFrameMark { window: win; mark: "settings" }
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined
-    readonly property var shortcutList: {
-        try { return Backend.shortcuts ? JSON.parse(Backend.shortcuts) : null } catch (e) { return null }
-    }
+    readonly property var shortcutList: Json.parse(Backend.shortcuts, null, "shortcuts")
+    // The saved config (`Config` as JSON), or the one loaded last should it be unreadable.
+    function savedConfig() { return Json.parse(Backend.configJson(), cfg, "config") }
 
     // Shortcut keys changed on the Shortcuts page, until Save; Close discards the recorded ones.
     ShortcutEdits {
@@ -39,7 +40,7 @@ ApplicationWindow {
     }
 
     function load() {
-        cfg = JSON.parse(Backend.configJson())
+        cfg = savedConfig()
         gamePage.load(cfg)
         mapsPage.load(cfg)
         tradePage.load(cfg)
@@ -56,21 +57,23 @@ ApplicationWindow {
         target: Backend
         function onGameLabelChanged() {
             if (win.visible)
-                gamePage.followGame(JSON.parse(Backend.configJson()).game === "poe2")
+                gamePage.followGame(savedConfig().game === "poe2")
         }
         function onShortcutCheckChanged() {
-            try {
-                const c = JSON.parse(Backend.shortcutCheck)
-                if (c.refused !== "")
-                    Backend.shortcutError = c.refused
-                else
-                    shortcutEdits.stage(c.id, c.key, c.keys, c.conflict)
-            } catch (e) {
-                console.warn("shortcut check:", e)
-            }
+            const c = Json.parse(Backend.shortcutCheck, null, "shortcut check")
+            if (c === null)
+                return
+            if (c.refused !== "")
+                Backend.shortcutError = c.refused
+            else
+                shortcutEdits.stage(c.id, c.key, c.keys, c.conflict)
         }
         // The search Copy stash search asked for.
-        function onStashSearchReady(json) { mapsPage.showStashSearch(JSON.parse(json)) }
+        function onStashSearchReady(json) {
+            const search = Json.parse(json, null, "stash search")
+            if (search !== null)
+                mapsPage.showStashSearch(search)
+        }
     }
 
     function save() {
@@ -94,7 +97,7 @@ ApplicationWindow {
             // Kept when the save fails, so typed keys aren't lost to an error.
             shortcutEdits.discardTyped()
             // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
-            cfg.chat = JSON.parse(Backend.configJson()).chat
+            cfg.chat = savedConfig().chat
             shortcutsPage.commands = cfg.chat.commands
         }
         // After the config, so a chat command added here is known by its id.
@@ -266,9 +269,7 @@ ApplicationWindow {
 
                     GamePage {
                         id: gamePage
-                        leagues: {
-                            try { return JSON.parse(Backend.leagues || "{}") } catch (e) { return {} }
-                        }
+                        leagues: Json.parse(Backend.leagues, {}, "leagues")
                     }
                     TradePage { id: tradePage }
                     AppearancePage {
@@ -281,9 +282,7 @@ ApplicationWindow {
                         appTheme: theme
                         edits: shortcutEdits
                         shortcutList: win.shortcutList
-                        desktop: {
-                            try { return Backend.desktopInfo ? JSON.parse(Backend.desktopInfo) : null } catch (e) { return null }
-                        }
+                        desktop: Json.parse(Backend.desktopInfo, null, "desktop")
                         error: Backend.shortcutError
                         onUseFile: path => Backend.useShortcutFile(path)
                         onChangeShortcutsClicked: Backend.configureShortcuts()

@@ -1,5 +1,6 @@
 import QtQuick
 import dev.lootingglass
+import "json.js" as Json
 
 // A window's colours for the theme chosen under Settings → Appearance (Backend.themeLooks): the
 // palette, the faded text colours, the selection bar and the signal colours, for the system's
@@ -16,7 +17,10 @@ QtObject {
         ? desktop.window.hslLightness < 0.5
         : Qt.styleHints.colorScheme === Qt.ColorScheme.Dark
 
-    readonly property var looks: JSON.parse(Backend.themeLooks)
+    readonly property var looks: Json.parse(Backend.themeLooks, { light: unreadable, dark: unreadable }, "theme")
+    // For looks that can't be read: the desktop's palette, faded text, and Breeze's signal colours,
+    // so every text stays readable.
+    readonly property var unreadable: ({ secondaryText: 0.7, faintText: 0.5, danger: "#da4453", caution: "#f67400", positive: "#27ae60" })
     readonly property var look: dark ? looks.dark : looks.light
     readonly property var palette: look.palette
 
