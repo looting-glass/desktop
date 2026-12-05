@@ -49,6 +49,9 @@ ApplicationWindow {
     function ownCommands() { chatRev; return cfg && cfg.chat ? cfg.chat.commands : [] }
     function addOwnCommand() { cfg.chat.commands.push({ id: "", line: "" }); chatRev++ }
     function removeOwnCommand(i) { cfg.chat.commands.splice(i, 1); chatRev++ }
+    // Into `cfg` itself: a Repeater's `modelData` is a copy of the array's element, so editing it
+    // left the line empty, and Save dropped the command.
+    function setOwnCommandLine(i, line) { cfg.chat.commands[i].line = line }
     readonly property var infoSites: ["poedb", "wiki"]
 
     function leaguesFor(key) {
@@ -548,7 +551,7 @@ ApplicationWindow {
                                                     text: own.modelData.line
                                                     placeholderText: "/afk back in 5"
                                                     font.family: "monospace"
-                                                    onTextEdited: own.modelData.line = text
+                                                    onTextEdited: win.setOwnCommandLine(own.index, text)
                                                     Layout.fillWidth: true
                                                 }
                                                 BoundKeys {
