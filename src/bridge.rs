@@ -229,7 +229,7 @@ static UI: OnceLock<Mutex<cxx_qt::CxxQtThread<qobject::Backend>>> = OnceLock::ne
 pub fn ui(f: impl FnOnce(Pin<&mut qobject::Backend>) + Send + 'static) {
     if let Some(t) = UI.get() {
         let f: UiFn = Box::new(f);
-        let _ = t.lock().unwrap().queue(move |b| f(b));
+        let _ = t.lock().unwrap().queue(f);
     }
 }
 

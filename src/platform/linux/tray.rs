@@ -26,10 +26,9 @@ fn decode(bytes: &[u8]) -> Option<ksni::Icon> {
     if info.color_type != png::ColorType::Rgba {
         return None;
     }
-    let data = buf[..info.buffer_size()]
-        .chunks_exact(4)
-        .flat_map(|p| [p[3], p[0], p[1], p[2]])
-        .collect();
+    // RGBA as PNG has it, ARGB as the tray protocol takes it.
+    let (pixels, _) = buf[..info.buffer_size()].as_chunks::<4>();
+    let data = pixels.iter().flat_map(|&[r, g, b, a]| [a, r, g, b]).collect();
     Some(ksni::Icon { width: info.width as i32, height: info.height as i32, data })
 }
 
