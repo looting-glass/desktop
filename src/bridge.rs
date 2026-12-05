@@ -164,6 +164,7 @@ pub mod qobject {
 }
 
 use crate::config::{Config, Game};
+use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
 use crate::trade::CorruptedSearch;
 use crate::{Event, config, placement, rt, send_event};
@@ -329,7 +330,7 @@ impl qobject::Backend {
                 send_event(Event::SetGame(game));
                 // Listed again once they're registered, so a changed chat command shows its keys.
                 rt().spawn(async {
-                    crate::platform::reload_shortcuts().await;
+                    Desktop::reload_shortcuts().await;
                     refresh_shortcuts().await;
                 });
                 QString::default()
@@ -352,7 +353,7 @@ impl qobject::Backend {
     }
 
     fn configure_shortcuts(&self) {
-        rt().spawn(crate::platform::configure_shortcuts());
+        rt().spawn(Desktop::configure_shortcuts());
     }
 
     fn refresh_shortcuts(&self) {
@@ -368,26 +369,26 @@ impl qobject::Backend {
                 return;
             }
         };
-        shortcut_task(async move { crate::platform::set_shortcuts(&keys).await });
+        shortcut_task(async move { Desktop::set_shortcuts(&keys).await });
     }
 
     fn use_shortcut_file(&self, path: &QString) {
         let path = path.to_string();
-        shortcut_task(async move { crate::platform::use_shortcut_file(&path).await });
+        shortcut_task(async move { Desktop::use_shortcut_file(&path).await });
     }
 
     /// Text and conflicts for a recorded key combination; the answer arrives as `shortcut_check`.
     fn check_shortcut(&self, id: &QString, key: i32) {
         let id = id.to_string();
         rt().spawn(async move {
-            let c = crate::platform::check_shortcut(&id, key).await;
+            let c = Desktop::check_shortcut(&id, key).await;
             let json = q(serde_json::to_string(&c).unwrap_or_default());
             ui(move |b| b.set_shortcut_check(json));
         });
     }
 
     fn block_shortcuts(&self, on: bool) {
-        rt().spawn(crate::platform::block_shortcuts(on));
+        rt().spawn(Desktop::block_shortcuts(on));
     }
 
     fn refresh_leagues(&self) {
@@ -410,7 +411,7 @@ impl qobject::Backend {
 
     fn hide_overlay(self: Pin<&mut Self>) {
         self.set_overlay_visible(false);
-        rt().spawn(crate::platform::focus_game());
+        rt().spawn(Desktop::focus_game());
     }
 
     fn toggle_game(&self) {
@@ -569,7 +570,7 @@ fn shortcut_task(change: impl std::future::Future<Output = anyhow::Result<()>> +
 }
 
 async fn refresh_shortcuts() {
-    let list = crate::platform::shortcut_list().await;
+    let list = Desktop::shortcut_list().await;
     let json = q(serde_json::to_string(&list).unwrap_or_default());
     ui(move |b| b.set_shortcuts(json));
 }

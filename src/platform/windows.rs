@@ -11,13 +11,15 @@
 //! - overlay:   frameless always-on-top Qt::Tool window (cpp/main.cpp); PoE must run in
 //!              windowed fullscreen, exclusive fullscreen can't be overlaid
 
-use super::{Copied, hotkey};
+use super::{Copied, Platform, hotkey};
 use crate::Event;
 use crate::config::{Config, Game};
+use crate::game_paste::Paste;
 use crate::platform::GameWindow;
 use crate::shortcut_list::Scope;
 use anyhow::{Result, bail};
 use std::ffi::{CString, c_char};
+use std::future::Future;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -49,7 +51,159 @@ const WM_RELOAD: u32 = WM_APP + 1;
 
 static HOTKEY_THREAD: OnceLock<u32> = OnceLock::new();
 
-pub async fn init() {}
+/// This build's desktop (`Platform`), on Windows.
+pub struct Windows;
+
+impl Platform for Windows {
+    async fn init() {}
+
+    async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
+        // SAFETY (the thread's body): `msg` is a plain struct, valid zeroed, that this thread owns
+        // and the message calls only write into; the other calls take only handles Windows gave
+        // us, or nothing.
+        std::thread::Builder::new().name("hotkeys".into()).spawn(move || unsafe {
+            let mut msg: MSG = std::mem::zeroed();
+            // Create this thread's message queue before anyone posts WM_RELOAD to it.
+            PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
+            let _ = HOTKEY_THREAD.set(GetCurrentThreadId());
+            // SAFETY: `on_foreground` matches WINEVENTPROC and lives as long as the
+            // program; out of context, its calls come through this thread's message loop below.
+            let hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, std::ptr::null_mut(), Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
+            if hook.is_null() {
+                // Without word of the window in front, the game's hotkeys stay registered all along.
+                log::warn!("can't follow the window in front, so the game's hotkeys work everywhere");
+            } else {
+                GAME_IN_FRONT.store(game_or_ours(GetForegroundWindow()), Ordering::SeqCst);
+            }
+            let mut events = register_all(0);
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                match msg.message {
+                    WM_HOTKEY => {
+                        if let Some(ev) = events.get(msg.wParam) {
+                            if let Err(e) = tx.try_send(ev.clone()) {
+                                log::warn!("hotkey dropped: {e}");
+                            }
+                        }
+                    }
+                    WM_RELOAD => events = register_all(events.len()),
+                    _ => {}
+                }
+            }
+        })?;
+        Ok(())
+    }
+
+    /// Windows always works the same way: the app registers its own hotkeys and drives the game
+    /// through the Win32 API.
+    async fn desktop_info() -> super::DesktopInfo {
+        let providers = [("Shortcuts", "Windows hotkeys"), ("Copy", "SendInput"), ("Focus", "Win32")];
+        super::DesktopInfo::new("Windows", &providers, Vec::new())
+    }
+
+    /// Windows hotkeys are edited as text in the settings window (`[shortcuts]` in the config).
+    async fn shortcut_list() -> super::ShortcutList {
+        let cfg = Config::current();
+        let rows = super::shortcut_rows(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
+        super::ShortcutList {
+            editable_here: true,
+            game_only: true,
+            bind_help: super::BindHelp {
+                text: "Examples: Ctrl+D, Ctrl+Shift+F7, Alt+W. Leave empty to unassign.".into(),
+                ..Default::default()
+            },
+            rows,
+            ..Default::default()
+        }
+    }
+
+    async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
+        super::ShortcutCheck { id: id.into(), key, ..Default::default() }
+    }
+
+    async fn set_shortcuts(_keys: &[(String, i32)]) -> anyhow::Result<()> {
+        anyhow::bail!("Windows hotkeys are set in the settings fields")
+    }
+
+    async fn use_shortcut_file(_path: &str) -> anyhow::Result<()> {
+        anyhow::bail!("Windows hotkeys are kept in Looting Glass's own config")
+    }
+
+    async fn block_shortcuts(_on: bool) {}
+
+    /// Hotkeys are edited directly in the settings window on Windows.
+    async fn configure_shortcuts() {}
+
+    async fn reload_shortcuts() {
+        if let Some(&tid) = HOTKEY_THREAD.get() {
+            // SAFETY: posts a message with no pointers to our own hotkey thread, which handles it.
+            unsafe { PostThreadMessageW(tid, WM_RELOAD, 0, 0) };
+        }
+    }
+
+    /// Windows registers its own hotkeys, so there's no `lootingglass trigger` to hand them over.
+    fn trigger(_id: &str) -> Result<()> {
+        bail!("On Windows, set hotkeys in Looting Glass's Settings → Shortcuts instead.")
+    }
+
+    /// A toast from the tray icon. Windows only tells us that *a* message was clicked, so a click
+    /// sends the latest message's `on_click`.
+    async fn notify(summary: &str, body: &str, on_click: Option<Event>) -> bool {
+        let (Ok(title), Ok(body)) = (CString::new(summary), CString::new(body)) else {
+            log::warn!("notification text contains a NUL byte: {summary:?}");
+            return false;
+        };
+        let action = on_click.as_ref().and_then(tray_action).unwrap_or(NO_TRAY_ACTION);
+        // SAFETY: both strings are NUL-terminated and live through the call; C++ copies them.
+        unsafe { lootingglass_tray_notify(title.as_ptr(), body.as_ptr(), action) }
+    }
+
+    async fn copy_item() -> Result<Copied> {
+        // Clear first so a missed keystroke can't silently return the previous item.
+        tokio::task::spawn_blocking(clear_clipboard).await?;
+        let window = focus_game_window();
+        tokio::time::sleep(FOCUS_WAIT).await;
+        tokio::task::spawn_blocking(send_copy).await??;
+        for _ in 0..30 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            if let Some(now) = tokio::task::spawn_blocking(read_clipboard).await? {
+                if !now.trim().is_empty() {
+                    return Ok(Copied { text: now.replace("\r\n", "\n"), window });
+                }
+            }
+        }
+        bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
+    }
+
+    /// The keys are pressed one at a time, once the game is in front.
+    async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
+    where
+        F: Future<Output = Result<Paste>>,
+    {
+        // The game's window once it has come to the front, or None.
+        let focus = || async {
+            let window = focus_game_window()?;
+            tokio::time::sleep(FOCUS_WAIT).await;
+            game_in_front().then_some(window)
+        };
+        super::paste::focused_paste(focus, paste_for, |Paste { text, steps }| {
+            super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
+        })
+        .await
+    }
+
+    async fn focus_game() {
+        focus_game_window();
+    }
+
+    async fn spawn_tray(_game: Game) {}
+
+    /// The tray menu reads the current game when it opens, nothing to push.
+    async fn set_tray_game(_game: Game) {}
+
+    async fn set_tray_update(version: Option<String>) {
+        *TRAY_UPDATE.lock().unwrap() = version;
+    }
+}
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -95,39 +249,6 @@ fn register_all(previous: usize) -> Vec<Event> {
     events
 }
 
-pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
-    std::thread::Builder::new().name("hotkeys".into()).spawn(move || unsafe {
-        let mut msg: MSG = std::mem::zeroed();
-        // Create this thread's message queue before anyone posts WM_RELOAD to it.
-        PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
-        let _ = HOTKEY_THREAD.set(GetCurrentThreadId());
-        // SAFETY (this block): `on_foreground` matches WINEVENTPROC and lives as long as the
-        // program; out of context, its calls come through this thread's message loop below.
-        let hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, std::ptr::null_mut(), Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
-        if hook.is_null() {
-            // Without word of the window in front, the game's hotkeys stay registered all along.
-            log::warn!("can't follow the window in front, so the game's hotkeys work everywhere");
-        } else {
-            GAME_IN_FRONT.store(game_or_ours(GetForegroundWindow()), Ordering::SeqCst);
-        }
-        let mut events = register_all(0);
-        while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-            match msg.message {
-                WM_HOTKEY => {
-                    if let Some(ev) = events.get(msg.wParam) {
-                        if let Err(e) = tx.try_send(ev.clone()) {
-                            log::warn!("hotkey dropped: {e}");
-                        }
-                    }
-                }
-                WM_RELOAD => events = register_all(events.len()),
-                _ => {}
-            }
-        }
-    })?;
-    Ok(())
-}
-
 /// A window came to the front: re-register the hotkeys when that changes whether the game is in
 /// front.
 unsafe extern "system" fn on_foreground(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, _object: i32, _child: i32, _thread: u32, _time: u32) {
@@ -152,75 +273,12 @@ fn game_or_ours(hwnd: HWND) -> bool {
     window_class(hwnd) == GAME_CLASS || process == unsafe { GetCurrentProcessId() }
 }
 
-pub async fn reload_shortcuts() {
-    if let Some(&tid) = HOTKEY_THREAD.get() {
-        unsafe { PostThreadMessageW(tid, WM_RELOAD, 0, 0) };
-    }
-}
-
-/// Windows registers its own hotkeys, so there's no `lootingglass trigger` to hand them over.
-pub fn trigger(_id: &str) -> Result<()> {
-    bail!("On Windows, set hotkeys in Looting Glass's Settings → Shortcuts instead.")
-}
-
-/// Windows always works the same way: the app registers its own hotkeys and drives the game
-/// through the Win32 API.
-pub async fn desktop_info() -> super::DesktopInfo {
-    let providers = [("Shortcuts", "Windows hotkeys"), ("Copy", "SendInput"), ("Focus", "Win32")];
-    super::DesktopInfo::new("Windows", &providers, Vec::new())
-}
-
-/// Windows hotkeys are edited as text in the settings window (`[shortcuts]` in the config).
-pub async fn shortcut_list() -> super::ShortcutList {
-    let cfg = Config::current();
-    let rows = super::shortcut_rows(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
-    super::ShortcutList {
-        editable_here: true,
-        game_only: true,
-        bind_help: super::BindHelp {
-            text: "Examples: Ctrl+D, Ctrl+Shift+F7, Alt+W. Leave empty to unassign.".into(),
-            ..Default::default()
-        },
-        rows,
-        ..Default::default()
-    }
-}
-
-pub async fn set_shortcuts(_keys: &[(String, i32)]) -> anyhow::Result<()> {
-    anyhow::bail!("Windows hotkeys are set in the settings fields")
-}
-
-pub async fn use_shortcut_file(_path: &str) -> anyhow::Result<()> {
-    anyhow::bail!("Windows hotkeys are kept in Looting Glass's own config")
-}
-
-pub async fn block_shortcuts(_on: bool) {}
-
 unsafe extern "C" {
     /// Shows a tray balloon, which Windows 10 and 11 turn into a toast (cpp/main.cpp). `action` is
     /// sent back through `lootingglass_tray_action` when it's clicked, or `NO_TRAY_ACTION`. False
     /// when there's no system tray.
     fn lootingglass_tray_notify(title: *const c_char, body: *const c_char, action: i32) -> bool;
 }
-
-/// A toast from the tray icon. Windows only tells us that *a* message was clicked, so a click
-/// sends the latest message's `on_click`.
-pub async fn notify(summary: &str, body: &str, on_click: Option<Event>) -> bool {
-    let (Ok(title), Ok(body)) = (CString::new(summary), CString::new(body)) else {
-        log::warn!("notification text contains a NUL byte: {summary:?}");
-        return false;
-    };
-    let action = on_click.as_ref().and_then(tray_action).unwrap_or(NO_TRAY_ACTION);
-    // SAFETY: both strings are NUL-terminated and live through the call; C++ copies them.
-    unsafe { lootingglass_tray_notify(title.as_ptr(), body.as_ptr(), action) }
-}
-
-pub async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
-    super::ShortcutCheck { id: id.into(), key, ..Default::default() }
-}
-
-/// Hotkeys are edited directly in the settings window on Windows.
-pub async fn configure_shortcuts() {}
 
 // ── Sending keys: copying the item, pasting ──────────────────────────────────
 
@@ -262,25 +320,6 @@ fn step_inputs(step: &crate::game_paste::Step) -> Vec<INPUT> {
         Step::SelectAll => ctrl_chord(VK_A).to_vec(),
         Step::Paste => ctrl_chord(VK_V).to_vec(),
     }
-}
-
-/// Focus the game and paste it what `paste_for` gives for its window (`game_paste`), pressing the
-/// keys one at a time, then put the player's own clipboard text back. Nothing is sent unless the
-/// game is in front: the keys would go to whatever is, sending a message or replacing text there.
-pub async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
-where
-    F: std::future::Future<Output = Result<crate::game_paste::Paste>>,
-{
-    // The game's window once it has come to the front, or None.
-    let focus = || async {
-        let window = focus_game_window()?;
-        tokio::time::sleep(FOCUS_WAIT).await;
-        game_in_front().then_some(window)
-    };
-    super::paste::focused_paste(focus, paste_for, |crate::game_paste::Paste { text, steps }| {
-        super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
-    })
-    .await
 }
 
 /// The Win32 clipboard, for pasting into the game.
@@ -392,29 +431,6 @@ fn read_clipboard() -> Option<String> {
     .flatten()
 }
 
-/// Make the game copy the hovered item; return the clipboard text and the game's window.
-pub async fn copy_item() -> Result<Copied> {
-    // Clear first so a missed keystroke can't silently return the previous item.
-    tokio::task::spawn_blocking(clear_clipboard).await?;
-    let window = focus_game_window();
-    tokio::time::sleep(FOCUS_WAIT).await;
-    tokio::task::spawn_blocking(send_copy).await??;
-    for _ in 0..30 {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        if let Some(now) = tokio::task::spawn_blocking(read_clipboard).await? {
-            if !now.trim().is_empty() {
-                return Ok(Copied { text: now.replace("\r\n", "\n"), window });
-            }
-        }
-    }
-    bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
-}
-
-/// Return keyboard focus to the game after the overlay closes.
-pub async fn focus_game() {
-    focus_game_window();
-}
-
 /// Give the game window the focus and return it, or `None` when the game isn't running.
 fn focus_game_window() -> Option<GameWindow> {
     let Some(hwnd) = game_window() else {
@@ -467,17 +483,8 @@ fn utf16_text(copy: impl FnOnce(*mut u16, i32) -> i32) -> String {
 
 // ── Tray (QSystemTrayIcon in cpp/main.cpp) ───────────────────────────────────
 
-pub async fn spawn_tray(_game: Game) {}
-
-/// The tray menu reads the current game when it opens, nothing to push.
-pub async fn set_tray_game(_game: Game) {}
-
 /// Newer version for the tray menu, read by `lootingglass_tray_update` when the menu opens.
 static TRAY_UPDATE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-
-pub async fn set_tray_update(version: Option<String>) {
-    *TRAY_UPDATE.lock().unwrap() = version;
-}
 
 /// Copies the newer version (NUL-terminated UTF-8) into `buf`; returns 0 when there is none.
 #[unsafe(no_mangle)]

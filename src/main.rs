@@ -41,6 +41,7 @@ use bridge::{apply_config, q, ui};
 use config::{Config, Game};
 use generation::Generation;
 use overlay_view::OverlayView;
+use platform::{Desktop, Platform};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -134,12 +135,12 @@ pub fn start_background() {
     });
     ratelimit::on_warning(|text| ui(move |b| b.set_rate_warning(q(text))));
     rt().spawn(async move {
-        platform::init().await;
-        let desktop = q(serde_json::to_string(&platform::desktop_info().await).unwrap_or_default());
+        Desktop::init().await;
+        let desktop = q(serde_json::to_string(&Desktop::desktop_info().await).unwrap_or_default());
         ui(move |b| b.set_desktop_info(desktop));
-        platform::spawn_tray(Config::current().game).await;
+        Desktop::spawn_tray(Config::current().game).await;
         if let Some(problem) = Config::take_load_problem()
-            && !platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
+            && !Desktop::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
         {
             // No notification service: the overlay says it instead.
             show_error(problem);
@@ -159,7 +160,7 @@ pub fn start_background() {
             }
         } else {
             tokio::spawn(async move {
-                if let Err(e) = platform::run_shortcuts(tx).await {
+                if let Err(e) = Desktop::run_shortcuts(tx).await {
                     log::error!("{e:#}");
                     show_error(format!("Global shortcuts unavailable: {e:#}"));
                 }
@@ -207,10 +208,10 @@ async fn handle(ev: Event) {
             let v = env!("CARGO_PKG_VERSION");
             let shown = match update::check().await {
                 update::Checked::UpToDate => {
-                    platform::notify("Looting Glass is up to date", &format!("You have the latest version, {v}."), None).await
+                    Desktop::notify("Looting Glass is up to date", &format!("You have the latest version, {v}."), None).await
                 }
                 update::Checked::NotReady(new) => {
-                    platform::notify(
+                    Desktop::notify(
                         &format!("Looting Glass {new} is on its way"),
                         &format!("You have {v}. Its downloads aren't ready yet; try again in a few minutes."),
                         None,
@@ -218,7 +219,7 @@ async fn handle(ev: Event) {
                     .await
                 }
                 update::Checked::Available(new) => {
-                    platform::notify(
+                    Desktop::notify(
                         &format!("Looting Glass {new} is available"),
                         &format!("You have {v}. Click to see what's new and install it."),
                         Some(Event::OpenAbout),
@@ -226,7 +227,7 @@ async fn handle(ev: Event) {
                     .await
                 }
                 update::Checked::Failed(e) => {
-                    platform::notify("Couldn't check for updates", &e, Some(Event::OpenAbout)).await
+                    Desktop::notify("Couldn't check for updates", &e, Some(Event::OpenAbout)).await
                 }
             };
             if !shown {
@@ -238,7 +239,7 @@ async fn handle(ev: Event) {
         Event::CheckText(text) => check_text(text, None).await,
         Event::HideOverlay => {
             ui(|b| b.set_overlay_visible(false));
-            platform::focus_game().await;
+            Desktop::focus_game().await;
         }
         Event::OpenItemInfo => open_item_info().await,
         Event::MarkMapMod(template, level) => map_check_ui::mark(&template, level).await,
@@ -255,7 +256,7 @@ async fn set_game(g: Game) -> Arc<Config> {
         Config::current()
     });
     apply_config(&cfg);
-    platform::set_tray_game(g).await;
+    Desktop::set_tray_game(g).await;
     cfg
 }
 
@@ -265,7 +266,7 @@ async fn price_check() {
     let copying = Copying::start();
     // Long enough for the compositor to take the keyboard from the overlay (a frame or two).
     tokio::time::sleep(Duration::from_millis(80)).await;
-    let copied = platform::copy_item().await;
+    let copied = Desktop::copy_item().await;
     drop(copying);
     let copied = match copied {
         Ok(c) => c,
@@ -294,14 +295,14 @@ impl Drop for Copying {
 /// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
 async fn chat_command(id: &str) {
     let cfg = Config::current();
-    let sent = platform::paste_into_game(|window| async move {
+    let sent = Desktop::paste_into_game(|window| async move {
         // Whether the command is the game's: the game in front, or else the configured one.
         let game = detect::from_window(&window).unwrap_or(cfg.game);
         chat::paste(&chat::line_for(id, game, &cfg.chat.commands)?)
     });
     if let Err(e) = sent.await {
         log::warn!("chat command {id}: {e:#}");
-        platform::notify("Chat command not sent", &format!("{e:#}"), None).await;
+        Desktop::notify("Chat command not sent", &format!("{e:#}"), None).await;
     }
 }
 
@@ -309,19 +310,19 @@ async fn chat_command(id: &str) {
 /// configured one) into its open search box, one paste for one press.
 async fn paste_stash_search() {
     let cfg = Config::current();
-    let pasted = platform::paste_into_game(|window| async move {
+    let pasted = Desktop::paste_into_game(|window| async move {
         let game = detect::from_window(&window).unwrap_or(cfg.game);
         stash_search::paste(&map_check_ui::stash_search_for(game, &cfg).await?)
     });
     if let Err(e) = pasted.await {
         log::warn!("stash search: {e:#}");
-        platform::notify("Stash search not pasted", &format!("{e:#}"), None).await;
+        Desktop::notify("Stash search not pasted", &format!("{e:#}"), None).await;
     }
 }
 
 /// Hotkey: copy the hovered item and open its page on the configured site, without a price check.
 async fn open_item_info() {
-    let copied = match platform::copy_item().await {
+    let copied = match Desktop::copy_item().await {
         Ok(c) => c,
         Err(e) => return show_no_item(format!("{e:#}")),
     };
@@ -559,7 +560,7 @@ fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {
-        if let Err(e) = platform::trigger(&args.next().unwrap_or_default()) {
+        if let Err(e) = Desktop::trigger(&args.next().unwrap_or_default()) {
             eprintln!("{e:#}");
             std::process::exit(1);
         }
