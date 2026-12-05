@@ -103,23 +103,6 @@ pub fn config() -> Config {
     CONFIG.lock().unwrap().clone()
 }
 
-/// Change the live config, then save it, off the async runtime and the Qt thread: saving is file
-/// I/O, and the lock isn't held for it. Saves run one at a time and each writes the config as it is
-/// by its turn, so a later change can't be overwritten by an earlier save. Returns the changed config.
-pub fn update_config(change: impl FnOnce(&mut Config)) -> Config {
-    let cfg = {
-        let mut c = CONFIG.lock().unwrap();
-        change(&mut c);
-        c.clone()
-    };
-    rt().spawn_blocking(|| {
-        if let Err(e) = Config::save_current(config) {
-            log::error!("saving config: {e:#}");
-        }
-    });
-    cfg
-}
-
 pub fn rt() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RT.get_or_init(|| {
@@ -153,8 +136,11 @@ pub fn start_background() {
         let desktop = q(serde_json::to_string(&platform::desktop_info().await).unwrap_or_default());
         ui(move |b| b.set_desktop_info(desktop));
         platform::spawn_tray(config().game).await;
-        if let Some(problem) = config::Config::take_load_problem() {
-            platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await;
+        if let Some(problem) = Config::take_load_problem()
+            && !platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
+        {
+            // No notification service: the overlay says it instead.
+            show_error(problem);
         }
         tokio::spawn(update::run());
         // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
@@ -290,7 +276,10 @@ async fn handle(ev: Event) {
 }
 
 async fn set_game(g: Game) -> Config {
-    let cfg = update_config(|c| c.game = g);
+    let cfg = Config::update(|c| c.game = g).await.unwrap_or_else(|e| {
+        log::error!("saving config: {e:#}");
+        config()
+    });
     apply_config(&cfg);
     platform::set_tray_game(g).await;
     cfg

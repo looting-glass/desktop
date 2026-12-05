@@ -327,14 +327,19 @@ impl qobject::Backend {
             .and_then(|mut c| {
                 // Under the lock, so a move or a game switch made meanwhile can't be lost
                 // between reading the live config and replacing it.
-                {
+                let previous = {
                     let mut live = crate::CONFIG.lock().unwrap();
                     c.keep_unedited(&live);
                     c.chat.assign_ids();
-                    *live = c.clone();
+                    std::mem::replace(&mut *live, c.clone())
+                };
+                // The player pressed Save and waits for the answer, so this one is saved here. A
+                // failed save puts the settings back: they'd otherwise be in use, unsaved and
+                // half applied.
+                if let Err(e) = Config::save_current(config) {
+                    *crate::CONFIG.lock().unwrap() = previous;
+                    return Err(e);
                 }
-                // The player pressed Save and waits for the answer, so this one is saved here.
-                Config::save_current(config)?;
                 Ok(c)
             });
         match res {
@@ -435,10 +440,15 @@ impl qobject::Backend {
     fn save_overlay(&self) {
         let (screen, width, max_height) = (self.overlay_screen().to_string(), *self.overlay_width(), *self.overlay_max_height());
         let (margin_top, margin_side, pinned) = (*self.margin_top(), *self.margin_side(), *self.pinned());
-        crate::update_config(|c| {
-            let o = &mut c.overlay;
-            (o.screen, o.width, o.max_height, o.margin_top, o.margin_side, o.pinned) =
-                (screen, width, max_height, margin_top, margin_side, pinned);
+        rt().spawn(async move {
+            let saved = Config::update(|c| {
+                let o = &mut c.overlay;
+                (o.screen, o.width, o.max_height, o.margin_top, o.margin_side, o.pinned) =
+                    (screen, width, max_height, margin_top, margin_side, pinned);
+            });
+            if let Err(e) = saved.await {
+                log::error!("saving the overlay's place: {e:#}");
+            }
         });
     }
 
