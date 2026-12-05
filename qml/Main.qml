@@ -44,6 +44,8 @@ Window {
     readonly property alias spec: editable.spec
     readonly property alias rev: editable.rev
     readonly property alias hasSpec: editable.hasSpec
+    // A search can go out: there are filters to search with and none is running.
+    readonly property bool canSearch: hasSpec && Backend.overlayState !== "loading"
     property bool expanded: true
     readonly property var rows: {
         try { return JSON.parse(Backend.listings || "[]") } catch (e) { return [] }
@@ -189,25 +191,29 @@ Window {
     }
 
     // Opens a page in the browser: text first, then a small "opens externally" icon with a tight gap.
+    // While there's no link yet it stays enabled and on screen, dimmed, and a click does nothing:
+    // the Breeze style repaints a button with a new palette on every `enabled` or `visible`
+    // change, and each repaint leaves a picture in Qt's pixmap cache that's never used again: one
+    // per price check, until the cache reaches its 10 MB limit (#95).
     component LinkButton: Button {
         id: linkBtn
         property string url
         // Not `text`: the Breeze style would paint that itself, on top of the label below.
         property string label
+        readonly property bool hasLink: url !== ""
+        readonly property color labelColor: hasLink ? pal.buttonText : theme.secondaryText
         focusPolicy: Qt.NoFocus
         // The Breeze style doesn't pad a custom contentItem; add normal button padding.
         leftPadding: 12
         rightPadding: 10
-        enabled: url !== ""
-        onClicked: Qt.openUrlExternally(url)
+        onClicked: if (hasLink) Qt.openUrlExternally(url)
         contentItem: RowLayout {
             spacing: 4
-            opacity: linkBtn.enabled ? 1 : 0.5
-            Label { text: linkBtn.label; color: pal.buttonText }
+            Label { text: linkBtn.label; color: linkBtn.labelColor }
             IconImage {
                 name: theme.desktopIcons ? "external-link-symbolic" : ""
                 source: "qrc:/lootingglass/icons/external-link.svg"
-                color: pal.buttonText
+                color: linkBtn.labelColor
                 sourceSize: Qt.size(14, 14)
                 Layout.preferredWidth: 14
                 Layout.preferredHeight: 14
@@ -664,46 +670,52 @@ Window {
                 }
 
                 // ── Results ──────────────────────────────────────────
-                // The status takes the room the buttons leave and is cut short rather than
-                // widening the card, which would shift every row while a search runs.
-                RowLayout {
-                    visible: win.hasSpec
+                // The status, Search and the links stay on screen from one check to the next
+                // rather than following `hasSpec`, which resets on every check: hiding and
+                // showing their buttons would repaint them with a new palette (see LinkButton).
+                ColumnLayout {
+                    visible: Backend.overlayState !== "error"
                     Layout.fillWidth: true
-                    Label {
-                        text: Backend.overlayState === "loading"
-                              ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…" : "Searching…")
-                              : editable.changed ? "Filters changed"
-                              : (Backend.overlayState === "result" ? Backend.message : "")
-                        color: theme.secondaryText
-                        elide: Text.ElideRight
+                    spacing: 6
+                    // The status takes the room the buttons leave and is cut short rather than
+                    // widening the card, which would shift every row while a search runs.
+                    RowLayout {
                         Layout.fillWidth: true
+                        Label {
+                            text: Backend.overlayState === "loading"
+                                  ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…" : "Searching…")
+                                  : editable.changed ? "Filters changed"
+                                  : (Backend.overlayState === "result" ? Backend.message : "")
+                            color: theme.secondaryText
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
+                        Button {
+                            text: "Search"
+                            icon.name: theme.desktopIcons ? "view-refresh" : ""
+                            icon.color: win.iconTint
+                            icon.source: "qrc:/lootingglass/icons/refresh.svg"
+                            // Lit while the listings are for older filters.
+                            highlighted: editable.changed
+                            // Takes the focus when pressed (unlike the buttons around it), so a min or
+                            // max still being typed is applied before the search goes out. Stays
+                            // enabled while a search runs, for the same reason as LinkButton; the
+                            // spinner and "Searching…" beside it show that it's busy.
+                            onClicked: if (win.canSearch) editable.search()
+                        }
                     }
-                    BusyIndicator { visible: Backend.overlayState === "loading"; running: visible; implicitWidth: 24; implicitHeight: 24 }
-                    Button {
-                        text: "Search"
-                        icon.name: theme.desktopIcons ? "view-refresh" : ""
-                        icon.color: win.iconTint
-                        icon.source: "qrc:/lootingglass/icons/refresh.svg"
-                        // Lit while the listings are for older filters.
-                        highlighted: editable.changed
-                        // Takes the focus when pressed (unlike the buttons around it), so a min or
-                        // max still being typed is applied before the search goes out.
-                        enabled: Backend.overlayState !== "loading"
-                        onClicked: editable.search()
-                    }
-                }
-                RowLayout {
-                    visible: win.hasSpec
-                    Layout.fillWidth: true
-                    Item { Layout.fillWidth: true }
-                    LinkButton {
-                        visible: Backend.infoUrl !== ""
-                        label: Backend.infoLabel
-                        url: Backend.infoUrl
-                    }
-                    LinkButton {
-                        label: "Trade"
-                        url: Backend.tradeUrl
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Item { Layout.fillWidth: true }
+                        LinkButton {
+                            label: Backend.infoLabel
+                            url: Backend.infoUrl
+                        }
+                        LinkButton {
+                            label: "Trade"
+                            url: Backend.tradeUrl
+                        }
                     }
                 }
 
