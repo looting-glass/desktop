@@ -18,6 +18,9 @@ pub mod qobject {
         #[qml_element]
         #[qml_singleton]
         #[qproperty(bool, overlay_visible)]
+        /// The game is copying the hovered item for a price check: the overlay stays on screen but
+        /// leaves the keyboard to the game, which Ctrl+C has to reach.
+        #[qproperty(bool, copying)]
         #[qproperty(QString, overlay_state)]
         /// Seconds left of a trade rate-limit wait, shown in the loading row; 0 when not waiting.
         #[qproperty(i32, rate_wait)]
@@ -168,6 +171,7 @@ use std::sync::{Mutex, OnceLock};
 #[derive(Default)]
 pub struct BackendRust {
     overlay_visible: bool,
+    copying: bool,
     overlay_state: QString,
     rate_wait: i32,
     rate_warning: QString,

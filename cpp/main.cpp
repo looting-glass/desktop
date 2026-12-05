@@ -267,6 +267,12 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
             const QRegion card(w->property("cardRect").toRect());
             if (w->mask() != card)
                 w->setMask(card);
+            // Off while the game copies an item, so Ctrl+C reaches the game with the overlay
+            // still on screen.
+            const auto keyboard = w->property("wantsKeyboard").toBool() ? Window::KeyboardInteractivityOnDemand
+                                                                         : Window::KeyboardInteractivityNone;
+            if (ls->keyboardInteractivity() != keyboard)
+                ls->setKeyboardInteractivity(keyboard);
         };
         apply();
         QObject::connect(w, &QWindow::visibleChanged, w, apply);
