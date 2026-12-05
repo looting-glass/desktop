@@ -31,6 +31,7 @@ Rectangle {
         spacing: 8
 
         Rectangle {
+            objectName: "dot"
             implicitWidth: 22
             implicitHeight: 22
             radius: 11
@@ -50,6 +51,7 @@ Rectangle {
         }
         TextInput {
             id: hex
+            objectName: "hex"
             Layout.preferredWidth: contentWidth > 0 ? contentWidth : 60
             color: field.ink
             selectionColor: field.palette.highlight
@@ -62,6 +64,7 @@ Rectangle {
         // Drawn here rather than a ToolButton, whose square hover box would stick out of the pill.
         AbstractButton {
             id: pencil
+            objectName: "pencil"
             implicitWidth: 26
             implicitHeight: 26
             focusPolicy: Qt.NoFocus
