@@ -86,11 +86,14 @@ pub static DESKTOP_COLORS: OnceLock<bool> = OnceLock::new();
 pub static STYLE: OnceLock<theme::Style> = OnceLock::new();
 static EVENTS: OnceLock<async_channel::Sender<Event>> = OnceLock::new();
 static CHECK_GEN: AtomicU64 = AtomicU64::new(0);
-/// The running price search and bulk exchange lookup. A new check or re-search cancels the old
-/// ones, so requests whose results would be thrown away don't spend the trade site's rate limit
-/// (or wait for it).
+/// Counts the items checked, so a result for an earlier item (a late poe.ninja answer) is dropped
+/// on the Qt thread, where the new item's overlay is set up after the counter moves on.
+static ITEM_GEN: AtomicU64 = AtomicU64::new(0);
+/// The running price search, and the poe.ninja and bulk exchange lookups. A new check or re-search
+/// cancels the old ones: their results would land on the new item's overlay, and requests whose
+/// results would be thrown away shouldn't spend the trade site's rate limit (or wait for it).
 static SEARCH_TASK: Mutex<Option<tokio::task::AbortHandle>> = Mutex::new(None);
-static EXCHANGE_TASK: Mutex<Option<tokio::task::AbortHandle>> = Mutex::new(None);
+static MARKET_TASK: Mutex<Option<tokio::task::AbortHandle>> = Mutex::new(None);
 
 /// Puts `task` in `slot` (None to just empty it) and cancels the task it replaces.
 fn replace_task(slot: &Mutex<Option<tokio::task::AbortHandle>>, task: Option<tokio::task::AbortHandle>) {
@@ -115,14 +118,21 @@ pub fn rt() -> &'static tokio::runtime::Runtime {
 }
 
 pub fn send_event(ev: Event) {
-    if let Some(tx) = EVENTS.get() {
-        let _ = tx.try_send(ev);
+    if let Some(tx) = EVENTS.get()
+        && let Err(e) = tx.try_send(ev)
+    {
+        log::warn!("event dropped: {e}");
     }
 }
 
+/// How many events may wait to be handled. Each is taken off at once and handled on a task of its
+/// own, so the queue only fills when the app is stuck; then key presses are dropped rather than
+/// all replayed later, each starting a price check.
+const QUEUED_EVENTS: usize = 16;
+
 /// Called once the QML Backend exists: wire up portals, tray and the event loop.
 pub fn start_background() {
-    let (tx, rx) = async_channel::unbounded();
+    let (tx, rx) = async_channel::bounded(QUEUED_EVENTS);
     if EVENTS.set(tx.clone()).is_err() {
         return;
     }
@@ -136,6 +146,12 @@ pub fn start_background() {
         let desktop = q(serde_json::to_string(&platform::desktop_info().await).unwrap_or_default());
         ui(move |b| b.set_desktop_info(desktop));
         platform::spawn_tray(config().game).await;
+        if let Some(problem) = Config::take_load_problem()
+            && !platform::notify("Settings reset to the defaults", &problem, Some(Event::OpenSettings)).await
+        {
+            // No notification service: the overlay says it instead.
+            show_error(problem);
+        }
         tokio::spawn(update::run());
         // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
         // that the app is ready. It leaves the shortcuts to the copy in the tray.
@@ -270,14 +286,10 @@ async fn handle(ev: Event) {
 }
 
 async fn set_game(g: Game) -> Config {
-    let cfg = {
-        let mut c = CONFIG.lock().unwrap();
-        c.game = g;
-        if let Err(e) = c.save() {
-            log::error!("saving config: {e}");
-        }
-        c.clone()
-    };
+    let cfg = Config::update(|c| c.game = g).await.unwrap_or_else(|e| {
+        log::error!("saving config: {e:#}");
+        config()
+    });
     apply_config(&cfg);
     platform::set_tray_game(g).await;
     cfg
@@ -385,42 +397,21 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("last-item.txt"), &text);
     }
+    // A new copy: the previous item's search and market prices are no longer wanted.
+    let item_gen = ITEM_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    replace_task(&SEARCH_TASK, None);
+    replace_task(&MARKET_TASK, None);
     let Some(item) = item::parse(&text) else {
         return show_no_item("The clipboard does not contain a Path of Exile item.".into());
     };
-    // A new item: the previous one's search and exchange lookup are no longer wanted.
-    replace_task(&SEARCH_TASK, None);
-    replace_task(&EXCHANGE_TASK, None);
     ratelimit::refresh_warning();
     let cfg = follow_game(window, &item).await;
     let title = q(item.display_name());
     // Maps and waystones: the map check (marked mods) shows above the usual price check.
     let map = q(map_check_ui::show(&item, &text, &cfg));
-    use item::Rarity::*;
-    if matches!(item.rarity, Currency | DivinationCard | Normal | Gem | Other) {
-        let (game, league, ua) = (cfg.game, cfg.league().to_string(), cfg.user_agent());
-        let (name, stack) = (item.base.clone(), item.stack_size);
-        let (league2, name2, ua2, status) = (league.clone(), name.clone(), ua.clone(), cfg.trade.status.clone());
-        tokio::spawn(async move {
-            if let Some((main, detail)) = ninja::lookup(game, &league, &name, stack, &ua).await {
-                ui(move |mut b| {
-                    b.as_mut().set_ninja(q(main));
-                    b.as_mut().set_ninja_detail(q(detail));
-                });
-            }
-        });
-        // The trade site's bulk exchange: what people ask right now, next to the poe.ninja average.
-        let task = tokio::spawn(async move {
-            match exchange::lookup(game, &league2, &status, &name2, &ua2).await {
-                Ok(Some(ex)) => {
-                    let json = q(serde_json::to_string(&ex).unwrap_or_default());
-                    ui(move |b| b.set_exchange(json));
-                }
-                Ok(None) => {}
-                Err(e) => log::warn!("bulk exchange: {e:#}"),
-            }
-        });
-        replace_task(&EXCHANGE_TASK, Some(task.abort_handle()));
+    if item.rarity.has_market_prices() {
+        let task = tokio::spawn(show_market_prices(item.base.clone(), item.stack_size, cfg.clone(), item_gen));
+        replace_task(&MARKET_TASK, Some(task.abort_handle()));
     }
     ui(move |mut b| {
         clear_item(b.as_mut());
@@ -440,6 +431,38 @@ async fn check_text(text: String, window: Option<&platform::GameWindow>) {
     run_search(spec).await;
 }
 
+/// The poe.ninja average and, next to it, what people ask on the trade site's bulk exchange right
+/// now, each shown as it arrives, unless another item was checked meanwhile (`item_gen`).
+async fn show_market_prices(name: String, stack: Option<u32>, cfg: Config, item_gen: u64) {
+    let (game, league, ua) = (cfg.game, cfg.league(), cfg.user_agent());
+    let still_shown = move || ITEM_GEN.load(Ordering::SeqCst) == item_gen;
+    let ninja = async {
+        if let Some((main, detail)) = ninja::lookup(game, league, &name, stack, &ua).await {
+            ui(move |mut b| {
+                if still_shown() {
+                    b.as_mut().set_ninja(q(main));
+                    b.as_mut().set_ninja_detail(q(detail));
+                }
+            });
+        }
+    };
+    let exchange = async {
+        match exchange::lookup(game, league, &cfg.trade.status, &name, &ua).await {
+            Ok(Some(ex)) => {
+                let json = q(serde_json::to_string(&ex).unwrap_or_default());
+                ui(move |b| {
+                    if still_shown() {
+                        b.set_exchange(json);
+                    }
+                });
+            }
+            Ok(None) => {}
+            Err(e) => log::warn!("bulk exchange: {e:#}"),
+        }
+    };
+    futures_util::join!(ninja, exchange);
+}
+
 async fn run_search(spec: trade::Spec) {
     let generation = CHECK_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     ui(|mut b| {
@@ -454,8 +477,15 @@ async fn run_search(spec: trade::Spec) {
         async move { trade::search(&spec, &cfg).await }
     });
     replace_task(&SEARCH_TASK, Some(task.abort_handle()));
-    let Ok(res) = task.await else {
-        return; // cancelled: a newer search or check replaced it
+    let res = match task.await {
+        Ok(res) => res,
+        // A newer search or check replaced it.
+        Err(e) if e.is_cancelled() => return,
+        // A bug in the search: say so instead of loading forever.
+        Err(e) => {
+            log::error!("search task: {e}");
+            Err(anyhow::anyhow!("The search failed unexpectedly."))
+        }
     };
     let current = || CHECK_GEN.load(Ordering::SeqCst) == generation;
     if !current() {

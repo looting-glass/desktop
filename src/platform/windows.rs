@@ -115,7 +115,9 @@ pub async fn run_shortcuts(tx: async_channel::Sender<Event>) -> Result<()> {
             match msg.message {
                 WM_HOTKEY => {
                     if let Some(ev) = events.get(msg.wParam) {
-                        let _ = tx.send_blocking(ev.clone());
+                        if let Err(e) = tx.try_send(ev.clone()) {
+                            log::warn!("hotkey dropped: {e}");
+                        }
                     }
                 }
                 WM_RELOAD => events = register_all(events.len()),

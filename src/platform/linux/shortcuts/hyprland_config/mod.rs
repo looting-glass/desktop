@@ -168,8 +168,8 @@ async fn write(file: &Path, contents: &str) -> Result<()> {
 
 /// Change Hyprland's part of the config, and save the config.
 async fn save(change: impl FnOnce(&mut HyprlandConfig)) -> Result<()> {
-    change(&mut crate::CONFIG.lock().unwrap().hyprland);
-    tokio::task::spawn_blocking(|| Config::save_current(crate::config)).await?.context("Couldn't save the shortcuts")
+    Config::update(|c| change(&mut c.hyprland)).await.context("Couldn't save the shortcuts")?;
+    Ok(())
 }
 
 /// The folder of the user's Hyprland config.
