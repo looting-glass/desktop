@@ -9,8 +9,8 @@ use crate::bridge::{q, ui};
 use crate::config::Config;
 use crate::item::{self, Item};
 use crate::overlay_view::OverlayView;
-use crate::platform::{Copied, Desktop, GameWindow, Platform};
-use crate::{detect, exchange, game_turn, links, map_check_ui, market, ninja, overlay, ratelimit, suggest, trade};
+use crate::platform::{Copied, Desktop, GameWindow, Platform, clipboard_turn};
+use crate::{detect, exchange, links, map_check_ui, market, ninja, overlay, ratelimit, suggest, trade};
 use current::Current;
 pub use current::Ticket;
 use std::future::Future;
@@ -80,7 +80,7 @@ fn show_no_item(item: Ticket, msg: String) {
 /// Hotkey: copy the hovered item and price check it.
 pub async fn price_check() {
     let item = start_item();
-    let copied = game_turn::take(async {
+    let copied = clipboard_turn(async {
         // Pressed again while waiting for the turn: that press's copy is the one wanted, and the
         // game needn't get this one's keys.
         if !admits(item) {
@@ -126,7 +126,7 @@ impl Drop for Copying {
 /// Hotkey: copy the hovered item and open its page on the configured site, without a price check.
 /// The overlay is left alone unless the copy fails; then the error replaces the check it showed.
 pub async fn open_item_info() {
-    let copied = match game_turn::take(Desktop::copy_item()).await {
+    let copied = match clipboard_turn(Desktop::copy_item()).await {
         Ok(c) => c,
         Err(e) => return show_no_item(start_item(), format!("{e:#}")),
     };
@@ -161,11 +161,7 @@ async fn follow_game(window: Option<&GameWindow>, item: &Item) -> Arc<Config> {
 /// Parse item text, show the overlay with default filters and run the first search, all for
 /// `ticket`. `window` is the game window it was copied from; pasted or sample text has none.
 async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
-    // Keep the last copied item for troubleshooting parsing/matching problems.
-    if let Some(dir) = dirs::state_dir().or_else(dirs::data_local_dir).map(|d| d.join("lootingglass")) {
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(dir.join("last-item.txt"), &text);
-    }
+    keep_last_item(&text);
     let Some(item) = item::parse(&text) else {
         return show_no_item(ticket, NOT_AN_ITEM.into());
     };
@@ -192,6 +188,18 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
     let shown = spec.clone();
     update_if(ticket, |view| view.spec = Some(shown));
     run_search(ticket, spec).await;
+}
+
+/// Keep the last item checked in `last-item.txt`, for troubleshooting parsing and matching
+/// problems. Written off the async runtime; a failure only costs that.
+fn keep_last_item(text: &str) {
+    let Some(dir) = crate::instance_dir() else { return };
+    let text = text.to_string();
+    tokio::task::spawn_blocking(move || {
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join("last-item.txt"), text)) {
+            log::debug!("keeping the last item: {e}");
+        }
+    });
 }
 
 /// Run `lookups`, the market prices for `item`, unless a newer item has started.

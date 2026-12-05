@@ -20,17 +20,18 @@ static LIVE: LazyLock<Shared<Config>> = LazyLock::new(|| {
 /// Set by `Config::load` when the file couldn't be used (`take_load_problem`).
 static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// Named "poe1" and "poe2" in the config, QML and the leagues list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
+#[serde(into = "&'static str", try_from = "String")]
 pub enum Game {
     #[default]
     Poe1,
     Poe2,
 }
 
-impl Game {
-    pub const ALL: [Game; 2] = [Game::Poe1, Game::Poe2];
+named_enum!(Game, "game", { Poe1 => "poe1", Poe2 => "poe2" });
 
+impl Game {
     /// The game's name, which is also its window's title (`detect` tells the games apart by it).
     pub fn label(self) -> &'static str {
         match self {
@@ -727,6 +728,13 @@ mod tests {
         let failed = Config::use_edited(&live, edited, || anyhow::bail!("disk full"));
         assert_eq!(failed.unwrap_err().to_string(), "disk full");
         assert_eq!(live.get().contact, "", "not in use unsaved and half applied");
+    }
+
+    #[test]
+    fn games_go_by_the_names_the_config_and_qml_use() {
+        assert_eq!(Game::ALL.map(Game::name), ["poe1", "poe2"]);
+        assert_eq!(serde_json::to_string(&Game::Poe2).unwrap(), r#""poe2""#);
+        assert_eq!(toml::from_str::<Config>("game = \"poe2\"\n").unwrap().game, Game::Poe2);
     }
 
     #[test]

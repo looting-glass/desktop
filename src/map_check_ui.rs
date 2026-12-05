@@ -102,7 +102,7 @@ async fn build(game: Game, deadly: Vec<String>, ua: &str) -> Result<StashSearch>
     let (mods, bases) = (trade::mod_texts(game, ua).await?, trade::base_types(game, ua).await?);
     let search = tokio::task::spawn_blocking({
         let deadly = deadly.clone();
-        move || stash_search::stash_search(&deadly, &mods, &bases, stash_search::limit(game))
+        move || stash_search::stash_search(&deadly, &mods, bases, stash_search::limit(game))
     })
     .await?;
     *LAST_BUILT.lock().unwrap() = Some((game, deadly, search.clone()));

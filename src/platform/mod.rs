@@ -211,7 +211,8 @@ pub use linux::Linux as Desktop;
 
 #[cfg(any(windows, test))]
 mod hotkey;
-mod paste;
+mod game_clipboard;
+pub use game_clipboard::clipboard_turn;
 
 #[cfg(windows)]
 mod windows;

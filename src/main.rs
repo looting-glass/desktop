@@ -15,7 +15,6 @@ mod item;
 mod links;
 mod exchange;
 mod game_paste;
-mod game_turn;
 mod http;
 mod map_check_ui;
 mod mapcheck;
@@ -241,11 +240,11 @@ async fn set_game(g: Game) -> Arc<Config> {
 /// Hotkey: send the chat command `id` (`chat.rs`) to the game, one line for one press.
 async fn chat_command(id: &str) {
     let cfg = Config::current();
-    let sent = game_turn::take(Desktop::paste_into_game(|window| async move {
+    let sent = Desktop::paste_into_game(|window| async move {
         // Whether the command is the game's: the game in front, or else the configured one.
         let game = detect::from_window(&window).unwrap_or(cfg.game);
         chat::paste(&chat::line_for(id, game, &cfg.chat.commands)?)
-    }));
+    });
     if let Err(e) = sent.await {
         log::warn!("chat command {id}: {e:#}");
         Desktop::notify("Chat command not sent", &format!("{e:#}"), None).await;
@@ -256,10 +255,10 @@ async fn chat_command(id: &str) {
 /// configured one) into its open search box, one paste for one press.
 async fn paste_stash_search() {
     let cfg = Config::current();
-    let pasted = game_turn::take(Desktop::paste_into_game(|window| async move {
+    let pasted = Desktop::paste_into_game(|window| async move {
         let game = detect::from_window(&window).unwrap_or(cfg.game);
         stash_search::paste(&map_check_ui::stash_search_for(game, &cfg).await?)
-    }));
+    });
     if let Err(e) = pasted.await {
         log::warn!("stash search: {e:#}");
         Desktop::notify("Stash search not pasted", &format!("{e:#}"), None).await;

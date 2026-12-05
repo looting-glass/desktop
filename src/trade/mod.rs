@@ -126,17 +126,17 @@ pub struct Spec {
     pub suggest_price: bool,
 }
 
-pub(crate) async fn send(req: reqwest::RequestBuilder, ua: &str) -> Result<Value> {
-    crate::devcache::json(req, |req| send_live(req, ua)).await
+pub(crate) async fn send(req: reqwest::RequestBuilder) -> Result<Value> {
+    crate::devcache::json(req, send_live).await
 }
 
 /// Sends a trade API request over the network, after the rate limiter allows it (see
 /// `ratelimit.rs`); every reply's limit headers feed back into the limiter.
-async fn send_live(req: reqwest::RequestBuilder, ua: &str) -> Result<Value> {
-    let req = req.header(reqwest::header::USER_AGENT, ua).timeout(TIMEOUT).build()?;
+async fn send_live(req: reqwest::RequestBuilder) -> Result<Value> {
+    let req = req.timeout(TIMEOUT).build()?;
     let endpoint = ratelimit::endpoint(req.url().path());
     let sent = ratelimit::acquire(&endpoint).await?;
-    let r = match http::client().execute(req).await {
+    let r = match http::execute(req).await {
         Ok(r) => r,
         Err(e) => {
             // No connection: the server never saw it, so it doesn't count. (A timeout may have
@@ -165,7 +165,7 @@ fn reply(status: reqwest::StatusCode, body: &str) -> Result<Value> {
 }
 
 pub async fn leagues(game: Game, ua: &str) -> Result<Vec<String>> {
-    let v = send(http::client().get(format!("{}/data/leagues", game.api())), ua).await?;
+    let v = send(http::get(format!("{}/data/leagues", game.api()), ua)).await?;
     #[derive(Deserialize)]
     struct L {
         id: String,
@@ -183,8 +183,8 @@ async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
     DATA[game as usize]
         .get_or_try_init(|| async {
             let (stats, items) = futures_util::try_join!(
-                send(http::client().get(format!("{}/data/stats", game.api())), ua),
-                send(http::client().get(format!("{}/data/items", game.api())), ua),
+                send(http::get(format!("{}/data/stats", game.api()), ua)),
+                send(http::get(format!("{}/data/items", game.api()), ua)),
             )?;
             let data = GameData::from_replies(stats, items);
             log::info!("{} trade data: {} stats, {} bases", game.short(), data.stat_count(), data.bases().len());
@@ -200,8 +200,8 @@ pub async fn mod_texts(game: Game, ua: &str) -> Result<Vec<String>> {
 }
 
 /// Every base type ("Temple Map", "Waystone (Tier 15)"'s "Waystone"), which item names are made of.
-pub async fn base_types(game: Game, ua: &str) -> Result<Vec<String>> {
-    Ok(data(game, ua).await.context("Failed to load trade data")?.bases().to_vec())
+pub async fn base_types(game: Game, ua: &str) -> Result<&'static [String]> {
+    Ok(data(game, ua).await.context("Failed to load trade data")?.bases())
 }
 
 /// A listing from a fetch reply's `result` array, as of `now`. Not yet marked stale: that's decided
@@ -337,7 +337,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
     log::debug!("query: {body}");
 
     let search_url = format!("{}/search/{}{}", game.api(), game.realm_path(), urlencode(&spec.league));
-    let res = send(http::client().post(search_url).json(&body), &ua).await?;
+    let res = send(http::post(search_url, &ua).json(&body)).await?;
     let id = res["id"].as_str().context("search returned no id")?.to_string();
     let total = res["total"].as_u64().unwrap_or(0);
     log::info!("search: {total} matches");
@@ -357,7 +357,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
         if game == Game::Poe2 {
             url.push_str("&realm=poe2");
         }
-        let fetched = send(http::client().get(url), &ua).await?;
+        let fetched = send(http::get(url, &ua)).await?;
         listings.extend(fetched["result"].as_array().into_iter().flatten().map(|r| listing(r, now)));
     }
     Ok(PriceResult { total, listings, url: game.web_search(&spec.league, &id) })

@@ -21,7 +21,7 @@ const SHOWN: usize = 4;
 async fn ids(game: Game, ua: &str) -> Result<&'static HashMap<String, String>> {
     IDS[game as usize]
         .get_or_try_init(|| async {
-            let v = send(http::client().get(format!("{}/data/static", game.api())), ua).await?;
+            let v = send(http::get(format!("{}/data/static", game.api()), ua)).await?;
             Ok::<_, anyhow::Error>(
                 v["result"]
                     .as_array()
@@ -126,7 +126,7 @@ async fn search(game: Game, league: &str, status: ListingStatus, have: &str, wan
         "engine": "new",
     });
     let url = format!("{}/exchange/{}{}", game.api(), game.realm_path(), urlencode(league));
-    let v = send(http::client().post(url).json(&body), ua).await?;
+    let v = send(http::post(url, ua).json(&body)).await?;
     let search_id = v["id"].as_str().context("exchange returned no id")?;
     let mut offers: Vec<Offer> = v["result"]
         .as_object()

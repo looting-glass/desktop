@@ -84,7 +84,7 @@ async fn fetch_type(game: Game, league: &str, kind: &str, ua: &str) -> Result<Ve
         "https://poe.ninja/{seg}/api/economy/exchange/current/overview?league={}&type={kind}",
         urlencode(league)
     );
-    let req = http::client().get(url).header("User-Agent", ua).timeout(TIMEOUT);
+    let req = http::get(url, ua).timeout(TIMEOUT);
     let v = crate::devcache::json(req, |req| async move {
         Ok(req.send().await?.error_for_status()?.json::<Value>().await?)
     })

@@ -188,9 +188,7 @@ async fn latest(ua: &str) -> Result<Release> {
         let v = crate::mock::response("GET", LATEST).context("no mock release")?;
         return Ok(serde_json::from_value(v)?);
     }
-    let r = http::client()
-        .get(LATEST)
-        .header(reqwest::header::USER_AGENT, ua)
+    let r = http::get(LATEST, ua)
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
         .timeout(CHECK_TIMEOUT)
         .send()
@@ -214,7 +212,7 @@ pub enum Checked {
 /// Left by an update before restarting: the version it replaced. The new version reads it on
 /// start to say "updated", then deletes it.
 fn updated_marker() -> Option<PathBuf> {
-    dirs::state_dir().or_else(dirs::data_local_dir).map(|d| d.join("lootingglass/updated-from"))
+    crate::instance_dir().map(|d| d.join("updated-from"))
 }
 
 /// After an update and restart: tell the user it worked.
@@ -365,9 +363,7 @@ async fn try_install() -> Result<()> {
     let get = |u: String| {
         let ua = ua.clone();
         async move {
-            let r = http::client()
-                .get(u)
-                .header(reqwest::header::USER_AGENT, ua)
+            let r = http::get(u, &ua)
                 .timeout(DOWNLOAD_TIMEOUT)
                 .send()
                 .await?

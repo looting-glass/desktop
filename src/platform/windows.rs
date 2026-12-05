@@ -163,15 +163,8 @@ impl Platform for Windows {
         let window = focus_game_window();
         tokio::time::sleep(FOCUS_WAIT).await;
         tokio::task::spawn_blocking(send_copy).await??;
-        for _ in 0..30 {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            if let Some(now) = tokio::task::spawn_blocking(read_clipboard).await? {
-                if !now.trim().is_empty() {
-                    return Ok(Copied { text: now.replace("\r\n", "\n"), window });
-                }
-            }
-        }
-        bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
+        let text = super::game_clipboard::copied_text(WinClipboard).await?;
+        Ok(Copied { text: text.replace("\r\n", "\n"), window })
     }
 
     /// The keys are pressed one at a time, once the game is in front.
@@ -185,8 +178,8 @@ impl Platform for Windows {
             tokio::time::sleep(FOCUS_WAIT).await;
             game_in_front().then_some(window)
         };
-        super::paste::focused_paste(focus, paste_for, |Paste { text, steps }| {
-            super::paste::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
+        super::game_clipboard::focused_paste(focus, paste_for, |Paste { text, steps }| {
+            super::game_clipboard::with_text_on_clipboard(WinClipboard, text, press_steps(steps))
         })
         .await
     }
@@ -229,6 +222,7 @@ static GAME_IN_FRONT: AtomicBool = AtomicBool::new(true);
 /// thread; returns the events by id, all of them, so ids stay the same.
 fn register_all(previous: usize) -> Vec<Event> {
     for id in 0..previous {
+        // SAFETY: plain values; unregistering an id this thread didn't register just fails.
         unsafe { UnregisterHotKey(std::ptr::null_mut(), id as i32) };
     }
     let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
@@ -242,6 +236,7 @@ fn register_all(previous: usize) -> Vec<Event> {
             log::warn!("invalid hotkey {key:?}");
             continue;
         };
+        // SAFETY: plain values; a null window ties the hotkey to this thread's message queue.
         if unsafe { RegisterHotKey(std::ptr::null_mut(), id as i32, mods | MOD_NOREPEAT, vk) } == 0 {
             log::warn!("hotkey {key} is already taken by another application");
         }
@@ -326,7 +321,7 @@ fn step_inputs(step: &crate::game_paste::Step) -> Vec<INPUT> {
 #[derive(Clone, Copy)]
 struct WinClipboard;
 
-impl super::paste::TextClipboard for WinClipboard {
+impl super::game_clipboard::TextClipboard for WinClipboard {
     fn read(self) -> Option<String> {
         read_clipboard()
     }
@@ -361,8 +356,11 @@ fn game_in_front() -> bool {
 /// Open the clipboard, retrying briefly: another app (or the game) may hold it.
 fn with_clipboard<T>(f: impl FnOnce() -> T) -> Option<T> {
     for _ in 0..10 {
+        // SAFETY: a null owner is allowed; the clipboard is closed again right after `f`, on this
+        // thread, which opened it.
         if unsafe { OpenClipboard(std::ptr::null_mut()) } != 0 {
             let r = f();
+            // SAFETY: as above.
             unsafe { CloseClipboard() };
             return Some(r);
         }
@@ -407,10 +405,14 @@ fn write_clipboard(text: &str) -> Result<()> {
 }
 
 fn clear_clipboard() {
+    // SAFETY: the clipboard is open (`with_clipboard`).
     with_clipboard(|| unsafe { EmptyClipboard() });
 }
 
 fn read_clipboard() -> Option<String> {
+    // SAFETY: the clipboard is open (`with_clipboard`), so its data stays put until it's closed.
+    // The handle is checked for null and locked before reading, and the text is read up to its NUL
+    // terminator, which CF_UNICODETEXT data always has, then copied out before it's unlocked.
     with_clipboard(|| unsafe {
         if IsClipboardFormatAvailable(CF_UNICODETEXT as u32) == 0 {
             return None;
