@@ -38,6 +38,8 @@ pub mod qobject {
         /// A `LOOTINGGLASS_MEASURE` run: the overlay reports its frames and hiding.
         #[qproperty(bool, measuring)]
         #[qproperty(QString, trade_url)]
+        #[qproperty(QString, suggestion)]
+        #[qproperty(QString, price_note)]
         #[qproperty(QString, info_url)]
         #[qproperty(QString, info_label)]
         #[qproperty(QString, game_label)]
@@ -178,6 +180,10 @@ pub struct BackendRust {
     demo_text: QString,
     measuring: bool,
     trade_url: QString,
+    /// What to list the item at (`suggest::Suggestion::text`), or empty before the listings.
+    suggestion: QString,
+    /// The suggestion as a price note ("~price 4 exalted"), or empty when there's none.
+    price_note: QString,
     info_url: QString,
     info_label: QString,
     game_label: QString,

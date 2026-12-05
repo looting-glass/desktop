@@ -654,7 +654,7 @@ Window {
                 // ── Results ──────────────────────────────────────────
                 // The status, Search and the links stay on screen from one check to the next
                 // rather than following `hasSpec`, which resets on every check: hiding and
-                // showing their buttons would repaint them with a new palette (see LinkButton).
+                // showing their buttons would repaint them with a new palette (see ResultButton).
                 ColumnLayout {
                     visible: Backend.overlayState !== "error"
                     Layout.fillWidth: true
@@ -683,7 +683,7 @@ Window {
                             highlighted: editable.changed
                             // Takes the focus when pressed (unlike the buttons around it), so a min or
                             // max still being typed is applied before the search goes out. Stays
-                            // enabled while a search runs, for the same reason as LinkButton; the
+                            // enabled while a search runs, for the same reason as ResultButton; the
                             // spinner and "Searching…" beside it show that it's busy, and a press
                             // meanwhile is sent once the running search is done.
                             onClicked: {
@@ -692,8 +692,18 @@ Window {
                             }
                         }
                     }
+                    // What to list the item at, from the fresh listings (`suggest.rs`). Kept in the
+                    // layout while empty, so the buttons below don't move when it arrives.
+                    Label {
+                        text: Backend.suggestion
+                        font.bold: Backend.priceNote !== ""
+                        color: Backend.priceNote !== "" ? pal.windowText : theme.secondaryText
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
                     RowLayout {
                         Layout.fillWidth: true
+                        CopyButton { appTheme: theme; label: "Copy price note"; copied: Backend.priceNote }
                         Item { Layout.fillWidth: true }
                         LinkButton {
                             appTheme: theme
@@ -719,18 +729,25 @@ Window {
                 Repeater {
                     model: win.rows
                     delegate: Rectangle {
+                        id: listingRow
                         required property var modelData
                         required property int index
+                        // Listed over a week ago: faint, and left out of the suggested price.
+                        readonly property color textColor: modelData.stale ? theme.faintText : pal.windowText
                         Layout.fillWidth: true
                         implicitHeight: rl.implicitHeight + 6
                         // Zebra stripes from the text colour: alternateBase is unusable on Windows.
                         color: index % 2 ? Qt.rgba(pal.windowText.r, pal.windowText.g, pal.windowText.b, 0.05) : "transparent"
+                        HoverHandler { id: rowHover; enabled: listingRow.modelData.stale }
+                        // The window's one shared tooltip, rather than one per row.
+                        ToolTip.visible: rowHover.hovered
+                        ToolTip.text: "Listed over a week ago, so it's left out of the suggested price"
                         RowLayout {
                             id: rl
                             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                            Label { text: modelData.price; font.bold: true; Layout.preferredWidth: 120; elide: Text.ElideRight }
-                            Label { text: modelData.ilvl ? modelData.ilvl : "—"; Layout.preferredWidth: 36 }
-                            Label { text: modelData.age; color: theme.secondaryText; Layout.preferredWidth: 56 }
+                            Label { text: modelData.price; color: listingRow.textColor; font.bold: !modelData.stale; Layout.preferredWidth: 120; elide: Text.ElideRight }
+                            Label { text: modelData.ilvl ? modelData.ilvl : "—"; color: listingRow.textColor; Layout.preferredWidth: 36 }
+                            Label { text: modelData.age; color: modelData.stale ? theme.faintText : theme.secondaryText; Layout.preferredWidth: 56 }
                             Label {
                                 text: modelData.seller
                                 elide: Text.ElideRight
