@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "listingStatus.js" as ListingStatus
 import "textScale.js" as TextScale
 
 // The overlay's search filters: the whole-search options, then the filters in groups that fold
@@ -90,15 +91,15 @@ ColumnLayout {
                 onToggled: editor.corruptedSearchClicked(searched)
             }
             SearchOption {
-                objectName: "onlineOption"
+                objectName: "sellersOption"
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
                 cycles: true
-                readonly property bool online: { editor.editable.rev; return editor.hasSpec && editor.spec.online }
-                on: online
-                text: "Sellers: " + (online ? "online" : "any")
-                onToggled: editor.editable.toggleOnline()
+                readonly property string status: { editor.editable.rev; return editor.hasSpec ? editor.spec.status : "any" }
+                on: status !== "any"
+                text: "Sellers: " + ListingStatus.label(status)
+                onToggled: editor.editable.toggleSellers()
             }
         }
     }

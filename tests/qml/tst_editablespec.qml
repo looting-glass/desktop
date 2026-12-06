@@ -23,7 +23,7 @@ TestCase {
 
     // A rare's spec as `trade::prepare` sends it, cut down to what the edits touch.
     readonly property string checked: JSON.stringify({
-        base: "Slink Boots", use_base: false, search_corrupted: "any", online: true,
+        base: "Slink Boots", use_base: false, search_corrupted: "any", status: "securable",
         filters: [
             { id: "explicit.stat_3299347043", label: "+52 to maximum Life", enabled: true, min: 46, max: 58 },
             { id: "explicit.stat_4220027924", label: "+31% to Cold Resistance", enabled: false, min: 27, max: 35 },
@@ -61,7 +61,7 @@ TestCase {
         editable.setBound(0, "max", 60)
         editable.toggleBase()
         editable.setCorruptedSearch("no")
-        editable.toggleOnline()
+        editable.toggleSellers()
         compare(searches.count, 0, "going down the list costs no requests")
         verify(editable.changed)
     }
@@ -69,13 +69,13 @@ TestCase {
     function test_search_sends_the_edits_once() {
         editable.toggleFilter(1)
         editable.setBound(0, "max", 60)
-        editable.toggleOnline()
+        editable.toggleSellers()
         editable.search()
         compare(searches.count, 1)
         const sent = lastSearch()
         compare(sent.filters[1].enabled, true)
         compare(sent.filters[0].max, 60)
-        compare(sent.online, false)
+        compare(sent.status, "any")
         verify(editable.changed, "the old listings are still on screen")
         editable.listed()
         verify(!editable.changed, "the listings are for these filters now")
@@ -99,7 +99,7 @@ TestCase {
     function test_each_edit_refreshes_bindings() {
         const rev = editable.rev
         editable.toggleFilter(0)
-        editable.toggleOnline()
+        editable.toggleSellers()
         compare(editable.rev, rev + 2)
     }
 

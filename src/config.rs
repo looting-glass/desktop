@@ -292,29 +292,36 @@ impl ShortcutsConfig {
     }
 }
 
-/// Which sellers' listings a search asks for.
+/// Which sellers' listings a search asks for, by the trade site's own ids (the same in both games).
 /// Written by name; read leniently (`read`), as `TradeConfig` does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
-#[serde(into = "&'static str")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(into = "&'static str", try_from = "String")]
 pub enum ListingStatus {
+    /// Instant buyout from the seller's shop, whether they're there or not: how nearly everyone
+    /// trades now.
     #[default]
-    Online,
-    Any,
-    /// PoE 2's instant buyout.
     Securable,
+    /// Instant buyout, and the legacy way: sellers online to trade in person.
+    Available,
+    Any,
 }
 
-named_enum!(ListingStatus, "listing status", { Online => "online", Any => "any", Securable => "securable" });
+named_enum!(ListingStatus, "listing status", { Securable => "securable", Available => "available", Any => "any" });
 
 impl ListingStatus {
-    /// A status in the config, or online for one this version doesn't know: a typo shouldn't cost
-    /// the player the rest of their settings.
+    /// A status in the config. `online` (in person, online) was the default before instant buyout
+    /// was, so it's in nearly every config without having been chosen: it reads as the new
+    /// default. So does a status this version doesn't know, since a typo shouldn't cost the
+    /// player the rest of their settings.
     fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let name = String::deserialize(deserializer)?;
-        Ok(name.parse().unwrap_or_else(|e| {
-            log::warn!("{e}, so online");
-            Self::default()
-        }))
+        Ok(match name.as_str() {
+            "online" => Self::default(),
+            _ => name.parse().unwrap_or_else(|e| {
+                log::warn!("{e}, so instant buyout");
+                Self::default()
+            }),
+        })
     }
 }
 
@@ -735,17 +742,25 @@ mod tests {
 
     #[test]
     fn listing_statuses_read_and_write_by_name() {
-        let c: Config = toml::from_str("[trade]\nstatus = \"securable\"\n").unwrap();
-        assert_eq!(c.trade.status, ListingStatus::Securable);
-        assert!(toml::to_string(&c).unwrap().contains("status = \"securable\""));
+        for status in ListingStatus::ALL {
+            let saved = toml::to_string(&Config { trade: TradeConfig { status, ..TradeConfig::default() }, ..Config::default() }).unwrap();
+            assert!(saved.contains(&format!("status = \"{}\"", status.name())), "{saved}");
+            assert_eq!(toml::from_str::<Config>(&saved).unwrap().trade.status, status);
+        }
     }
 
     #[test]
-    fn a_status_this_version_doesnt_know_reads_as_online_and_the_rest_stays() {
+    fn a_saved_online_reads_as_instant_buyout() {
+        let c: Config = toml::from_str("[trade]\nstatus = \"online\"\nstat_tolerance = 10\n").unwrap();
+        assert_eq!((c.trade.status, c.trade.stat_tolerance), (ListingStatus::Securable, 10));
+    }
+
+    #[test]
+    fn a_status_this_version_doesnt_know_reads_as_the_default_and_the_rest_stays() {
         let c: Config = toml::from_str("[trade]\nstatus = \"instant\"\nstat_tolerance = 10\n").unwrap();
-        assert_eq!((c.trade.status, c.trade.stat_tolerance), (ListingStatus::Online, 10));
+        assert_eq!((c.trade.status, c.trade.stat_tolerance), (ListingStatus::Securable, 10));
         let saved: Config = serde_json::from_str(r#"{"trade": {"status": "instant", "stat_tolerance": 10}}"#).unwrap();
-        assert_eq!((saved.trade.status, saved.trade.stat_tolerance), (ListingStatus::Online, 10), "from Settings too");
+        assert_eq!((saved.trade.status, saved.trade.stat_tolerance), (ListingStatus::Securable, 10), "from Settings too");
     }
 
     #[test]

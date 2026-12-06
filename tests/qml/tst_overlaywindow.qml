@@ -18,7 +18,7 @@ Item {
 
         readonly property string spec: JSON.stringify({
             class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
-            search_corrupted: "any", online: true, item_level: 82, corrupted: false,
+            search_corrupted: "any", status: "securable", item_level: 82, corrupted: false,
             filters: [{ id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo",
                         enabled: true, min: 41, max: 63 }],
         })

@@ -10,7 +10,7 @@ Item {
 
     readonly property string sampleSpec: JSON.stringify({
         class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
-        search_corrupted: "any", online: true,
+        search_corrupted: "any", status: "securable",
         filters: [
             { id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo", enabled: true, min: 41, max: 63 },
             { id: "explicit.stat_1", label: "25% increased Movement Speed", tag: "explicit", enabled: false, min: 20, max: 30 },
@@ -118,11 +118,36 @@ Item {
             compare(base.text, "Base: Slink Boots")
         }
 
-        function test_sellers_toggle_and_corrupted_asks_for_its_next_state() {
-            const online = findChild(editor, "onlineOption")
-            mouseClick(online)
-            verify(!editable.spec.online)
-            compare(online.text, "Sellers: any")
+        function test_sellers_show_the_status_searched_and_switch_to_any_and_back() {
+            const sellers = findChild(editor, "sellersOption")
+            compare(sellers.text, "Sellers: instant buyout")
+            mouseClick(sellers)
+            compare(editable.spec.status, "any")
+            compare(sellers.text, "Sellers: any")
+            mouseClick(sellers)
+            compare(editable.spec.status, "securable")
+        }
+
+        function test_sellers_switch_back_to_the_status_the_check_started_with() {
+            const spec = JSON.parse(sampleSpec)
+            spec.status = "available"
+            editable.load(JSON.stringify(spec))
+            const sellers = findChild(editor, "sellersOption")
+            compare(sellers.text, "Sellers: instant buyout and in person")
+            mouseClick(sellers)
+            mouseClick(sellers)
+            compare(editable.spec.status, "available")
+        }
+
+        function test_sellers_from_a_check_on_any_switch_to_instant_buyout() {
+            const spec = JSON.parse(sampleSpec)
+            spec.status = "any"
+            editable.load(JSON.stringify(spec))
+            mouseClick(findChild(editor, "sellersOption"))
+            compare(editable.spec.status, "securable")
+        }
+
+        function test_corrupted_asks_for_its_next_state() {
             mouseClick(findChild(editor, "corruptedOption"))
             compare(corrupted.count, 1)
             compare(corrupted.signalArguments[0][0], "any")
