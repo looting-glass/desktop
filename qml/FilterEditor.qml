@@ -6,21 +6,28 @@ import "listingStatus.js" as ListingStatus
 import "textScale.js" as TextScale
 
 // The overlay's search filters: the whole-search options, then the filters in groups that fold
-// away, and a button that folds the lot. Edits go into `editable`, which searches only when asked.
+// away, and a button that folds the lot. Clicks and typed bounds come out as edit signals, for the
+// overlay to apply to the spec (`EditedSpec` in Rust); nothing searches until Search is pressed.
 ColumnLayout {
     id: editor
     // The window's AppTheme, for the icon set and the faded colours.
     required property var appTheme
-    // The price check's EditableSpec.
-    required property EditableSpec editable
+    // The search spec (`trade::Spec` as JSON), set again after every edit.
+    required property var spec
+    // Off while the spec changes to one with other filter rows, so no binding reads a row the new
+    // spec doesn't have.
+    required property bool hasSpec
     // The filters are shown; folded with the button below them, kept from one check to the next.
     property bool expanded: true
-    readonly property var spec: editable.spec
-    readonly property bool hasSpec: editable.hasSpec
     readonly property bool hasFilters: hasSpec && spec.filters.length > 0
-    // The Corrupted option was clicked while it searched `searched` ("any", "no" or "yes"); the
-    // overlay asks Rust for the state after it (`CorruptedSearch`).
-    signal corruptedSearchClicked(string searched)
+    // The edits, a filter being its row `index` and a bound "min" or "max".
+    signal filterToggled(int index)
+    signal boundSet(int index, string bound, real value)
+    signal boundCleared(int index, string bound)
+    signal baseToggled()
+    // Each moves on to the next option: corrupted any, no or yes; sellers any and back.
+    signal corruptedSearchClicked()
+    signal sellersClicked()
     // Folded with no filters to unfold, nothing would show but the gap around it.
     visible: hasSpec && (expanded || hasFilters)
     spacing: 6
@@ -41,7 +48,6 @@ ColumnLayout {
     }
     // "2 of 6" ticked filters in a group, shown next to its heading.
     function sectionCount(section) {
-        editable.rev
         if (!hasSpec) return ""
         const fs = spec.filters.filter(f => filterSection(f.tag) === section)
         return fs.filter(f => f.enabled).length + " of " + fs.length
@@ -69,13 +75,12 @@ ColumnLayout {
             visible: editor.hasSpec && editor.spec.base != null
             // Off = search the whole item category (default for rares).
             text: {
-                editor.editable.rev
                 if (!editor.hasSpec) return ""
                 if (editor.spec.use_base || !editor.spec.category) return "Base: " + editor.spec.base
                 return "Any " + editor.spec.class + " (click for " + editor.spec.base + " only)"
             }
-            on: { editor.editable.rev; return editor.hasSpec && editor.spec.use_base }
-            onToggled: editor.editable.toggleBase()
+            on: editor.hasSpec && editor.spec.use_base
+            onToggled: editor.baseToggled()
         }
         Row {
             spacing: 6
@@ -86,10 +91,10 @@ ColumnLayout {
                 faintText: editor.appTheme.faintText
                 cycles: true
                 // Any, no or yes: each click moves on to the next.
-                readonly property string searched: { editor.editable.rev; return editor.hasSpec ? editor.spec.search_corrupted : "any" }
+                readonly property string searched: editor.hasSpec ? editor.spec.search_corrupted : "any"
                 on: searched !== "any"
                 text: "Corrupted: " + searched
-                onToggled: editor.corruptedSearchClicked(searched)
+                onToggled: editor.corruptedSearchClicked()
             }
             SearchOption {
                 objectName: "sellersOption"
@@ -97,21 +102,24 @@ ColumnLayout {
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
                 cycles: true
-                readonly property string status: { editor.editable.rev; return editor.hasSpec ? editor.spec.status : "any" }
+                readonly property string status: editor.hasSpec ? editor.spec.status : "any"
                 on: status !== "any"
                 text: "Sellers: " + ListingStatus.label(status)
-                onToggled: editor.editable.toggleSellers()
+                onToggled: editor.sellersClicked()
             }
         }
     }
 
+    // Over the number of filters, not the list: the spec is set again on every edit, and a new
+    // list would rebuild every row, losing the focus of a min or max being typed in. The count
+    // stays the same, so the rows stay and read their filter afresh.
     Repeater {
-        model: editor.hasSpec && editor.expanded ? editor.spec.filters : []
+        model: editor.hasSpec && editor.expanded ? editor.spec.filters.length : 0
         delegate: ColumnLayout {
             id: group
-            required property var modelData
             required property int index
-            readonly property string section: editor.filterSection(modelData.tag)
+            readonly property var filter: editor.spec.filters[index]
+            readonly property string section: editor.filterSection(filter.tag)
             readonly property bool first: index === 0
                 || editor.filterSection(editor.spec.filters[index - 1].tag) !== section
             Layout.fillWidth: true
@@ -134,13 +142,16 @@ ColumnLayout {
             }
             FilterRow {
                 visible: !group.folded
-                filter: group.modelData
-                on: { editor.editable.rev; return editor.spec.filters[group.index].enabled }
+                filter: group.filter
+                on: group.filter.enabled
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                onToggled: editor.editable.toggleFilter(group.index)
-                onBoundEdited: (bound, value) => editor.editable.setBound(group.index, bound, value)
+                onToggled: editor.filterToggled(group.index)
+                onBoundEdited: (bound, value) => {
+                    if (value === null) editor.boundCleared(group.index, bound)
+                    else editor.boundSet(group.index, bound, value)
+                }
                 Layout.fillWidth: true
             }
         }

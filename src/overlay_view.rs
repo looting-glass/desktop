@@ -3,6 +3,7 @@
 //! the view, so none can leave a field from the item before behind.
 
 use crate::check::Ticket;
+use crate::edited_spec::EditedSpec;
 use crate::exchange::Exchange;
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
@@ -38,8 +39,8 @@ pub struct OverlayView {
     pub title: String,
     /// The map check, for a map or waystone.
     pub map_info: Option<MapCheck>,
-    /// The search's filters, once they're made.
-    pub spec: Option<Spec>,
+    /// The search's filters, once they're made, as the player edited them.
+    pub spec: Option<EditedSpec>,
     /// The item's wiki or poedb page.
     pub info_url: String,
     pub ninja: String,
@@ -97,6 +98,9 @@ impl OverlayView {
         self.message = format!("Matched: {total}");
         self.listings = listings;
         self.trade_url = trade_url;
+        if let Some(spec) = &mut self.spec {
+            spec.listings_found();
+        }
     }
 
     /// The search failed with `message`; what the one before found stays.
@@ -105,10 +109,21 @@ impl OverlayView {
         self.message = message;
     }
 
+    /// The filters were edited since the listings shown were found.
+    pub fn edited(&self) -> bool {
+        self.spec.as_ref().is_some_and(EditedSpec::edited)
+    }
+
+    /// Search was pressed: the spec to search for, if there is one. Edits from now on are newer
+    /// than what that search finds.
+    pub fn search(&mut self) -> Option<Spec> {
+        self.spec.as_mut().map(EditedSpec::searched)
+    }
+
     /// The values as JSON for the overlay, which reads one that isn't there as empty.
     pub fn json(&self) -> OverlayJson {
         OverlayJson {
-            spec: json_or_empty(self.spec.as_ref()),
+            spec: json_or_empty(self.spec.as_ref().map(EditedSpec::spec)),
             map_info: json_or_empty(self.map_info.as_ref()),
             exchange: json_or_empty(self.exchange.as_ref()),
         }
@@ -169,7 +184,7 @@ mod tests {
     fn checked() -> OverlayView {
         let mut view = OverlayView::checking("Strand Map".into(), None);
         view.info_url = "https://www.poewiki.net/wiki/Strand_Map".into();
-        view.spec = Some(spec());
+        view.spec = Some(EditedSpec::new(spec()));
         view.ninja = "12 chaos".into();
         view.exchange = Some(exchange());
         view.found(vec![listing()], 40, "https://www.pathofexile.com/trade/search/Standard/abc".into());
@@ -238,6 +253,61 @@ mod tests {
         let mut view = checked();
         view.fail_search("Rate limited".into());
         assert_eq!(view, OverlayView { state: OverlayState::SearchError, message: "Rate limited".into(), ..checked() });
+    }
+
+    /// `checked()` with its base toggled in the overlay.
+    fn edited() -> OverlayView {
+        let mut view = checked();
+        view.spec.as_mut().unwrap().toggle_base();
+        view
+    }
+
+    #[test]
+    fn a_new_item_is_unedited_through_its_first_search() {
+        let mut view = OverlayView::checking("Strand Map".into(), None);
+        assert!(!view.edited());
+        view.spec = Some(EditedSpec::new(spec()));
+        view.start_search();
+        view.found(vec![listing()], 40, "https://trade/abc".into());
+        assert!(!view.edited());
+    }
+
+    #[test]
+    fn an_edit_stays_until_a_search_for_it_finds_listings() {
+        let mut view = edited();
+        assert!(view.edited());
+        let searched = view.search().unwrap();
+        assert!(searched.use_base, "the search is for the edited spec");
+        view.start_search();
+        assert!(view.edited(), "the old listings are still on screen");
+        view.found(vec![listing()], 12, "https://trade/def".into());
+        assert!(!view.edited(), "the listings are for these filters now");
+    }
+
+    #[test]
+    fn a_failed_search_leaves_it_edited() {
+        let mut view = edited();
+        view.search();
+        view.start_search();
+        view.fail_search("Rate limited".into());
+        assert!(view.edited(), "the listings on screen are for the filters before");
+    }
+
+    #[test]
+    fn an_edit_during_a_search_stays_edited() {
+        let mut view = edited();
+        view.search();
+        view.start_search();
+        view.spec.as_mut().unwrap().step_corrupted_search();
+        view.found(vec![listing()], 12, "https://trade/def".into());
+        assert!(view.edited(), "the listings are for the filters before that edit");
+    }
+
+    #[test]
+    fn a_new_item_drops_the_edits_not_searched() {
+        let view = edited();
+        assert!(view.edited());
+        assert!(!OverlayView::checking("Strand Map".into(), None).edited());
     }
 
     #[test]

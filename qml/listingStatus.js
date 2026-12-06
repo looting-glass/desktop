@@ -5,9 +5,6 @@
 
 var names = ["securable", "available", "any"]
 
-// The default, as in Rust: instant buyout.
-var defaultName = names[0]
-
 var labels = {
     securable: "instant buyout",
     available: "instant buyout and in person",
