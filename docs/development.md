@@ -2,7 +2,8 @@
 
 Looting Glass is written in Rust with a Qt 6 / QML interface, joined by
 [cxx-qt](https://github.com/KDAB/cxx-qt). [Install](install.md#from-source) lists what a build
-needs. Contributions follow the conventions in [`AGENTS.md`](../AGENTS.md).
+needs. [Contributing](../CONTRIBUTING.md) says how to propose a change, and
+[`AGENTS.md`](../AGENTS.md) has the project's conventions.
 
 ## Build and test
 

@@ -71,7 +71,8 @@ LOOTINGGLASS_MOCK=1 LOOTINGGLASS_DEMO=dev/boots.txt cargo run   # price-check a 
 ```
 
 [Development](docs/development.md) covers the dev environment variables, the source layout,
-releases and porting. [`AGENTS.md`](AGENTS.md) has the project's conventions.
+releases and porting. [Contributing](CONTRIBUTING.md) says how to report bugs and propose changes,
+and [`AGENTS.md`](AGENTS.md) has the project's conventions.
 
 ## Thanks & inspiration
 

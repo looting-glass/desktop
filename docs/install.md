@@ -58,8 +58,12 @@ Building needs a Rust toolchain (edition 2024) and a C++ compiler, plus the Qt p
 sudo pacman -S --needed rustup qt6-base qt6-declarative layer-shell-qt kirigami qqc2-desktop-style
 git clone https://github.com/looting-glass/desktop.git looting-glass
 cd looting-glass
+git checkout "$(git describe --tags --abbrev=0)"
 ./install.sh
 ```
+
+The `git checkout` line picks the latest release. `main` is where development happens: it passes
+the tests but can hold unfinished work between releases. To build it anyway, leave that line out.
 
 ### What install.sh does
 
