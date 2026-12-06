@@ -35,7 +35,7 @@ RowLayout {
             id: warnRow
             spacing: 4
             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-            Label { text: "⚠"; font.bold: true; font.pointSize: TextScale.points(9); color: footer.appTheme.caution }
+            Label { text: "⚠"; font.bold: true; font.pointSize: 9; color: footer.appTheme.caution }
             Label {
                 text: footer.rateWarning
                 font.bold: true
