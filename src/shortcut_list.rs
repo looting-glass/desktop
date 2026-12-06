@@ -107,14 +107,70 @@ struct Fixed {
 
 /// The shortcuts that aren't chat commands.
 const FIXED: &[Fixed] = &[
-    Fixed { id: "price-check", description: "Price check hovered item", section: Section::PriceCheck, event: Event::PriceCheck, default_keys: Some("CTRL+D"), scope: Scope::Game },
-    Fixed { id: "item-info", description: "Open hovered item on poedb or the wiki", section: Section::PriceCheck, event: Event::OpenItemInfo, default_keys: None, scope: Scope::Game },
-    Fixed { id: "hide-overlay", description: "Hide price overlay", section: Section::PriceCheck, event: Event::HideOverlay, default_keys: None, scope: Scope::Anywhere },
-    Fixed { id: "toggle-game", description: "Switch between PoE 1 and PoE 2", section: Section::PriceCheck, event: Event::ToggleGame, default_keys: None, scope: Scope::Anywhere },
-    Fixed { id: "paste-stash-search", description: "Paste stash search", section: Section::PriceCheck, event: Event::PasteStashSearch, default_keys: None, scope: Scope::Game },
-    Fixed { id: "currency", description: "Currency prices", section: Section::Windows, event: Event::OpenCurrency, default_keys: Some("CTRL+SHIFT+D"), scope: Scope::Anywhere },
-    Fixed { id: "manual-check", description: "Manual price check", section: Section::Windows, event: Event::OpenManual, default_keys: None, scope: Scope::Anywhere },
-    Fixed { id: "settings", description: "Looting Glass settings", section: Section::Windows, event: Event::OpenSettings, default_keys: None, scope: Scope::Anywhere },
+    Fixed {
+        id: "price-check",
+        description: "Price check hovered item",
+        section: Section::PriceCheck,
+        event: Event::PriceCheck,
+        default_keys: Some("CTRL+D"),
+        scope: Scope::Game,
+    },
+    Fixed {
+        id: "item-info",
+        description: "Open hovered item on poedb or the wiki",
+        section: Section::PriceCheck,
+        event: Event::OpenItemInfo,
+        default_keys: None,
+        scope: Scope::Game,
+    },
+    Fixed {
+        id: "hide-overlay",
+        description: "Hide price overlay",
+        section: Section::PriceCheck,
+        event: Event::HideOverlay,
+        default_keys: None,
+        scope: Scope::Anywhere,
+    },
+    Fixed {
+        id: "toggle-game",
+        description: "Switch between PoE 1 and PoE 2",
+        section: Section::PriceCheck,
+        event: Event::ToggleGame,
+        default_keys: None,
+        scope: Scope::Anywhere,
+    },
+    Fixed {
+        id: "paste-stash-search",
+        description: "Paste stash search",
+        section: Section::PriceCheck,
+        event: Event::PasteStashSearch,
+        default_keys: None,
+        scope: Scope::Game,
+    },
+    Fixed {
+        id: "currency",
+        description: "Currency prices",
+        section: Section::Windows,
+        event: Event::OpenCurrency,
+        default_keys: Some("CTRL+SHIFT+D"),
+        scope: Scope::Anywhere,
+    },
+    Fixed {
+        id: "manual-check",
+        description: "Manual price check",
+        section: Section::Windows,
+        event: Event::OpenManual,
+        default_keys: None,
+        scope: Scope::Anywhere,
+    },
+    Fixed {
+        id: "settings",
+        description: "Looting Glass settings",
+        section: Section::Windows,
+        event: Event::OpenSettings,
+        default_keys: None,
+        scope: Scope::Anywhere,
+    },
 ];
 
 #[cfg(test)]

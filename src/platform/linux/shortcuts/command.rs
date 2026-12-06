@@ -102,9 +102,8 @@ pub fn send(id: &str) -> Result<()> {
 }
 
 fn send_to(socket: &Path, id: &str) -> Result<()> {
-    let mut stream = std::os::unix::net::UnixStream::connect(socket).context(
-        "Looting Glass isn't running, or takes its shortcuts from the desktop here instead of from `lootingglass trigger`",
-    )?;
+    let mut stream = std::os::unix::net::UnixStream::connect(socket)
+        .context("Looting Glass isn't running, or takes its shortcuts from the desktop here instead of from `lootingglass trigger`")?;
     stream.write_all(format!("{id}\n").as_bytes())?;
     Ok(())
 }
@@ -117,8 +116,7 @@ mod tests {
     /// A folder for one test's socket, under the system's temporary folder; not created yet.
     fn scratch_dir() -> PathBuf {
         static RUN: AtomicU32 = AtomicU32::new(0);
-        std::env::temp_dir()
-            .join(format!("lootingglass-trigger-{}-{}", std::process::id(), RUN.fetch_add(1, Ordering::Relaxed)))
+        std::env::temp_dir().join(format!("lootingglass-trigger-{}-{}", std::process::id(), RUN.fetch_add(1, Ordering::Relaxed)))
     }
 
     fn block_on<T>(future: impl Future<Output = T>) -> T {

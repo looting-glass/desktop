@@ -94,15 +94,39 @@ fn weapon_filters(item: &Item) -> Vec<Filter> {
     let dps = pdps + edps + cdps;
     let mut filters = Vec::new();
     if w.phys > 0.0 {
-        filters.push(filter(ItemFilter::Property.id("pdps"), q20_label("Physical DPS", pdps_raw, pdps), "weapon", true, Bounds::at_least(pdps)));
+        filters.push(filter(
+            ItemFilter::Property.id("pdps"),
+            q20_label("Physical DPS", pdps_raw, pdps),
+            "weapon",
+            true,
+            Bounds::at_least(pdps),
+        ));
     }
     if w.ele > 0.0 {
-        filters.push(filter(ItemFilter::Property.id("edps"), format!("Elemental DPS: {edps}"), "weapon", edps > pdps, Bounds::at_least(edps)));
+        filters.push(filter(
+            ItemFilter::Property.id("edps"),
+            format!("Elemental DPS: {edps}"),
+            "weapon",
+            edps > pdps,
+            Bounds::at_least(edps),
+        ));
     }
     filters.push(filter(ItemFilter::Property.id("dps"), format!("Total DPS: {dps}"), "weapon", false, Bounds::at_least(dps)));
-    filters.push(filter(ItemFilter::Property.id("aps"), format!("Attacks per Second: {:.2}", w.aps), "weapon", false, Bounds::at_least(w.aps)));
+    filters.push(filter(
+        ItemFilter::Property.id("aps"),
+        format!("Attacks per Second: {:.2}", w.aps),
+        "weapon",
+        false,
+        Bounds::at_least(w.aps),
+    ));
     if w.crit > 0.0 {
-        filters.push(filter(ItemFilter::Property.id("crit"), format!("Critical Chance: {:.2}%", w.crit), "weapon", false, Bounds::at_least(w.crit)));
+        filters.push(filter(
+            ItemFilter::Property.id("crit"),
+            format!("Critical Chance: {:.2}%", w.crit),
+            "weapon",
+            false,
+            Bounds::at_least(w.crit),
+        ));
     }
     filters
 }
@@ -130,7 +154,13 @@ fn socket_filters(item: &Item, game: Game) -> Vec<Filter> {
             let links = item.max_links();
             let mut filters = Vec::new();
             if links >= 2 {
-                filters.push(filter(ItemFilter::Socket.id("links"), format!("Links: {links}"), "socket", links >= 5, Bounds::at_least(links as f64)));
+                filters.push(filter(
+                    ItemFilter::Socket.id("links"),
+                    format!("Links: {links}"),
+                    "socket",
+                    links >= 5,
+                    Bounds::at_least(links as f64),
+                ));
             }
             filters.push(filter(ItemFilter::Socket.id("sockets"), format!("Sockets: {n}"), "socket", false, Bounds::at_least(n as f64)));
             filters
@@ -226,9 +256,8 @@ fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeC
     let important = IMPORTANT.iter().any(|k| m.template.contains(k));
     let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), group, important, bounds);
     stat.tier = m.tier;
-    stat.range = (!m.ranges.is_empty()).then(|| {
-        m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", ")
-    });
+    stat.range = (!m.ranges.is_empty())
+        .then(|| m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", "));
     Some(stat)
 }
 
@@ -303,14 +332,22 @@ fn num_text(x: f64) -> String {
 
 /// Mods worth enabling by default (APT-style heuristic); everything else starts unchecked.
 const IMPORTANT: &[&str] = &[
-    "Resistance", "maximum Life", "Movement Speed", "all Attributes", "Spirit", "Level of all",
-    "maximum Energy Shield", "Critical", "increased Physical Damage", "Attack Speed", "Cast Speed",
+    "Resistance",
+    "maximum Life",
+    "Movement Speed",
+    "all Attributes",
+    "Spirit",
+    "Level of all",
+    "maximum Energy Shield",
+    "Critical",
+    "increased Physical Damage",
+    "Attack Speed",
+    "Cast Speed",
     "Allies in your Presence",
 ];
 
-const PROP_LABELS: &[(&str, &str)] = &[
-    ("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Ward"), ("block", "Block"),
-];
+const PROP_LABELS: &[(&str, &str)] =
+    &[("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Ward"), ("block", "Block")];
 
 /// Trade-site category for an "Item Class:" value (same ids on both trade sites; game-only
 /// classes simply never appear in the other game's item text).
@@ -413,8 +450,10 @@ fn flag_supported(game: Game, key: &str) -> bool {
 }
 
 const FLAG_LABELS: &[(&str, &str)] = &[
-    ("fractured_item", "Fractured item"), ("synthesised_item", "Synthesised item"),
-    ("searing_item", "Searing Exarch item"), ("tangled_item", "Eater of Worlds item"),
+    ("fractured_item", "Fractured item"),
+    ("synthesised_item", "Synthesised item"),
+    ("searing_item", "Searing Exarch item"),
+    ("tangled_item", "Eater of Worlds item"),
     ("veiled", "Has a veiled mod"),
 ];
 

@@ -6,11 +6,7 @@ use anyhow::{Context, Result, bail};
 /// Run `program` and return what it printed. When it exits with an error, fail with what it
 /// said about it.
 pub async fn run(program: &str, args: &[&str]) -> Result<String> {
-    let out = tokio::process::Command::new(program)
-        .args(args)
-        .output()
-        .await
-        .with_context(|| format!("running {program}"))?;
+    let out = tokio::process::Command::new(program).args(args).output().await.with_context(|| format!("running {program}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
     if !out.status.success() {
         bail!("{program} {}: {}", out.status, error_text(&String::from_utf8_lossy(&out.stderr), &stdout));

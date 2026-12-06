@@ -194,7 +194,8 @@ mod tests {
 
     #[test]
     fn best_offer_for_a_pair_of_items() {
-        let PairOffers::Best { offer, url } = block(best_offer(Game::Poe1, "Standard", ListingStatus::Online, "Chaos Orb", "Divine Orb", "test")).unwrap()
+        let PairOffers::Best { offer, url } =
+            block(best_offer(Game::Poe1, "Standard", ListingStatus::Online, "Chaos Orb", "Divine Orb", "test")).unwrap()
         else {
             panic!("the mock offers every pair");
         };

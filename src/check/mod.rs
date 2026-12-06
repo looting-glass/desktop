@@ -239,7 +239,10 @@ pub async fn search(item: Ticket, spec: trade::Spec) {
 
 /// Run `search`, replacing the search before, unless a newer item has started: it would cancel
 /// that item's search. The two happen under one lock, so a newer check can't start between.
-fn start_search(item: Ticket, search: impl Future<Output = anyhow::Result<trade::PriceResult>> + Send + 'static) -> Option<(Ticket, JoinHandle<anyhow::Result<trade::PriceResult>>)> {
+fn start_search(
+    item: Ticket,
+    search: impl Future<Output = anyhow::Result<trade::PriceResult>> + Send + 'static,
+) -> Option<(Ticket, JoinHandle<anyhow::Result<trade::PriceResult>>)> {
     let mut checks = checks();
     let ticket = checks.current.new_search(item)?;
     let task = tokio::spawn(search);
@@ -294,7 +297,12 @@ async fn run_search(item: Ticket, spec: trade::Spec) {
 /// What to list the item at, from what the listings just fetched ask, as of `now`. Listings in
 /// different currencies are compared at the Currency Exchange's latest hourly rates; without them,
 /// only the most common currency counts.
-async fn suggest_price(asking: &[suggest::Asking], spec: &trade::Spec, cfg: &Config, now: chrono::DateTime<chrono::Utc>) -> suggest::Suggestion {
+async fn suggest_price(
+    asking: &[suggest::Asking],
+    spec: &trade::Spec,
+    cfg: &Config,
+    now: chrono::DateTime<chrono::Utc>,
+) -> suggest::Suggestion {
     let rates = market::listing_rates(spec.game, &spec.league, &cfg.user_agent())
         .await
         .inspect_err(|e| log::warn!("exchange rates for the suggested price: {e:#}"))

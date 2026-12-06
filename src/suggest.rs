@@ -33,7 +33,9 @@ impl Suggestion {
     /// What the overlay says.
     pub fn text(&self) -> String {
         match self {
-            Suggestion::ListAt { amount, currency, listings } => format!("List at about {amount} {currency}, from {listings} recent listings"),
+            Suggestion::ListAt { amount, currency, listings } => {
+                format!("List at about {amount} {currency}, from {listings} recent listings")
+            }
             Suggestion::TooFew => "Too few recent listings to suggest a price".into(),
         }
     }

@@ -19,9 +19,7 @@ struct Keyboard {
 static KEYBOARD: Mutex<Option<Keyboard>> = Mutex::const_new(None);
 
 fn token_path() -> PathBuf {
-    dirs::state_dir()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("lootingglass/remote-desktop.token")
+    dirs::state_dir().unwrap_or_else(std::env::temp_dir).join("lootingglass/remote-desktop.token")
 }
 
 async fn open_keyboard() -> Result<Keyboard> {
@@ -163,11 +161,19 @@ mod tests {
             keys,
             [
                 Key::Wait(crate::game_paste::KEYS_LET_GO),
-                code(KEY_ENTER, true), code(KEY_ENTER, false),
+                code(KEY_ENTER, true),
+                code(KEY_ENTER, false),
                 Key::Wait(crate::chat::CHAT_OPENS),
-                code(KEY_RIGHTCTRL, true), code(KEY_A, true), code(KEY_A, false), code(KEY_RIGHTCTRL, false),
-                code(KEY_RIGHTCTRL, true), code(KEY_V, true), code(KEY_V, false), code(KEY_RIGHTCTRL, false),
-                code(KEY_ENTER, true), code(KEY_ENTER, false),
+                code(KEY_RIGHTCTRL, true),
+                code(KEY_A, true),
+                code(KEY_A, false),
+                code(KEY_RIGHTCTRL, false),
+                code(KEY_RIGHTCTRL, true),
+                code(KEY_V, true),
+                code(KEY_V, false),
+                code(KEY_RIGHTCTRL, false),
+                code(KEY_ENTER, true),
+                code(KEY_ENTER, false),
             ]
         );
     }

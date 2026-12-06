@@ -75,7 +75,8 @@ fn table() -> String {
     table
 }
 
-const TABLE_START: &str = "<!-- Generated from src/platform/linux/desktops.rs by `LOOTINGGLASS_UPDATE_DOCS=1 cargo test desktops_table` -->\n";
+const TABLE_START: &str =
+    "<!-- Generated from src/platform/linux/desktops.rs by `LOOTINGGLASS_UPDATE_DOCS=1 cargo test desktops_table` -->\n";
 const TABLE_END: &str = "<!-- End of the generated table -->";
 
 /// `doc` with the text between the table markers replaced by `table`, or None without markers.

@@ -64,14 +64,7 @@ mod tests {
     #[test]
     fn opens_chat_replaces_what_was_there_and_sends() {
         let paste = paste("/hideout").unwrap();
-        let expected = [
-            Step::Wait(KEYS_LET_GO),
-            Step::Enter,
-            Step::Wait(CHAT_OPENS),
-            Step::SelectAll,
-            Step::Paste,
-            Step::Enter,
-        ];
+        let expected = [Step::Wait(KEYS_LET_GO), Step::Enter, Step::Wait(CHAT_OPENS), Step::SelectAll, Step::Paste, Step::Enter];
         assert_eq!(paste.steps, expected);
         assert_eq!(paste.text, "/hideout");
     }

@@ -1,7 +1,7 @@
 //! Official trade API client (pathofexile.com/api/trade for PoE 1, /api/trade2 for PoE 2).
 
-mod filter_id;
 mod default_search;
+mod filter_id;
 mod game_data;
 
 use default_search::{default_search, resolve_base};
@@ -10,9 +10,9 @@ use game_data::GameData;
 pub use filter_id::{FilterId, ItemFilter};
 
 use crate::config::{Config, Game, urlencode};
-use crate::named_enum::named_enum;
 use crate::http;
 use crate::item::Item;
+use crate::named_enum::named_enum;
 use crate::ratelimit;
 use crate::suggest::Asking;
 use anyhow::{Context, Result, bail};
@@ -177,11 +177,7 @@ pub async fn leagues(game: Game, ua: &str) -> Result<Vec<String>> {
         realm: Option<String>,
     }
     let ls: Vec<L> = serde_json::from_value(v["result"].clone())?;
-    Ok(ls
-        .into_iter()
-        .filter(|l| l.realm.as_deref().is_none_or(|r| r == game.realm()))
-        .map(|l| l.id)
-        .collect())
+    Ok(ls.into_iter().filter(|l| l.realm.as_deref().is_none_or(|r| r == game.realm())).map(|l| l.id).collect())
 }
 
 async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
@@ -271,8 +267,12 @@ fn num(x: f64) -> Value {
 
 fn range(f: &Filter) -> Value {
     let mut v = json!({});
-    if let Some(m) = f.min { v["min"] = num(m) }
-    if let Some(m) = f.max { v["max"] = num(m) }
+    if let Some(m) = f.min {
+        v["min"] = num(m)
+    }
+    if let Some(m) = f.max {
+        v["max"] = num(m)
+    }
     v
 }
 
@@ -438,7 +438,9 @@ mod tests {
         assert_eq!(rare.search_corrupted, CorruptedSearch::Any, "rares: either");
 
         let option = |s: &Spec| build_query(s)["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"].clone();
-        for (searched, sent) in [(CorruptedSearch::Any, Value::Null), (CorruptedSearch::No, json!("false")), (CorruptedSearch::Yes, json!("true"))] {
+        for (searched, sent) in
+            [(CorruptedSearch::Any, Value::Null), (CorruptedSearch::No, json!("false")), (CorruptedSearch::Yes, json!("true"))]
+        {
             rare.search_corrupted = searched;
             assert_eq!(option(&rare), sent, "{searched:?}");
         }
@@ -487,33 +489,34 @@ mod tests {
             assert!(!filter(&s, off).enabled, "{off} should start unchecked");
         }
         // The roll give or take the 20% default tolerance, widened to whole numbers.
-        let bounds = |label| { let f = filter(&s, label); (f.min, f.max) };
+        let bounds = |label| {
+            let f = filter(&s, label);
+            (f.min, f.max)
+        };
         assert_eq!(bounds("+52 to maximum Life"), (Some(41.0), Some(63.0)));
         assert_eq!(bounds("total Elemental Resistance"), (Some(44.0), Some(66.0)));
     }
 
     fn pseudos(s: &Spec) -> Vec<(String, &str, bool)> {
-        s.filters
-            .iter()
-            .filter(|f| f.tag == "pseudo")
-            .map(|f| (f.id.to_string(), f.label.as_str(), f.enabled))
-            .collect()
+        s.filters.iter().filter(|f| f.tag == "pseudo").map(|f| (f.id.to_string(), f.label.as_str(), f.enabled)).collect()
     }
 
     #[test]
     fn poe1_ring_searches_totals() {
         let s = spec_for(include_str!("../../dev/ring.txt"), Game::Poe1);
-        assert_eq!(pseudos(&s), vec![
-            ("pseudo.pseudo_total_elemental_resistance".to_string(), "+90% total Elemental Resistance", true),
-            ("pseudo.pseudo_total_life".to_string(), "+58 total maximum Life", true),
-            ("pseudo.pseudo_total_resistance".to_string(), "+107% total Resistance", false),
-        ]);
+        assert_eq!(
+            pseudos(&s),
+            vec![
+                ("pseudo.pseudo_total_elemental_resistance".to_string(), "+90% total Elemental Resistance", true),
+                ("pseudo.pseudo_total_life".to_string(), "+58 total maximum Life", true),
+                ("pseudo.pseudo_total_resistance".to_string(), "+107% total Resistance", false),
+            ]
+        );
         assert!(filter(&s, "Chaos Resistance").enabled, "chaos isn't part of the elemental total");
         assert!(!filter(&s, "Fire Resistance").enabled, "implicits add to the total too");
         assert!(!filter(&s, "+48 to maximum Life").enabled);
         let q = build_query(&s);
-        let ids: Vec<&str> =
-            q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
+        let ids: Vec<&str> = q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
         assert!(ids.contains(&"pseudo.pseudo_total_elemental_resistance"));
         assert!(!ids.iter().any(|id| id.ends_with("stat_mock4")), "cold resistance isn't searched on its own");
     }
@@ -521,11 +524,14 @@ mod tests {
     #[test]
     fn poe2_ring_searches_poe2_totals() {
         let s = spec_for(include_str!("../../dev/ring-poe2.txt"), Game::Poe2);
-        assert_eq!(pseudos(&s), vec![
-            ("pseudo.pseudo_total_elemental_resistance".to_string(), "+88% total Elemental Resistance", true),
-            ("pseudo.pseudo_total_life".to_string(), "+61 total maximum Life", true),
-            ("pseudo.pseudo_total_attributes".to_string(), "+32 total to Attributes", false),
-        ]);
+        assert_eq!(
+            pseudos(&s),
+            vec![
+                ("pseudo.pseudo_total_elemental_resistance".to_string(), "+88% total Elemental Resistance", true),
+                ("pseudo.pseudo_total_life".to_string(), "+61 total maximum Life", true),
+                ("pseudo.pseudo_total_attributes".to_string(), "+32 total to Attributes", false),
+            ]
+        );
         assert_eq!(filter(&s, "total Elemental").min, Some(70.0));
         assert!(!filter(&s, "all Elemental Resistances").enabled);
     }
@@ -628,8 +634,7 @@ mod tests {
         assert!(!by_id(&s, "flag:veiled").enabled, "veiled is opt-in");
         let q = build_query(&s);
         assert_eq!(q["query"]["filters"]["misc_filters"]["filters"]["fractured_item"]["option"], "true");
-        let ids: Vec<&str> =
-            q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
+        let ids: Vec<&str> = q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
         assert!(ids.contains(&"pseudo.pseudo_has_hunter_influence"));
         // The same lines in a PoE 2 item: no influences there, and only the flags PoE 2 has.
         let s2 = spec_for(include_str!("../../dev/influenced.txt"), Game::Poe2);
@@ -725,7 +730,8 @@ mod tests {
     fn listings_over_a_week_old_are_marked_stale() {
         let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
         let at = |listed: &str| json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": listed } });
-        let mut listings = vec![listing(&at("2026-11-20T12:00:00Z"), now), listing(&at("2026-12-04T12:00:00Z"), now), listing(&json!({}), now)];
+        let mut listings =
+            vec![listing(&at("2026-11-20T12:00:00Z"), now), listing(&at("2026-12-04T12:00:00Z"), now), listing(&json!({}), now)];
         mark_stale(&mut listings, now);
         let stale: Vec<bool> = listings.iter().map(|l| l.stale).collect();
         assert_eq!(stale, [true, false, false], "15 days, 1 day, no listed time");

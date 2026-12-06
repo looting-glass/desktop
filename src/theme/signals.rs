@@ -16,11 +16,9 @@ pub struct Signals {
     pub positive: Color,
 }
 
-const DARK: Signals =
-    Signals { danger: Color::hex(0xe06c6c), caution: Color::hex(0xe0b84a), positive: Color::hex(0x6cc070) };
+const DARK: Signals = Signals { danger: Color::hex(0xe06c6c), caution: Color::hex(0xe0b84a), positive: Color::hex(0x6cc070) };
 
-const LIGHT: Signals =
-    Signals { danger: Color::hex(0xc0392b), caution: Color::hex(0x8f6200), positive: Color::hex(0x1f7f3a) };
+const LIGHT: Signals = Signals { danger: Color::hex(0xc0392b), caution: Color::hex(0x8f6200), positive: Color::hex(0x1f7f3a) };
 
 /// Signal colours mostly colour short text ("DEADLY", "▼ 12%"), so they get the 4.5:1 WCAG asks
 /// of text.
