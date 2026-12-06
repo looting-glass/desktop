@@ -16,7 +16,7 @@ pub enum ListingRole {
     Stale,
 }
 
-// Named as the listings' JSON keys were, which the table's delegate still binds to.
+// The names of the `required property`s the listings table's delegate binds to.
 named_enum!(ListingRole, "listing role", {
     Price => "price",
     Seller => "seller",

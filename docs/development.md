@@ -127,6 +127,8 @@ you can leave the desktop alone.
 | `src/platform/windows.rs` | Windows backend (experimental): RegisterHotKey, SendInput, Win32 clipboard |
 | `src/theme/` | Themes: presets, palettes worked out from three colours, theme codes |
 | `src/bridge.rs` | cxx-qt `Backend` object the QML binds to |
+| `src/listings_model.rs` | cxx-qt `Listings` list model of the overlay's listings |
+| `src/list_model.rs` | What every list model shares: role values and the safe row-notification wrappers |
 | `qml/` | Overlay, manual check, currency and settings views |
 | `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, layer-shell setup |
 | `docs/` | This documentation, also published on the website |
