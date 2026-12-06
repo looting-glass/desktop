@@ -42,6 +42,9 @@ ApplicationWindow {
             RowLayout {
                 spacing: 8
                 Image {
+                    objectName: "appIcon"
+                    // The app icon stays with the desktop files in data/icons/; the build puts it
+                    // at the same place beside qml/ in the module's resources.
                     source: "../data/icons/dev.lootingglass.LootingGlass.svg"
                     sourceSize: Qt.size(40, 40)
                     Layout.preferredWidth: 40

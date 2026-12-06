@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import dev.lootingglass
 import "../../qml"
+import "images.js" as Images
 
 // The manual check: item text pasted or typed, checked with the button or Ctrl+Enter.
 Item {
@@ -29,6 +30,14 @@ Item {
         function input() { return findChild(manual.contentItem, "itemText") }
         function errorLabel() { return findChild(manual.contentItem, "checkError") }
         function button(name) { return findChild(manual.contentItem, name) }
+
+        // Beside the heading and on Check price: the app icon, from data/icons/ beside qml/.
+        function test_the_app_icon_shows() {
+            compare(findChild(manual.contentItem, "appIcon").status, Image.Ready)
+            const onButton = Images.withSource(button("checkPrice"))
+            compare(onButton.length, 1)
+            compare(onButton[0].status, Image.Ready)
+        }
 
         function test_opening_puts_the_cursor_in_the_text() {
             verify(input().activeFocus)

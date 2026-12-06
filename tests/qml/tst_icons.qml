@@ -1,43 +1,42 @@
 import QtQuick
 import QtTest
 import "../../qml"
+import "images.js" as Images
 
 // The bundled icons: components name them relative to their own file ("icons/close.svg"), and they
-// load here from the checkout as they do in the app from the QML module's resources.
+// load here from the checkout as they do in the app from the QML module's resources. Both ways a
+// component draws one are covered: an IconImage of its own, and a control's icon.source.
 Item {
-    width: 300
-    height: 200
+    width: 400
+    height: 300
 
     TestTheme { id: testTheme }
 
     Column {
-        id: components
-        SectionHeader { appTheme: testTheme; title: "Mods"; width: 300 }
-        SearchOption { faintText: "gray"; accent: "blue"; bar: "blue"; text: "Corrupted: any"; cycles: true; on: false }
-        SearchOption { faintText: "gray"; accent: "blue"; bar: "blue"; text: "Base"; on: true }
-        LgCheckBox { text: "Check for updates"; checked: true }
-        LinkButton { appTheme: testTheme; label: "Trade"; url: "https://example.com" }
+        SectionHeader { id: sectionHeader; appTheme: testTheme; title: "Mods"; width: 300 }
+        SearchOption { id: searchOption; faintText: "gray"; accent: "blue"; bar: "blue"; text: "Corrupted: any"; cycles: true; on: false }
+        LgCheckBox { id: checkBox; text: "Check for updates"; checked: true }
+        LinkButton { id: linkButton; appTheme: testTheme; label: "Trade"; url: "https://example.com" }
+        ResultActions { id: resultActions; appTheme: testTheme; width: 400 }
     }
 
     TestCase {
         name: "Icons"
         when: windowShown
 
-        // Every image in `item` that has a source: icons, whether drawn by a control or by us.
-        function images(item) {
-            const found = []
-            const walk = it => {
-                if (it.status !== undefined && it.source !== undefined && it.source.toString() !== "")
-                    found.push(it)
-                for (const child of it.children) walk(child)
-            }
-            walk(item)
-            return found
+        function test_icons_load_data() {
+            return [
+                { tag: "an IconImage of its own (SectionHeader)", component: sectionHeader },
+                { tag: "an IconImage of its own (SearchOption)", component: searchOption },
+                { tag: "a checkbox indicator (LgCheckBox)", component: checkBox },
+                { tag: "a link button (LinkButton)", component: linkButton },
+                { tag: "a control's icon.source (ResultActions' Search)", component: resultActions },
+            ]
         }
 
-        function test_the_components_icons_load() {
-            const icons = images(components)
-            verify(icons.length >= 5, "each component draws its icon")
+        function test_icons_load(data) {
+            const icons = Images.withSource(data.component)
+            verify(icons.length > 0, "it draws an icon")
             for (const icon of icons)
                 tryCompare(icon, "status", Image.Ready, 1000, icon.source.toString())
         }
