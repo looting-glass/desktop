@@ -90,7 +90,8 @@ Item {
         function test_search_pressed_during_a_search_goes_out_once_it_is_done() {
             showResult()
             Backend.overlayState = "loading"
-            mouseClick(searchButton())
+            searchButton().click()
+            verify(overlay.searchWaiting, "the press is held")
             compare(Backend.searches, 0, "not while one runs")
             Backend.edited = true
             Backend.overlayState = "result"
@@ -103,7 +104,8 @@ Item {
         function test_search_pressed_during_a_search_is_dropped_for_a_new_item() {
             showResult()
             Backend.overlayState = "loading"
-            mouseClick(searchButton())
+            searchButton().click()
+            verify(overlay.searchWaiting, "the press is held")
             Backend.check++
             Backend.overlayState = "result"
             compare(Backend.searches, 0, "the press was for the item before")
