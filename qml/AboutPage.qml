@@ -8,6 +8,9 @@ import "textScale.js" as TextScale
 // until Settings saves it: load() takes the config, store() writes it.
 ColumnLayout {
     id: page
+    // In the Settings sidebar.
+    readonly property string title: "About"
+    readonly property string navIcon: "nav-about"
     // The window's AppTheme, for the faded colours and the icon set.
     required property var appTheme
     property string version
