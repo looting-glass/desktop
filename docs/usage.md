@@ -49,7 +49,8 @@ for older filters. That keeps a round of edits to one request.
 - **Base type and corruption.** Rares search their whole item class (any boots, say); click
   *Any Boots* to search only their exact base. Click *Corrupted* to go from any, to not
   corrupted, to corrupted only. Uniques and gems start at their own state. Click *Sellers* to
-  switch between sellers who are online and any seller.
+  switch between the listings your settings search (instant buyout by default) and any seller's,
+  for when too few listings show.
 - **Mod tiers.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game) and each mod
   shows its tier and possible roll range, such as "T2 · 50–59", with top-tier rolls highlighted.
   Optionally, the filter minimum is the bottom of the roll's tier instead of the tolerance

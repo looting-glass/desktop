@@ -33,11 +33,17 @@ forum name to the requests Looting Glass sends.
 
 ```toml
 [trade]
-status = "online"        # "online", "any", or "securable" (PoE 2 instant buyout); anything else reads as "online"
+status = "securable"     # "securable" (instant buyout), "available" (instant buyout and in person) or "any"
 stat_tolerance = 20      # % below and above your roll used as the filter min and max
 min_from_tier = false    # with Ctrl+Alt+C item text: min = bottom of the mod's tier range (max still uses the tolerance)
 max_results = 20         # listings shown
 ```
+
+`status` is the trade site's listing status, the same in both games. Instant buyout, the default,
+searches the listings you can buy from the seller's shop whether they're there or not, which is
+how nearly everyone trades now. *Instant buyout and in person* adds sellers who are online to
+trade face to face. A status Looting Glass doesn't know, and the `"online"` older versions saved,
+read as instant buyout.
 
 ## Overlay
 
