@@ -141,8 +141,7 @@ changed code meets these; existing code is brought up to them when you touch it.
 - **Stable Rust only**: no nightly features, `unsafe` only for platform FFI (the Windows API) and
   the list models' row notifications, which stay in one file of safe wrappers
   (`docs/adr/0002-unsafe-only-in-the-list-model-glue.md`), each block with a `// SAFETY:` comment
-  saying why it's sound. New dependencies only when they
-  save real work, and well maintained.
+  saying why it's sound. New dependencies only when they save real work, and well maintained.
 - **Clean builds.** No new `cargo clippy` warnings and no compiler warnings; `cargo fmt` leaves
   nothing to change; `cargo test` passes.
 
@@ -211,3 +210,9 @@ that shape the code. See `docs/agents/domain.md`.
 lists, then reviews it (`/code-review`). The seams in a ticket are agreed already: a test at any
 other seam needs the maintainer's yes first. Everything in *Code quality* and *Verifying changes*
 still applies; the ticket says which of the slower checks (memory, screenshots) it needs.
+
+### Reviewing before a push
+
+`/code-review` on everything since `origin/main`, plus `/rust-review` (`.claude/skills/`) when the
+branch touches Rust: the project's senior Rust review, written as lessons for a reader learning
+Rust. For QML, the Qt Group's *Qt Development Skills* plugin adds `qt-qml-review`.
