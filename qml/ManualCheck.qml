@@ -121,12 +121,14 @@ ApplicationWindow {
                     objectName: "paste"
                     text: "Paste"
                     icon.name: theme.desktopIcons ? "edit-paste" : ""
+                    icon.source: "qrc:/lootingglass/icons/paste.svg"
                     onClicked: { input.selectAll(); input.paste() }
                 }
                 Button {
                     objectName: "clear"
                     text: "Clear"
                     icon.name: theme.desktopIcons ? "edit-clear" : ""
+                    icon.source: "qrc:/lootingglass/icons/clear.svg"
                     enabled: input.text !== ""
                     onClicked: input.clear()
                 }

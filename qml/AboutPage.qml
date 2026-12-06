@@ -77,6 +77,7 @@ ColumnLayout {
                     enabled: !page.updateBusy
                     text: "Install update"
                     icon.name: page.appTheme.desktopIcons ? "system-software-update" : ""
+                    icon.source: "qrc:/lootingglass/icons/download.svg"
                     highlighted: true
                     onClicked: page.installClicked()
                 }
@@ -85,12 +86,14 @@ ColumnLayout {
                     visible: page.updateReady
                     text: "Restart now"
                     icon.name: page.appTheme.desktopIcons ? "view-refresh" : ""
+                    icon.source: "qrc:/lootingglass/icons/refresh.svg"
                     highlighted: true
                     onClicked: page.restartClicked()
                 }
                 Button {
                     text: "Release page"
                     icon.name: page.appTheme.desktopIcons ? "internet-services" : ""
+                    icon.source: "qrc:/lootingglass/icons/external-link.svg"
                     onClicked: Qt.openUrlExternally(page.updateUrl)
                 }
             }

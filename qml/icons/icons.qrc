@@ -22,5 +22,11 @@
     <file>nav-shortcuts.svg</file>
     <file>nav-maps.svg</file>
     <file>nav-about.svg</file>
+    <file>drag-handle.svg</file>
+    <file>warning.svg</file>
+    <file>paste.svg</file>
+    <file>save.svg</file>
+    <file>keyboard.svg</file>
+    <file>download.svg</file>
 </qresource>
 </RCC>

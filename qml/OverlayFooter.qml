@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 // The overlay's last line: a warning when the trade site's rate limit is close, and the version,
@@ -34,7 +35,11 @@ RowLayout {
             id: warnRow
             spacing: 4
             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-            Label { text: "⚠"; font.bold: true; font.pointSize: 9; color: footer.appTheme.caution }
+            IconImage {
+                source: "qrc:/lootingglass/icons/warning.svg"
+                sourceSize: Qt.size(12, 12)
+                color: footer.appTheme.caution
+            }
             Label {
                 text: footer.rateWarning
                 font.bold: true

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 
 // The overlay's drag handle. Dragging it moves the overlay (OverlayDrag follows the cursor); the
 // arrow keys move it too, Shift for bigger steps, for anyone who can't drag precisely.
@@ -59,10 +60,10 @@ MouseArea {
     Keys.onReleased: (e) => {
         if (arrowStep(e) !== null && !e.isAutoRepeat) stepsDone()
     }
-    Label {
+    IconImage {
         anchors.centerIn: parent
-        text: "⠿"
-        font.pixelSize: 18
+        source: "qrc:/lootingglass/icons/drag-handle.svg"
+        sourceSize: Qt.size(16, 16)
         color: handle.containsMouse || handle.pressed || handle.activeFocus ? handle.accent : handle.faintText
     }
 }
