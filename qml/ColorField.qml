@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // A colour setting on Settings → Appearance: a pill tinted with the colour itself, holding a dot
 // of it, its name, its hex code to type into, and a pencil that opens the colour picker.
@@ -17,7 +18,7 @@ Rectangle {
     readonly property color value: valid ? "#" + hex.text.replace("#", "") : palette.mid
     readonly property color ink: palette.text
 
-    implicitWidth: 220
+    implicitWidth: TextScale.pixels(220)
     implicitHeight: 32
     radius: height / 2
     color: Qt.tint(palette.base, Qt.rgba(value.r, value.g, value.b, 0.22))
@@ -52,7 +53,7 @@ Rectangle {
         TextInput {
             id: hex
             objectName: "hex"
-            Layout.preferredWidth: contentWidth > 0 ? contentWidth : 60
+            Layout.preferredWidth: contentWidth > 0 ? contentWidth : TextScale.pixels(60)
             color: field.ink
             selectionColor: field.palette.highlight
             selectedTextColor: field.palette.highlightedText

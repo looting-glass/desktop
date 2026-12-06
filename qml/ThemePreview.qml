@@ -19,7 +19,7 @@ Rectangle {
     color: p ? p.window : desktop.window
     border.color: line
     radius: 6
-    implicitWidth: 220
+    implicitWidth: TextScale.pixels(220)
     implicitHeight: column.implicitHeight + 20
 
     component Chip: Rectangle {
