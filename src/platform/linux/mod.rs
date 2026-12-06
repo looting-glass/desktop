@@ -141,16 +141,7 @@ impl Platform for Linux {
         let window = selection.focus.focus_game().await;
         tokio::time::sleep(Duration::from_millis(40)).await;
         keys.send_copy().await?;
-        // Wine/XWayland can take a while to publish the selection; poll for up to 1.5s.
-        for _ in 0..30 {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            if let Some(now) = tokio::task::spawn_blocking(move || clipboard.read()).await?
-                && !now.trim().is_empty()
-            {
-                return Ok(Copied { text: now, window });
-            }
-        }
-        anyhow::bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
+        Ok(Copied { text: super::game_clipboard::copied_text(clipboard).await?, window })
     }
 
     async fn paste_into_game<F>(paste_for: impl FnOnce(GameWindow) -> F) -> Result<()>
@@ -163,8 +154,8 @@ impl Platform for Linux {
             anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends nothing to the game.");
         }
         let focus = selection.focus;
-        super::paste::focused_paste(move || focus.focus_game(), paste_for, |Paste { text, steps }| {
-            super::paste::with_text_on_clipboard(clipboard, text, keys.send_steps(steps))
+        super::game_clipboard::focused_paste(move || focus.focus_game(), paste_for, |Paste { text, steps }| {
+            super::game_clipboard::with_text_on_clipboard(clipboard, text, keys.send_steps(steps))
         })
         .await
     }

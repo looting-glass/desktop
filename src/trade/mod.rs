@@ -10,6 +10,7 @@ use game_data::GameData;
 pub use filter_id::{FilterId, ItemFilter};
 
 use crate::config::{Config, Game, urlencode};
+use crate::named_enum::named_enum;
 use crate::http;
 use crate::item::Item;
 use crate::ratelimit;
@@ -26,7 +27,7 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 
 static DATA: [OnceCell<GameData>; 2] = [OnceCell::const_new(), OnceCell::const_new()];
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Listing {
     pub price: String,
     pub seller: String,
@@ -48,7 +49,7 @@ pub struct PriceResult {
 }
 
 /// One toggleable search criterion shown in the overlay.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Filter {
     pub id: FilterId,
     pub label: String,
@@ -74,9 +75,9 @@ pub enum CorruptedSearch {
     Yes,
 }
 
-impl CorruptedSearch {
-    const ALL: [Self; 3] = [Self::Any, Self::No, Self::Yes];
+named_enum!(CorruptedSearch, "corrupted search", { Any => "any", No => "no", Yes => "yes" });
 
+impl CorruptedSearch {
     /// Only items in the same state as `corrupted`.
     pub fn matching(corrupted: bool) -> Self {
         if corrupted { Self::Yes } else { Self::No }
@@ -99,48 +100,19 @@ impl CorruptedSearch {
             Self::Yes => Some("true"),
         }
     }
-
-    /// How the overlay shows it and the spec JSON stores it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Any => "any",
-            Self::No => "no",
-            Self::Yes => "yes",
-        }
-    }
-}
-
-impl From<CorruptedSearch> for &'static str {
-    fn from(searched: CorruptedSearch) -> Self {
-        searched.name()
-    }
-}
-
-impl std::str::FromStr for CorruptedSearch {
-    type Err = anyhow::Error;
-
-    fn from_str(name: &str) -> Result<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|s| s.name() == name)
-            .with_context(|| format!("no corrupted search named {name:?}"))
-    }
-}
-
-impl TryFrom<String> for CorruptedSearch {
-    type Error = anyhow::Error;
-
-    fn try_from(name: String) -> Result<Self> {
-        name.parse()
-    }
 }
 
 /// Everything needed to (re)run a search; round-trips through the overlay as JSON.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Spec {
     pub game: Game,
     pub league: String,
     pub online: bool,
+    /// PoE 2: while `online`, only instant buyouts (Settings' "securable"). The overlay's Sellers
+    /// toggle switches `online` alone, so turning it back on asks for instant buyouts again. Off in
+    /// a spec without it.
+    #[serde(default)]
+    pub securable: bool,
     pub name: Option<String>,
     pub base: Option<String>,
     pub use_base: bool,
@@ -159,17 +131,17 @@ pub struct Spec {
     pub suggest_price: bool,
 }
 
-pub(crate) async fn send(req: reqwest::RequestBuilder, ua: &str) -> Result<Value> {
-    crate::devcache::json(req, |req| send_live(req, ua)).await
+pub(crate) async fn send(req: reqwest::RequestBuilder) -> Result<Value> {
+    crate::devcache::json(req, send_live).await
 }
 
 /// Sends a trade API request over the network, after the rate limiter allows it (see
 /// `ratelimit.rs`); every reply's limit headers feed back into the limiter.
-async fn send_live(req: reqwest::RequestBuilder, ua: &str) -> Result<Value> {
-    let req = req.header(reqwest::header::USER_AGENT, ua).timeout(TIMEOUT).build()?;
+async fn send_live(req: reqwest::RequestBuilder) -> Result<Value> {
+    let req = req.timeout(TIMEOUT).build()?;
     let endpoint = ratelimit::endpoint(req.url().path());
     let sent = ratelimit::acquire(&endpoint).await?;
-    let r = match http::client().execute(req).await {
+    let r = match http::execute(req).await {
         Ok(r) => r,
         Err(e) => {
             // No connection: the server never saw it, so it doesn't count. (A timeout may have
@@ -198,7 +170,7 @@ fn reply(status: reqwest::StatusCode, body: &str) -> Result<Value> {
 }
 
 pub async fn leagues(game: Game, ua: &str) -> Result<Vec<String>> {
-    let v = send(http::client().get(format!("{}/data/leagues", game.api())), ua).await?;
+    let v = send(http::get(format!("{}/data/leagues", game.api()), ua)).await?;
     #[derive(Deserialize)]
     struct L {
         id: String,
@@ -216,8 +188,8 @@ async fn data(game: Game, ua: &str) -> Result<&'static GameData> {
     DATA[game as usize]
         .get_or_try_init(|| async {
             let (stats, items) = futures_util::try_join!(
-                send(http::client().get(format!("{}/data/stats", game.api())), ua),
-                send(http::client().get(format!("{}/data/items", game.api())), ua),
+                send(http::get(format!("{}/data/stats", game.api()), ua)),
+                send(http::get(format!("{}/data/items", game.api()), ua)),
             )?;
             let data = GameData::from_replies(stats, items);
             log::info!("{} trade data: {} stats, {} bases", game.short(), data.stat_count(), data.bases().len());
@@ -233,8 +205,8 @@ pub async fn mod_texts(game: Game, ua: &str) -> Result<Vec<String>> {
 }
 
 /// Every base type ("Temple Map", "Waystone (Tier 15)"'s "Waystone"), which item names are made of.
-pub async fn base_types(game: Game, ua: &str) -> Result<Vec<String>> {
-    Ok(data(game, ua).await.context("Failed to load trade data")?.bases().to_vec())
+pub async fn base_types(game: Game, ua: &str) -> Result<&'static [String]> {
+    Ok(data(game, ua).await.context("Failed to load trade data")?.bases())
 }
 
 /// A listing from a fetch reply's `result` array, as of `now`. Not yet marked stale: that's decided
@@ -305,7 +277,11 @@ fn range(f: &Filter) -> Value {
 }
 
 fn build_query(spec: &Spec) -> Value {
-    let status = if spec.online { "online" } else { "any" };
+    let status = match (spec.online, spec.securable) {
+        (false, _) => "any",
+        (true, true) => "securable",
+        (true, false) => "online",
+    };
     let mut q = json!({ "status": { "option": status } });
     if let Some(n) = &spec.name {
         q["name"] = json!(n);
@@ -370,7 +346,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
     log::debug!("query: {body}");
 
     let search_url = format!("{}/search/{}{}", game.api(), game.realm_path(), urlencode(&spec.league));
-    let res = send(http::client().post(search_url).json(&body), &ua).await?;
+    let res = send(http::post(search_url, &ua).json(&body)).await?;
     let id = res["id"].as_str().context("search returned no id")?.to_string();
     let total = res["total"].as_u64().unwrap_or(0);
     log::info!("search: {total} matches");
@@ -390,7 +366,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
         if game == Game::Poe2 {
             url.push_str("&realm=poe2");
         }
-        let fetched = send(http::client().get(url), &ua).await?;
+        let fetched = send(http::get(url, &ua)).await?;
         listings.extend(fetched["result"].as_array().into_iter().flatten().map(|r| listing(r, now)));
     }
     Ok(PriceResult { total, listings, url: game.web_search(&spec.league, &id) })
@@ -400,6 +376,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
 mod tests {
     //! Run against `mock.rs` (always on in tests): no network, deterministic data.
     use super::*;
+    use crate::config::ListingStatus;
     use crate::item::parse;
 
     #[test]
@@ -765,5 +742,30 @@ mod tests {
     fn leagues_are_filtered_by_realm() {
         let poe2 = block(leagues(Game::Poe2, "test")).unwrap();
         assert_eq!(poe2, vec!["Standard", "Mock League"]);
+    }
+
+    #[test]
+    fn a_poe2_search_asks_for_instant_buyout_when_settings_do() {
+        let status = |game: Game, sample: &str, listing: ListingStatus, online: bool| {
+            let mut c = cfg(game);
+            c.trade.status = listing;
+            let mut spec = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
+            spec.online = online;
+            build_query(&spec)["query"]["status"]["option"].as_str().unwrap().to_string()
+        };
+        let poe2 = include_str!("../../dev/sceptre-poe2.txt");
+        assert_eq!(status(Game::Poe2, poe2, ListingStatus::Securable, true), "securable");
+        assert_eq!(status(Game::Poe2, poe2, ListingStatus::Securable, false), "any", "the overlay's Sellers: any");
+        assert_eq!(status(Game::Poe2, poe2, ListingStatus::Online, true), "online");
+        let poe1 = include_str!("../../dev/unique.txt");
+        assert_eq!(status(Game::Poe1, poe1, ListingStatus::Securable, true), "online", "PoE 1's trade site has no instant buyout");
+    }
+
+    #[test]
+    fn a_spec_from_before_instant_buyout_still_searches_online() {
+        let mut json = serde_json::to_value(spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2)).unwrap();
+        json.as_object_mut().unwrap().remove("securable");
+        let spec: Spec = serde_json::from_value(json).unwrap();
+        assert_eq!(build_query(&spec)["query"]["status"]["option"], "online");
     }
 }

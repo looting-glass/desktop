@@ -25,7 +25,7 @@ impl Role for Clipboard {
     }
 }
 
-impl crate::platform::paste::TextClipboard for Clipboard {
+impl crate::platform::game_clipboard::TextClipboard for Clipboard {
     fn read(self) -> Option<String> {
         Clipboard::read(self)
     }

@@ -1,6 +1,6 @@
 //! Text that goes into the game by pasting: a chat command's line into the chat box, or a stash
 //! search into the stash's search box. The text goes on the clipboard, a few keys paste it, and the
-//! player's own clipboard text comes back (`platform::paste`). The game takes no text from other
+//! player's own clipboard text comes back (`platform::game_clipboard`). The game takes no text from other
 //! programs, so it goes in as a player would put it; pasted, it arrives exactly, whatever the
 //! keyboard layout (typed, `/` on a Swedish layout came out as `7`). One key press pastes once, as
 //! GGG's rules for tools ask. What to paste and which keys is decided here and by its makers

@@ -4,6 +4,7 @@
 //! QML hears only about the fields that did.
 
 use crate::bridge::{q, qobject::Backend, ui};
+use crate::check::Ticket;
 use crate::overlay_view::OverlayView;
 use std::pin::Pin;
 use std::sync::{LazyLock, Mutex};
@@ -14,16 +15,34 @@ static SHOWN: LazyLock<Mutex<OverlayView>> = LazyLock::new(Mutex::default);
 
 /// Change the view and open the overlay with it.
 pub fn show(change: impl FnOnce(&mut OverlayView) + Send + 'static) {
+    show_if(|| true, change);
+}
+
+/// `show`, if `still_wanted` says so when it's the change's turn on the Qt thread. A check's
+/// result asks there whether its item is still shown (`check::update_if`): a newer check's view is
+/// set on that thread too, after the check started, so an older result can't land on it.
+pub fn show_if(still_wanted: impl FnOnce() -> bool + Send + 'static, change: impl FnOnce(&mut OverlayView) + Send + 'static) {
     ui(|mut b| {
-        set(b.as_mut(), change);
-        b.set_overlay_visible(true);
+        if still_wanted() {
+            set(b.as_mut(), change);
+            b.set_overlay_visible(true);
+        }
     });
 }
 
-/// Change the view, open or not. A change for an item that may no longer be shown checks that in
-/// `change`, on the Qt thread, where a newer item is set up, so it can't slip in between.
-pub fn update(change: impl FnOnce(&mut OverlayView) + Send + 'static) {
-    ui(|b| set(b, change));
+/// Change the view, open or not, if `still_wanted` says so when it's the change's turn on the Qt
+/// thread (see `show_if`).
+pub fn update_if(still_wanted: impl FnOnce() -> bool + Send + 'static, change: impl FnOnce(&mut OverlayView) + Send + 'static) {
+    ui(|b| {
+        if still_wanted() {
+            set(b, change);
+        }
+    });
+}
+
+/// The price check the overlay shows, if any.
+pub fn shown_check() -> Option<Ticket> {
+    SHOWN.lock().unwrap().check
 }
 
 fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
@@ -31,13 +50,15 @@ fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
     change(&mut view);
     b.as_mut().set_message(q(&view.message));
     b.as_mut().set_title(q(&view.title));
-    b.as_mut().set_map_info(q(&view.map_info));
-    b.as_mut().set_spec(q(&view.spec));
+    // Serialized here, once per change, so the view holds the values themselves.
+    let json = view.json();
+    b.as_mut().set_map_info(q(json.map_info));
+    b.as_mut().set_spec(q(json.spec));
     b.as_mut().set_info_url(q(&view.info_url));
     b.as_mut().set_ninja(q(&view.ninja));
     b.as_mut().set_ninja_detail(q(&view.ninja_detail));
-    b.as_mut().set_exchange(q(&view.exchange));
-    b.as_mut().set_listings(q(&view.listings));
+    b.as_mut().set_exchange(q(json.exchange));
+    b.as_mut().set_listings(q(json.listings));
     b.as_mut().set_trade_url(q(&view.trade_url));
     b.as_mut().set_suggestion(q(&view.suggestion));
     b.as_mut().set_price_note(q(&view.price_note));

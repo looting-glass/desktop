@@ -4,7 +4,7 @@
 
 use super::game_data::GameData;
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, Spec};
-use crate::config::{Config, Game, TradeConfig};
+use crate::config::{Config, Game, ListingStatus, TradeConfig};
 use crate::item::{Item, Mod, ModKind, Rarity};
 use crate::pseudo;
 
@@ -37,7 +37,9 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
     Spec {
         game,
         league: cfg.league().to_string(),
-        online: cfg.trade.status != "any",
+        online: cfg.trade.status != ListingStatus::Any,
+        // Only PoE 2's trade site has instant buyout; elsewhere it searches online sellers.
+        securable: game == Game::Poe2 && cfg.trade.status == ListingStatus::Securable,
         name: (item.rarity == Rarity::Unique).then(|| item.name.clone()).flatten(),
         // A map's base is only its tier, which the map tier filter covers.
         base: if item.map.is_some() { None } else { resolve_base(item, data) },
@@ -163,7 +165,7 @@ fn influence_filters(item: &Item, game: Game, data: &GameData) -> Vec<Filter> {
 /// Maps and waystones are priced by tier: their base ("Map (Tier 12)") names nothing else.
 fn map_tier_filter(item: &Item) -> Option<Filter> {
     let tier = item.map.as_ref()?.tier?;
-    let what = if item.class == "Waystones" { "Waystone" } else { "Map" };
+    let what = if item.is_waystone() { "Waystone" } else { "Map" };
     Some(filter(ItemFilter::Map.id("map_tier"), format!("{what} Tier: {tier}"), "property", true, Bounds::exactly(tier as f64)))
 }
 

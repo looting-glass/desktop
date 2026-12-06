@@ -1,6 +1,6 @@
-//! Pasting into the game (`game_paste`): the text goes on the clipboard while the keys paste it,
-//! then the player's own clipboard text comes back. The same on every platform; each brings its
-//! clipboard and its keys.
+//! The clipboard between us and the game: pasting into it (`game_paste`), where the text goes on
+//! the clipboard while the keys paste it and the player's own text comes back after, and reading
+//! what it copied. The same on every platform; each brings its clipboard and its keys.
 
 use crate::game_paste::Paste;
 use crate::platform::GameWindow;
@@ -20,7 +20,8 @@ pub trait TextClipboard: Copy + Send + 'static {
 /// (or didn't come to the front). Asked before working out the paste and again after it, which can
 /// wait on the network (the first stash search of a session loads the game's mod texts) while the
 /// player switches windows: keys sent then would go to whatever has the focus, sending a message or
-/// replacing text there.
+/// replacing text there. The last look and `send` happen in the clipboard's turn (`clipboard_turn`),
+/// so waiting for a copy can't come between them.
 pub async fn focused_paste<Focused, Window, Sent>(
     focus: impl Fn() -> Focused,
     paste_for: impl FnOnce(GameWindow) -> Window,
@@ -36,23 +37,45 @@ where
         bail!("The game isn't in front, so nothing was sent to it.");
     };
     let paste = paste_for(window).await?;
+    let _turn = TURN.lock().await;
     if focus().await.is_none() {
         bail!("The game isn't in front any more, so nothing was sent to it.");
     }
     send(paste).await
 }
 
+/// Whose turn it is with the clipboard.
+static TURN: Mutex<()> = Mutex::const_new(());
+
+/// Run `use_clipboard`, a copy from the game, once no copy or paste is using the clipboard. Every
+/// press runs on a task of its own, and two at once would clear, read and write it over each
+/// other: a paste would take another's text for the player's own and put it back last, a copy
+/// would read another's text as the item, and the first copy to finish would end the other check's
+/// `copying` state on the overlay.
+pub async fn clipboard_turn<T>(use_clipboard: impl Future<Output = T>) -> T {
+    let _turn = TURN.lock().await;
+    use_clipboard.await
+}
+
+/// The text the game copied to `clipboard`, cleared before the copy. Wine and XWayland can take a
+/// while to publish it, so it's waited for, up to 1.5 s.
+pub async fn copied_text(clipboard: impl TextClipboard) -> Result<String> {
+    for _ in 0..30 {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        if let Some(text) = tokio::task::spawn_blocking(move || clipboard.read()).await?
+            && !text.trim().is_empty()
+        {
+            return Ok(text);
+        }
+    }
+    bail!("Nothing was copied. Hover over an item in the game and press the shortcut again.")
+}
+
 /// Put `text` on `clipboard`, run `press` (the keys that paste it), give the game time to read it
 /// (`game_paste::CLIPBOARD_READ`), and put back what the clipboard held: its text, or nothing (an
 /// image the player had copied is lost). A failed restore is logged; what's returned is whether the
-/// text was pasted.
-///
-/// One paste at a time: every press runs on a task of its own, and a second one starting while the
-/// first pastes would take the first one's text for the player's own, replace it before its Ctrl+V
-/// and put it back last.
+/// text was pasted. Run as `focused_paste`'s `send`, in the clipboard's turn.
 pub async fn with_text_on_clipboard(clipboard: impl TextClipboard, text: String, press: impl Future<Output = Result<()>>) -> Result<()> {
-    static PASTING: Mutex<()> = Mutex::const_new(());
-    let _one_at_a_time = PASTING.lock().await;
     let previous = tokio::task::spawn_blocking(move || clipboard.read()).await?;
     tokio::task::spawn_blocking(move || clipboard.write(&text)).await??;
     let sent = press.await;
@@ -105,8 +128,10 @@ mod tests {
         }
     }
 
+    /// Run `f` on a paused clock, which skips ahead whenever everything is waiting: the waits for
+    /// a copy and for the game to read the clipboard take no real time.
     fn run<T>(f: impl Future<Output = T>) -> T {
-        tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(f)
+        tokio::runtime::Builder::new_current_thread().enable_time().start_paused(true).build().unwrap().block_on(f)
     }
 
     /// Keys that check the text is on the clipboard when they paste it.
@@ -195,15 +220,36 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_published_a_moment_later_is_waited_for() {
+        static BOARD: Board = Board::empty();
+        let copied = run(async {
+            let publish = async {
+                tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+                BOARD.set(Some("Item Class: Rings"));
+            };
+            futures_util::join!(copied_text(&BOARD), publish).0
+        });
+        assert_eq!(copied.unwrap(), "Item Class: Rings");
+    }
+
+    #[test]
+    fn nothing_copied_says_what_to_do() {
+        static BOARD: Board = Board::empty();
+        BOARD.set(Some("   "));
+        let e = run(copied_text(&BOARD)).unwrap_err();
+        assert_eq!(e.to_string(), "Nothing was copied. Hover over an item in the game and press the shortcut again.");
+    }
+
+    #[test]
     fn two_presses_at_once_paste_one_after_the_other() {
         static BOARD: Board = Board::empty();
         BOARD.set(Some("my build notes"));
-        let (first, second) = run(async {
-            futures_util::join!(
-                with_text_on_clipboard(&BOARD, "/hideout".into(), paste_expecting(&BOARD, "/hideout")),
-                with_text_on_clipboard(&BOARD, "/exit".into(), paste_expecting(&BOARD, "/exit")),
-            )
-        });
+        let paste = |line: &'static str| {
+            focused_paste(focus_answering(vec![true, true]), move |_| async move { crate::chat::paste(line) }, move |Paste { text, .. }| {
+                with_text_on_clipboard(&BOARD, text, paste_expecting(&BOARD, line))
+            })
+        };
+        let (first, second) = run(async { futures_util::join!(paste("/hideout"), paste("/exit")) });
         first.unwrap();
         second.unwrap();
         assert_eq!(BOARD.text().as_deref(), Some("my build notes"));

@@ -27,7 +27,6 @@ pub mod qobject {
         /// Near-limit warning for the overlay footer ("2 searches left …"), or empty.
         #[qproperty(QString, rate_warning)]
         #[qproperty(QString, title)]
-        #[qproperty(QString, subtitle)]
         #[qproperty(QString, message)]
         #[qproperty(QString, listings)]
         #[qproperty(QString, spec)]
@@ -168,7 +167,7 @@ use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
 use crate::trade::CorruptedSearch;
 use crate::{Event, config, placement, rt, send_event};
-use cxx_qt::{CxxQtType, Threading};
+use cxx_qt::Threading;
 use cxx_qt_lib::{QPointF, QSizeF, QString};
 use std::pin::Pin;
 use std::sync::{Mutex, OnceLock};
@@ -181,7 +180,6 @@ pub struct BackendRust {
     rate_wait: i32,
     rate_warning: QString,
     title: QString,
-    subtitle: QString,
     message: QString,
     listings: QString,
     spec: QString,
@@ -396,7 +394,7 @@ impl qobject::Backend {
         rt().spawn(async move {
             let mut map = serde_json::Map::new();
             for g in Game::ALL {
-                let key = serde_json::to_value(g).unwrap().as_str().unwrap().to_string();
+                let key = g.name().to_string();
                 match crate::trade::leagues(g, &ua).await {
                     Ok(l) => {
                         map.insert(key, l.into());
@@ -539,8 +537,13 @@ impl qobject::Backend {
         q(format!("Couldn't restart Looting Glass: {e}. Start it again yourself."))
     }
 
+    /// Search again with the filters edited in the overlay, for the check it shows: read here, on
+    /// the Qt thread, where the view is set, so a check started since doesn't take them.
     fn search(&self, spec: &QString) {
-        send_event(Event::Search(spec.to_string()));
+        match crate::overlay::shown_check() {
+            Some(item) => send_event(Event::Search(spec.to_string(), item)),
+            None => log::error!("search from the overlay with no item shown"),
+        }
     }
 
     fn measure_mark(&self, mark: &QString) {
@@ -549,12 +552,6 @@ impl qobject::Backend {
             None => log::error!("measure: unknown mark {mark}"),
         }
     }
-}
-
-// Silence "unused" for the generated rust() accessor helper trait.
-#[allow(unused)]
-fn _assert(b: &qobject::Backend) -> &BackendRust {
-    b.rust()
 }
 
 /// Run a change to the shortcuts, then show its error, if any, and the updated list.

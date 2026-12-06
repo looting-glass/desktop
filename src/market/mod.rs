@@ -15,7 +15,7 @@ pub use latest::Latest;
 pub use listing::listing_rates;
 pub use route::Route;
 
-use crate::config::{Config, Game};
+use crate::config::{Config, Game, ListingStatus};
 use crate::exchange::{self, PairOffers};
 use crate::number;
 use anyhow::Result;
@@ -29,13 +29,13 @@ use serde::Serialize;
 pub struct Scope {
     pub game: Game,
     pub league: String,
-    pub status: String,
+    pub status: ListingStatus,
     pub ua: String,
 }
 
 impl Scope {
     pub fn of(cfg: &Config) -> Self {
-        Scope { game: cfg.game, league: cfg.league().to_string(), status: cfg.trade.status.clone(), ua: cfg.user_agent() }
+        Scope { game: cfg.game, league: cfg.league().to_string(), status: cfg.trade.status, ua: cfg.user_agent() }
     }
 
     /// The name of exchange item `id`, or the id itself for one the table doesn't know yet.
@@ -203,7 +203,7 @@ pub async fn check(scope: &Scope, route: &Route) -> Result<Vec<CheckedStep>> {
     let mut amount = route.steps.first().map_or(0.0, |s| s.amount);
     for step in &route.steps {
         let (from, to) = (scope.name(&step.from), scope.name(&step.to));
-        let offers = exchange::best_offer(scope.game, &scope.league, &scope.status, &from, &to, &scope.ua).await?;
+        let offers = exchange::best_offer(scope.game, &scope.league, scope.status, &from, &to, &scope.ua).await?;
         let (shown, got) = checked_step(&from, &to, amount, offers);
         checked.push(shown);
         let Some(got) = got else { break };
@@ -248,7 +248,7 @@ mod tests {
     }
 
     fn scope(game: Game) -> Scope {
-        Scope { game, league: "Standard".into(), status: "online".into(), ua: "test".into() }
+        Scope { game, league: "Standard".into(), status: ListingStatus::Online, ua: "test".into() }
     }
 
     #[test]
