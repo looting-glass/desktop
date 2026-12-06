@@ -27,7 +27,7 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 
 static DATA: [OnceCell<GameData>; 2] = [OnceCell::const_new(), OnceCell::const_new()];
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Listing {
     pub price: String,
     pub seller: String,
@@ -37,7 +37,6 @@ pub struct Listing {
     /// Listed so long ago that it's dimmed and left out of the suggested price (`suggest`).
     pub stale: bool,
     /// The price and when it was listed, for the suggestion; `None` without a price or a time.
-    #[serde(skip)]
     pub asking: Option<Asking>,
 }
 

@@ -28,7 +28,6 @@ pub mod qobject {
         #[qproperty(QString, rate_warning)]
         #[qproperty(QString, title)]
         #[qproperty(QString, message)]
-        #[qproperty(QString, listings)]
         #[qproperty(QString, spec)]
         #[qproperty(QString, ninja)]
         #[qproperty(QString, ninja_detail)]
@@ -181,7 +180,6 @@ pub struct BackendRust {
     rate_warning: QString,
     title: QString,
     message: QString,
-    listings: QString,
     spec: QString,
     ninja: QString,
     ninja_detail: QString,

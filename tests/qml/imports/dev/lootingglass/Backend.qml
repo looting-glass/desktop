@@ -26,7 +26,6 @@ QtObject {
     property string rateWarning: ""
     property string title: ""
     property string message: ""
-    property string listings: ""
     property string spec: ""
     property string ninja: ""
     property string ninjaDetail: ""

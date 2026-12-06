@@ -65,7 +65,6 @@ Window {
     // Search was pressed while a search ran: it goes out once that one is done, so the press
     // isn't lost (still one search per press).
     property bool searchWaiting: false
-    readonly property var rows: Json.parse(Backend.listings, [], "listings")
     readonly property var exchange: Json.parse(Backend.exchange, null, "bulk exchange")
     readonly property var mapInfo: Json.parse(Backend.mapInfo, null, "map check")
     readonly property int enabledStats: {
@@ -257,7 +256,7 @@ Window {
                 }
                 ListingsTable {
                     appTheme: theme
-                    listings: win.rows
+                    listings: Listings
                     searched: Backend.overlayState === "result"
                     blurSellers: devRun.hidesPrivate
                     Layout.fillWidth: true

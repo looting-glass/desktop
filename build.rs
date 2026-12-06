@@ -60,7 +60,7 @@ fn main() {
         "qml/ThemeTile.qml",
         "qml/ColorField.qml",
     ]))
-    .files(["src/bridge.rs", "src/market_bridge.rs"])
+    .files(["src/bridge.rs", "src/market_bridge.rs", "src/listings_model.rs"])
     // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE.
     .qrc("qml/icons/icons.qrc")
     .qt_module("Quick")
