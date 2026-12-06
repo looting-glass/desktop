@@ -54,10 +54,10 @@ Window {
     // The search spec (`trade::Spec`), as edited in the overlay. Rust owns it (`EditedSpec`):
     // edits go to Backend, which sets `Backend.spec` again with each one.
     property var spec: null
-    // Off while the spec changes to one with other filter rows (or none), so a binding guarded by
-    // it never reads into a null spec or a filter row the new spec doesn't have. A binding on
-    // `spec !== null` could run after the bindings it guards, which then read `filters` of null.
-    // An edit keeps the rows, so it stays on and the filter rows keep their delegates.
+    // Off while the spec changes to one with other filter rows (or none, or a new check's), so a
+    // binding guarded by it never reads into a null spec or a filter row the new spec doesn't
+    // have. A binding on `spec !== null` could run after the bindings it guards, which then read
+    // `filters` of null. An edit keeps the rows, so it stays on and the rows keep their delegates.
     property bool hasSpec: false
     function loadSpec() {
         const next = Json.parse(Backend.spec, null, "search spec")
@@ -78,8 +78,13 @@ Window {
 
     Connections {
         target: Backend
-        // A new item: a Search pressed for the previous one's filters no longer applies.
-        function onCheckChanged() { win.searchWaiting = false }
+        // A new item: a Search pressed for the previous one's filters no longer applies, and its
+        // filter rows start afresh.
+        function onCheckChanged() {
+            win.searchWaiting = false
+            win.hasSpec = false
+            win.loadSpec()
+        }
         function onSpecChanged() { win.loadSpec() }
         function onOverlayStateChanged() {
             if (win.searchWaiting && win.canSearch()) {

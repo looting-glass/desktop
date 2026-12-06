@@ -40,8 +40,8 @@ Item {
         // A check of the boots whose listings are in.
         function showResult() {
             Backend.overlayVisible = true
-            Backend.check++
             Backend.spec = spec
+            Backend.check++
             Backend.overlayState = "result"
             waitForRendering(overlay.contentItem)
         }

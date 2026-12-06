@@ -542,34 +542,30 @@ impl qobject::Backend {
     }
 
     fn search(self: Pin<&mut Self>) {
-        match overlay::search(self) {
-            Some((spec, item)) => send_event(Event::Search(spec, item)),
-            None => log::error!("search from the overlay with no spec shown"),
-        }
+        overlay::search(self);
     }
 
     fn toggle_filter(self: Pin<&mut Self>, index: i32) {
-        // From QML: a panic in an invokable would take the whole app down.
-        match usize::try_from(index) {
-            Ok(index) => overlay::edit(self, |spec| spec.toggle_filter(index)),
-            Err(_) => log::error!("filter {index} from the overlay"),
+        if let Some(row) = filter_row(index) {
+            overlay::edit(self, move |spec| spec.toggle_filter(row));
         }
     }
 
     fn set_bound(self: Pin<&mut Self>, index: i32, bound: &QString, value: f64) {
-        self.edit_bound(index, bound, |spec, index, bound| spec.set_bound(index, bound, value));
+        self.edit_bound(index, bound, move |spec, index, bound| spec.set_bound(index, bound, value));
     }
 
     fn clear_bound(self: Pin<&mut Self>, index: i32, bound: &QString) {
         self.edit_bound(index, bound, EditedSpec::clear_bound);
     }
 
-    /// Edit the bound QML names, `bound` of the filter in row `index`.
-    fn edit_bound(self: Pin<&mut Self>, index: i32, bound: &QString, edit: impl FnOnce(&mut EditedSpec, usize, Bound)) {
+    /// Edit the bound QML names, `bound` ("min" or "max") of the filter in row `index`.
+    fn edit_bound(self: Pin<&mut Self>, index: i32, bound: &QString, edit: impl FnOnce(&mut EditedSpec, usize, Bound) + Send + 'static) {
+        let Some(row) = filter_row(index) else { return };
         // From QML: a panic in an invokable would take the whole app down.
-        match (usize::try_from(index), bound.to_string().parse::<Bound>()) {
-            (Ok(index), Ok(bound)) => overlay::edit(self, |spec| edit(spec, index, bound)),
-            _ => log::error!("bound {bound:?} of filter {index} from the overlay"),
+        match bound.to_string().parse::<Bound>() {
+            Ok(bound) => overlay::edit(self, move |spec| edit(spec, row, bound)),
+            Err(e) => log::error!("filter bound from the overlay: {e}"),
         }
     }
 
@@ -591,6 +587,11 @@ impl qobject::Backend {
             None => log::error!("measure: unknown mark {mark}"),
         }
     }
+}
+
+/// The overlay's filter row `index`, which QML counts from 0; none, logged, for a negative one.
+fn filter_row(index: i32) -> Option<usize> {
+    usize::try_from(index).inspect_err(|_| log::error!("filter row {index} from the overlay")).ok()
 }
 
 /// Run a change to the shortcuts, then show its error, if any, and the updated list.

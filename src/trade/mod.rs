@@ -548,6 +548,16 @@ mod tests {
     }
 
     #[test]
+    fn sellers_back_from_any_search_the_status_the_check_started_with() {
+        let mut spec = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        spec.status = ListingStatus::Available;
+        let mut edited = EditedSpec::new(spec);
+        edited.toggle_sellers();
+        edited.toggle_sellers();
+        assert_eq!(build_query(&edited.searched())["query"]["status"], json!({ "option": "available" }));
+    }
+
+    #[test]
     fn rare_boots_get_category_and_sensible_defaults() {
         let s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         assert_eq!(s.category.as_deref(), Some("armour.boots"));

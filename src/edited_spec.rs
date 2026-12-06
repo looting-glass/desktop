@@ -32,16 +32,26 @@ pub struct EditedSpec {
     spec: Spec,
     /// The listing status the check started with, which the Sellers option switches back to.
     start_status: ListingStatus,
-    /// Edited since the search whose listings are shown: they're for the filters as they were.
-    edited: bool,
-    /// Edited since the last search took the spec, so its listings won't be for it either.
-    edited_since_search: bool,
+    edits: Edits,
+}
+
+/// How the spec's edits stand against the listings shown and the last search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Edits {
+    /// None since the listings shown were found (or the search for it is still running).
+    Listed,
+    /// Edited since the listings shown were found, and the last search took the edits: its
+    /// listings will be for the spec as it is.
+    Searched,
+    /// Edited since the last search took the spec, or since the listings shown with no search
+    /// after.
+    Unsearched,
 }
 
 impl EditedSpec {
     /// A newly checked item's spec, unedited.
     pub fn new(spec: Spec) -> EditedSpec {
-        EditedSpec { start_status: spec.status, spec, edited: false, edited_since_search: false }
+        EditedSpec { start_status: spec.status, spec, edits: Edits::Listed }
     }
 
     /// The spec with its edits.
@@ -51,19 +61,23 @@ impl EditedSpec {
 
     /// Edited since the listings shown were found.
     pub fn edited(&self) -> bool {
-        self.edited
+        self.edits != Edits::Listed
     }
 
     /// The spec as it is now, for a search. Edits from here on are newer than its listings.
     pub fn searched(&mut self) -> Spec {
-        self.edited_since_search = false;
+        if self.edits == Edits::Unsearched {
+            self.edits = Edits::Searched;
+        }
         self.spec.clone()
     }
 
     /// The last search's listings are shown: unedited, unless it was edited after that search
     /// took the spec.
     pub fn listings_found(&mut self) {
-        self.edited = self.edited_since_search;
+        if self.edits == Edits::Searched {
+            self.edits = Edits::Listed;
+        }
     }
 
     /// Switch the filter in row `index` on or off. A row the spec doesn't have (from a stale row
@@ -121,8 +135,7 @@ impl EditedSpec {
     }
 
     fn mark_edited(&mut self) {
-        self.edited = true;
-        self.edited_since_search = true;
+        self.edits = Edits::Unsearched;
     }
 
     /// Change the filter in row `index` with `change`, which says whether it changed anything.
@@ -226,12 +239,11 @@ mod tests {
 
     #[test]
     fn clearing_a_bound_that_is_not_set_is_no_edit() {
-        let mut spec = edited();
+        let mut no_max = checked(ListingStatus::Securable);
+        no_max.filters[1].max = None;
+        let mut spec = EditedSpec::new(no_max.clone());
         spec.clear_bound(1, Bound::Max);
-        let after_one = spec.spec().clone();
-        let mut spec = EditedSpec::new(after_one.clone());
-        spec.clear_bound(1, Bound::Max);
-        assert_eq!(spec.spec(), &after_one);
+        assert_eq!(spec.spec(), &no_max);
         assert!(!spec.edited());
     }
 
