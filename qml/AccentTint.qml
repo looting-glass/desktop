@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // The app's one "selected / enabled" look: a subtle tint of the accent with a solid bar on the

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
@@ -58,7 +59,7 @@ ApplicationWindow {
         target: Backend
         function onGameLabelChanged() {
             if (win.visible)
-                gamePage.followGame(savedConfig().game === "poe2")
+                gamePage.followGame(win.savedConfig().game === "poe2")
         }
         function onShortcutCheckChanged() {
             const c = Json.parse(Backend.shortcutCheck, null, "shortcut check")

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A shortcut's keys in Settings → Shortcuts, showing and making changes through the window's

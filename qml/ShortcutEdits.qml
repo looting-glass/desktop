@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // The shortcut keys changed in Settings → Shortcuts and not saved yet. Keys are recorded where

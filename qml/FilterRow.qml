@@ -1,4 +1,3 @@
-// Bound: BoundField below uses the row's id.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls

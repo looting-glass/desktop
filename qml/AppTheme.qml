@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import dev.lootingglass
 import "json.js" as Json
@@ -13,9 +14,9 @@ QtObject {
     // Whether the system is in dark mode. Where it doesn't say (Qt reports Unknown, e.g. on
     // Hyprland without a colour-scheme setting), the desktop's own window colour decides.
     readonly property SystemPalette desktop: SystemPalette {}
-    readonly property bool dark: Qt.styleHints.colorScheme === Qt.ColorScheme.Unknown
+    readonly property bool dark: Qt.styleHints.colorScheme === Qt.ColorScheme.Unknown // qmllint disable missing-property
         ? desktop.window.hslLightness < 0.5
-        : Qt.styleHints.colorScheme === Qt.ColorScheme.Dark
+        : Qt.styleHints.colorScheme === Qt.ColorScheme.Dark // qmllint disable missing-property
 
     readonly property var looks: Json.parse(Backend.themeLooks, { light: unreadable, dark: unreadable }, "theme")
     // For looks that can't be read: the desktop's palette, faded text, and Breeze's signal colours,

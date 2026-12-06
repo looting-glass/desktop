@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -38,7 +39,7 @@ ColumnLayout {
     }
     // "2 of 6" ticked filters in a group, shown next to its heading.
     function sectionCount(section) {
-        editable.rev
+        editable.rev // qmllint disable confusing-expression-statement
         if (!hasSpec) return ""
         const fs = spec.filters.filter(f => filterSection(f.tag) === section)
         return fs.filter(f => f.enabled).length + " of " + fs.length
@@ -66,12 +67,12 @@ ColumnLayout {
             visible: editor.hasSpec && editor.spec.base != null
             // Off = search the whole item category (default for rares).
             text: {
-                editor.editable.rev
+                editor.editable.rev // qmllint disable confusing-expression-statement
                 if (!editor.hasSpec) return ""
                 if (editor.spec.use_base || !editor.spec.category) return "Base: " + editor.spec.base
                 return "Any " + editor.spec.class + " (click for " + editor.spec.base + " only)"
             }
-            on: { editor.editable.rev; return editor.hasSpec && editor.spec.use_base }
+            on: { editor.editable.rev; return editor.hasSpec && editor.spec.use_base } // qmllint disable confusing-expression-statement
             onToggled: editor.editable.toggleBase()
         }
         Row {
@@ -83,7 +84,7 @@ ColumnLayout {
                 faintText: editor.appTheme.faintText
                 cycles: true
                 // Any, no or yes: each click moves on to the next.
-                readonly property string searched: { editor.editable.rev; return editor.hasSpec ? editor.spec.search_corrupted : "any" }
+                readonly property string searched: { editor.editable.rev; return editor.hasSpec ? editor.spec.search_corrupted : "any" } // qmllint disable confusing-expression-statement
                 on: searched !== "any"
                 text: "Corrupted: " + searched
                 onToggled: editor.corruptedSearchClicked(searched)
@@ -94,7 +95,7 @@ ColumnLayout {
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
                 cycles: true
-                readonly property bool online: { editor.editable.rev; return editor.hasSpec && editor.spec.online }
+                readonly property bool online: { editor.editable.rev; return editor.hasSpec && editor.spec.online } // qmllint disable confusing-expression-statement
                 on: online
                 text: "Sellers: " + (online ? "online" : "any")
                 onToggled: editor.editable.toggleOnline()
@@ -132,7 +133,7 @@ ColumnLayout {
             FilterRow {
                 visible: !group.folded
                 filter: group.modelData
-                on: { editor.editable.rev; return editor.spec.filters[group.index].enabled }
+                on: { editor.editable.rev; return editor.spec.filters[group.index].enabled } // qmllint disable confusing-expression-statement
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText

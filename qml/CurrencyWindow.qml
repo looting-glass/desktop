@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -149,7 +150,7 @@ ApplicationWindow {
                 spacing: 8
 
                 RowLayout {
-                    Label { text: "Currency"; font.pointSize: Qt.application.font.pointSize * 1.35 }
+                    Label { text: "Currency"; font.pointSize: Qt.application.font.pointSize * 1.35 } // qmllint disable missing-property
                     Item { Layout.fillWidth: true }
                     Label { text: Backend.gameLabel; color: theme.secondaryText }
                 }
@@ -225,7 +226,7 @@ ApplicationWindow {
                             text: win.better ? win.conversion.better_title : ""
                             color: theme.positive
                             font.bold: true
-                            font.pointSize: Qt.application.font.pointSize * 1.3
+                            font.pointSize: Qt.application.font.pointSize * 1.3 // qmllint disable missing-property
                         }
                         RouteLine {
                             points: win.better ? win.conversion.better : []
@@ -275,21 +276,22 @@ ApplicationWindow {
                 Repeater {
                     model: win.checked
                     delegate: RowLayout {
+                        id: step
                         required property var modelData
                         Layout.fillWidth: true
                         Label {
-                            text: modelData.text
+                            text: step.modelData.text
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
                         }
                         ToolButton {
-                            visible: modelData.url !== ""
+                            visible: step.modelData.url !== ""
                             icon.source: "qrc:/lootingglass/icons/external-link.svg"
                             icon.color: win.palette.windowText
                             Accessible.name: "Open on the trade site"
                             ToolTip.visible: hovered
                             ToolTip.text: "Open on the trade site"
-                            onClicked: Qt.openUrlExternally(modelData.url)
+                            onClicked: Qt.openUrlExternally(step.modelData.url)
                         }
                     }
                 }

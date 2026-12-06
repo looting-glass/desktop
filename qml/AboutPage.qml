@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -33,7 +34,7 @@ ColumnLayout {
     function load(cfg) { checkUpdates.checked = cfg.updates.check }
     function store(cfg) { cfg.updates.check = checkUpdates.checked }
 
-    Label { text: "Looting Glass"; font.pointSize: Qt.application.font.pointSize * 1.6 }
+    Label { text: "Looting Glass"; font.pointSize: Qt.application.font.pointSize * 1.6 } // qmllint disable missing-property
     Label { text: "Version " + page.version; color: page.appTheme.secondaryText }
 
     // Update notice: release notes and, where this copy can update itself, Install.

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // One of the overlay's resize edges, dragged like a window's: `overlayDrag` follows the cursor,

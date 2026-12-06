@@ -51,6 +51,10 @@ jobs:
       # Clicks and typing on the QML components, off screen (tests/qml).
       - name: Test QML
         run: QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml -import tests/qml/imports
+      # Names the QML can't resolve, such as a Backend call Rust no longer has. Reads the module the
+      # build generated; lines where qmllint's type information falls short say so.
+      - name: Lint QML
+        run: /usr/lib/qt6/bin/qmllint -I target/cxxqt/qml_modules --max-warnings 0 qml/*.qml
 
   windows:
     runs-on: windows-latest

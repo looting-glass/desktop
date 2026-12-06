@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A window created the first time it's needed and kept after that: most sessions never open it,

@@ -5,6 +5,7 @@
 // cursor has moved since. On Linux the window covers the monitor and never moves (cpp/main.cpp),
 // so positions in it are already the monitor's; elsewhere the window moves with the overlay, so
 // they come from the cursor's position on the desktop.
+pragma ComponentBehavior: Bound
 import QtQuick
 import dev.lootingglass
 
@@ -24,12 +25,12 @@ QtObject {
     property point cursor
 
     // The window's monitor, with its place among the others (window.screen has no virtualX).
-    readonly property var monitor: Qt.application.screens.find(s => s.name === window.screen.name)
+    readonly property var monitor: Qt.application.screens.find(s => s.name === window.screen.name) // qmllint disable missing-property
 
     function begin(dragged, mouse) {
         area = dragged
         moving = false
-        start = Qt.rect(window.cardX, window.cardY, window.overlayWidth, window.overlayHeight)
+        start = Qt.rect(window.cardX, window.cardY, window.overlayWidth, window.overlayHeight) // qmllint disable missing-property
         press = cursor = onMonitor(dragged, mouse)
     }
 
@@ -39,9 +40,9 @@ QtObject {
         const dx = cursor.x - press.x
         const dy = cursor.y - press.y
         // A click (to focus the handle, or a double-click on an edge) changes nothing.
-        if (!moving && Math.hypot(dx, dy) < Qt.styleHints.startDragDistance) return
+        if (!moving && Math.hypot(dx, dy) < Qt.styleHints.startDragDistance) return // qmllint disable missing-property
         moving = true
-        area.dragTo(dx, dy)
+        area.dragTo(dx, dy) // qmllint disable missing-property
     }
 
     // Released, or the pointer taken away mid-drag: the overlay stays where it was last shown,
@@ -62,7 +63,7 @@ QtObject {
     }
 
     function onMonitor(item, mouse) {
-        if (window.coversMonitor) return item.mapToItem(null, mouse.x, mouse.y)
+        if (window.coversMonitor) return item.mapToItem(null, mouse.x, mouse.y) // qmllint disable missing-property
         const p = item.mapToGlobal(mouse.x, mouse.y)
         return Qt.point(p.x - monitor.virtualX, p.y - monitor.virtualY)
     }
@@ -71,7 +72,7 @@ QtObject {
     function monitorUnder(p) {
         const x = monitor.virtualX + p.x
         const y = monitor.virtualY + p.y
-        return Qt.application.screens.find(s => x >= s.virtualX && x < s.virtualX + s.width
+        return Qt.application.screens.find(s => x >= s.virtualX && x < s.virtualX + s.width // qmllint disable missing-property
                                                 && y >= s.virtualY && y < s.virtualY + s.height)
             ?? monitor
     }

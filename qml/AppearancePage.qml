@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -151,9 +152,9 @@ RowLayout {
             }
         }
 
-        SectionLabel { text: "Theme code"; visible: themeId !== "system"; Layout.topMargin: 6 }
+        SectionLabel { text: "Theme code"; visible: page.themeId !== "system"; Layout.topMargin: 6 }
         RowLayout {
-            visible: themeId !== "system"
+            visible: page.themeId !== "system"
             spacing: 6
             TextField {
                 id: code
@@ -181,7 +182,7 @@ RowLayout {
             Layout.preferredWidth: 268
         }
         Label {
-            visible: themeId !== "system" && page.error === ""
+            visible: page.themeId !== "system" && page.error === ""
             text: "Share the code, or paste someone's here to use their theme."
             color: page.appTheme.secondaryText
             wrapMode: Text.Wrap
@@ -193,7 +194,7 @@ RowLayout {
             Layout.topMargin: 6
             spacing: 6
             Label {
-                text: themeId === "system"
+                text: page.themeId === "system"
                     ? "Your desktop's colours take effect after Looting Glass restarts."
                     : "Looting Glass's own themes take effect after it restarts."
                 wrapMode: Text.Wrap

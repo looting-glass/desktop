@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -48,7 +49,7 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     spacing: 0
-                    Label { text: "Manual price check"; font.pointSize: Qt.application.font.pointSize * 1.35 }
+                    Label { text: "Manual price check"; font.pointSize: Qt.application.font.pointSize * 1.35 } // qmllint disable missing-property
                     Label {
                         text: "Checking against " + Backend.gameLabel
                         color: theme.secondaryText

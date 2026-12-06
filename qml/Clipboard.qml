@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Puts text on the clipboard through an editor nobody sees: QML has no clipboard API of its own.

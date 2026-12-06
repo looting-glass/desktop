@@ -1,4 +1,5 @@
 // Price-check overlay. Made a layer-shell surface (overlay layer) from cpp/main.cpp.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -32,16 +33,16 @@ Window {
     readonly property int cardY: cardCorner.y
     readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, cardY, overlayWidth, overlayHeight)
                                                    : Qt.rect(0, 0, overlayWidth, overlayHeight)
-    OverlayDrag { id: overlayDrag; window: win; handle: header.handle }
+    OverlayDrag { id: cardDrag; window: win; handle: header.handle }
     // Resize for a ResizeEdge dragged dx across or dy down since the press. On the right-hand
     // side the free edge is the left one: the margin keeps the right edge in place as the
     // overlay grows.
     function dragWidth(dx) {
-        const s = overlayDrag.start
+        const s = cardDrag.start
         Backend.overlayWidth = Backend.draggedWidth(s.x, s.width, dx, win.monitorSize)
     }
     function dragHeight(dy) {
-        const s = overlayDrag.start
+        const s = cardDrag.start
         Backend.overlayMaxHeight = Backend.draggedHeight(s.y, s.height, dy, win.monitorSize)
     }
     // Back to fitting the content's height.
@@ -52,13 +53,13 @@ Window {
 
     // The search spec the filters edit; searched only when asked (EditableSpec).
     EditableSpec {
-        id: editable
+        id: editableSpec
         onSearchRequested: (spec) => Backend.search(spec)
     }
-    // Read-only, for the many bindings that read the spec; edits go through `editable`.
-    readonly property alias spec: editable.spec
-    readonly property alias rev: editable.rev
-    readonly property alias hasSpec: editable.hasSpec
+    // Read-only, for the many bindings that read the spec; edits go through `editableSpec`.
+    readonly property alias spec: editableSpec.spec
+    readonly property alias rev: editableSpec.rev
+    readonly property alias hasSpec: editableSpec.hasSpec
     // A search can go out: there are filters to search with and none is running.
     readonly property bool canSearch: hasSpec && Backend.overlayState !== "loading"
     // Search was pressed while a search ran: it goes out once that one is done, so the press
@@ -68,7 +69,7 @@ Window {
     readonly property var exchange: Json.parse(Backend.exchange, null, "bulk exchange")
     readonly property var mapInfo: Json.parse(Backend.mapInfo, null, "map check")
     readonly property int enabledStats: {
-        rev
+        rev // qmllint disable confusing-expression-statement
         return hasSpec ? spec.filters.filter(f => f.enabled).length : 0
     }
 
@@ -77,13 +78,13 @@ Window {
         function onSpecChanged() {
             // A new item: a Search pressed for the previous one's filters no longer applies.
             win.searchWaiting = false
-            editable.load(Backend.spec)
+            editableSpec.load(Backend.spec)
         }
         function onOverlayStateChanged() {
-            if (Backend.overlayState === "result") editable.listed()
+            if (Backend.overlayState === "result") editableSpec.listed()
             if (win.searchWaiting && win.canSearch) {
                 win.searchWaiting = false
-                editable.search()
+                editableSpec.search()
             }
         }
     }
@@ -144,8 +145,8 @@ Window {
         height: win.cardRect.height
         implicitHeight: col.implicitHeight + 24
         radius: 8
-        color: pal.window
-        border.color: pal.mid
+        color: win.pal.window
+        border.color: win.pal.mid
 
         ScrollView {
             anchors { fill: parent; margins: 12 }
@@ -160,7 +161,7 @@ Window {
                     id: header
                     Layout.fillWidth: true
                     appTheme: theme
-                    overlayDrag: overlayDrag
+                    overlayDrag: cardDrag
                     corner: win.cardCorner
                     title: win.hasSpec ? (win.spec.class || "Item") : mapView.visible ? mapView.map.class : "Looting Glass"
                     pinned: Backend.pinned
@@ -178,7 +179,7 @@ Window {
                     text: Backend.title
                     font.pointSize: 11
                     font.bold: true
-                    color: pal.highlight
+                    color: win.pal.highlight
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -227,9 +228,9 @@ Window {
                 }
                 FilterEditor {
                     appTheme: theme
-                    editable: editable
+                    editable: editableSpec
                     Layout.fillWidth: true
-                    onCorruptedSearchClicked: searched => editable.setCorruptedSearch(Backend.nextCorruptedSearch(searched))
+                    onCorruptedSearchClicked: searched => editableSpec.setCorruptedSearch(Backend.nextCorruptedSearch(searched))
                 }
                 ResultActions {
                     visible: Backend.overlayState !== "error"
@@ -239,10 +240,10 @@ Window {
                             : Backend.overlayState === "loading"
                             ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…"
                                : win.hasSpec ? "Searching…" : "Preparing…")
-                            : editable.changed ? "Filters changed"
+                            : editableSpec.changed ? "Filters changed"
                             : (Backend.overlayState === "result" ? Backend.message : "")
                     busy: Backend.copying || Backend.overlayState === "loading"
-                    filtersChanged: editable.changed
+                    filtersChanged: editableSpec.changed
                     suggestion: Backend.suggestion
                     priceNote: Backend.priceNote
                     infoLabel: Backend.infoLabel
@@ -250,7 +251,7 @@ Window {
                     tradeUrl: Backend.tradeUrl
                     // A press while a search runs is sent once that one is done.
                     onSearchClicked: {
-                        if (win.canSearch) editable.search()
+                        if (win.canSearch) editableSpec.search()
                         else if (win.hasSpec) win.searchWaiting = true
                     }
                 }
@@ -275,8 +276,8 @@ Window {
         // Resize handles on the free edges (the other edges sit against the screen).
         ResizeEdge {
             horizontal: true
-            overlayDrag: overlayDrag
-            accent: pal.highlight
+            overlayDrag: cardDrag
+            accent: win.pal.highlight
             x: win.side === 1 ? 0 : parent.width - width
             width: 6
             anchors.top: parent.top
@@ -286,8 +287,8 @@ Window {
         }
         ResizeEdge {
             vertical: true
-            overlayDrag: overlayDrag
-            accent: pal.highlight
+            overlayDrag: cardDrag
+            accent: win.pal.highlight
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -299,8 +300,8 @@ Window {
         ResizeEdge {
             horizontal: true
             vertical: true
-            overlayDrag: overlayDrag
-            accent: pal.highlight
+            overlayDrag: cardDrag
+            accent: win.pal.highlight
             x: win.side === 1 ? 0 : parent.width - width
             anchors.bottom: parent.bottom
             width: 16

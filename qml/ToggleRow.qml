@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A search filter or option that's switched by clicking anywhere on it, with no checkbox: the

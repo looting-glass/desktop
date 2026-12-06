@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -36,9 +37,10 @@ Control {
         Repeater {
             model: box.exchange ? box.exchange.offers : []
             RowLayout {
+                id: offer
                 required property var modelData
-                Label { text: modelData.ratio; Layout.fillWidth: true; elide: Text.ElideRight }
-                Label { text: "stock " + modelData.stock; color: box.appTheme.faintText }
+                Label { text: offer.modelData.ratio; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { text: "stock " + offer.modelData.stock; color: box.appTheme.faintText }
             }
         }
     }
