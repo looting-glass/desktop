@@ -1,7 +1,8 @@
 <!DOCTYPE RCC>
 <RCC version="1.0">
-<!-- Under the QML module's prefix, at their paths in the source tree, so icons.js finds them by
-     the same relative URLs in the app as in the Qt Quick tests, which load the checkout's files. -->
+<!-- Beside the QML module's files, which the build puts at their source-tree paths under
+     /qt/qml/dev/lootingglass/ (main.cpp loads qml/Main.qml from there), so icons.js finds the icons
+     by the same relative URLs in the app as in the Qt Quick tests, which load the checkout's files. -->
 <qresource prefix="/qt/qml/dev/lootingglass/qml/icons">
     <file>close.svg</file>
     <file>clear.svg</file>
