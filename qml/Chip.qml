@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "textScale.js" as TextScale
 
 // A fact about the checked item or map at the top of the overlay, such as "Item Level: 82" or
 // "Corrupted": bold, in an outline. Unlike a Tag beside a name, it stands on its own, so it's
@@ -15,7 +16,7 @@ Label {
     // Faded, for the usual case that's still worth saying ("Not corrupted").
     property bool muted: false
     font.bold: true
-    font.pointSize: 8
+    font.pointSize: TextScale.points(8)
     color: warn ? appTheme.danger : muted ? appTheme.secondaryText : palette.windowText
     leftPadding: 7
     rightPadding: 7

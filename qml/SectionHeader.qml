@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // A group's heading with a rule, so the groups of a long list don't blur together (the overlay's
 // filters, Settings → Shortcuts). Clicking anywhere on it folds the group away.
@@ -36,7 +37,7 @@ Control {
         }
         Label {
             text: header.title
-            font.pointSize: 8
+            font.pointSize: TextScale.points(8)
             font.bold: true
             font.capitalization: Font.AllUppercase
             color: header.appTheme.secondaryText
@@ -50,7 +51,7 @@ Control {
         Label {
             visible: text !== ""
             text: header.detail
-            font.pointSize: 8
+            font.pointSize: TextScale.points(8)
             color: header.appTheme.faintText
         }
     }

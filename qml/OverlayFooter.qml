@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // The overlay's last line: a warning when the trade site's rate limit is close, and the version,
 // which makes "which version is this?" answerable from any screenshot, with a newer release
@@ -44,7 +45,7 @@ RowLayout {
             Label {
                 text: footer.rateWarning
                 font.bold: true
-                font.pointSize: 8.5
+                font.pointSize: TextScale.points(8.5)
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -53,14 +54,14 @@ RowLayout {
     Item { visible: footer.rateWarning === ""; Layout.fillWidth: true }
     Label {
         text: "Looting Glass " + footer.version
-        font.pointSize: 8.5
+        font.pointSize: TextScale.points(8.5)
         color: footer.appTheme.faintText
     }
     Label {
         objectName: "updateLink"
         visible: footer.updateVersion !== ""
         text: " · " + footer.updateVersion + " available"
-        font.pointSize: 8.5
+        font.pointSize: TextScale.points(8.5)
         font.underline: updateHover.hovered
         color: footer.palette.highlight
         HoverHandler { id: updateHover; cursorShape: Qt.PointingHandCursor }

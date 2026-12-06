@@ -40,6 +40,7 @@ fn main() {
         "qml/ToggleRow.qml",
         "qml/EditableSpec.qml",
         "qml/json.js",
+        "qml/textScale.js",
         "qml/FilterRow.qml",
         "qml/LgCheckBox.qml",
         "qml/AppTheme.qml",

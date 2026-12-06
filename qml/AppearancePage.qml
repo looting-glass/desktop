@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import dev.lootingglass
 import "json.js" as Json
+import "textScale.js" as TextScale
 
 // Settings → Appearance: theme tiles, a preset's light or dark variant, the theme code to share
 // it, and on the right a preview in the colours chosen, with Custom's colour fields below it.
@@ -97,7 +98,7 @@ RowLayout {
     }
 
     component SectionLabel: Label {
-        font.pointSize: 8
+        font.pointSize: TextScale.points(8)
         font.bold: true
         font.capitalization: Font.AllUppercase
         color: page.appTheme.secondaryText
@@ -162,7 +163,7 @@ RowLayout {
                 id: code
                 font.family: "monospace"
                 selectByMouse: true
-                Layout.preferredWidth: 200
+                Layout.preferredWidth: TextScale.pixels(200)
                 // A pasted or typed code becomes the custom colours.
                 onTextEdited: {
                     page.themeId = "custom"
@@ -181,14 +182,14 @@ RowLayout {
             text: page.error
             color: page.look.danger
             wrapMode: Text.Wrap
-            Layout.preferredWidth: 268
+            Layout.preferredWidth: TextScale.pixels(268)
         }
         Label {
             visible: themeId !== "system" && page.error === ""
             text: "Share the code, or paste someone's here to use their theme."
             color: page.appTheme.secondaryText
             wrapMode: Text.Wrap
-            Layout.preferredWidth: 268
+            Layout.preferredWidth: TextScale.pixels(268)
         }
 
         ColumnLayout {
@@ -200,7 +201,7 @@ RowLayout {
                     ? "Your desktop's colours take effect after Looting Glass restarts."
                     : "Looting Glass's own themes take effect after it restarts."
                 wrapMode: Text.Wrap
-                Layout.preferredWidth: 268
+                Layout.preferredWidth: TextScale.pixels(268)
             }
             Button { text: "Save and restart"; onClicked: page.saveAndRestart() }
             Label {
@@ -208,7 +209,7 @@ RowLayout {
                 text: page.restartError
                 color: page.look.danger
                 wrapMode: Text.Wrap
-                Layout.preferredWidth: 268
+                Layout.preferredWidth: TextScale.pixels(268)
             }
         }
     }

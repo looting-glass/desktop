@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
+import "textScale.js" as TextScale
 
 // Manual price check: paste item text copied from the game; results open in the overlay.
 ApplicationWindow {
@@ -48,7 +49,7 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     spacing: 0
-                    Label { text: "Manual price check"; font.pointSize: Qt.application.font.pointSize * 1.35 }
+                    Label { text: "Manual price check"; font.pointSize: TextScale.points(13.5) }
                     Label {
                         text: "Checking against " + Backend.gameLabel
                         color: theme.secondaryText
