@@ -47,7 +47,7 @@ static QSystemTrayIcon *trayIcon = nullptr;
 static std::atomic<bool> trayReady = false;
 // TrayAction of the latest message. messageClicked doesn't say which message was clicked, so an
 // older one still on screen gets the latest one's action. Qt thread only.
-static int messageAction = NoAction;
+static TrayAction messageAction = NoAction;
 
 // Called from Rust (any thread): show a message from the tray icon, a toast on Windows 10/11.
 // Returns false when there's no system tray to show it from.
@@ -56,7 +56,7 @@ extern "C" bool lootingglass_tray_notify(const char *utf8Title, const char *utf8
     if (!trayReady)
         return false;
     QMetaObject::invokeMethod(qApp, [title = QString::fromUtf8(utf8Title), body = QString::fromUtf8(utf8Body), action] {
-        messageAction = action;
+        messageAction = static_cast<TrayAction>(action);
         trayIcon->showMessage(title, body, trayIcon->icon());
     }, Qt::QueuedConnection);
     return true;
@@ -66,6 +66,8 @@ static void setupTray(QApplication &app)
 {
     auto *tray = new QSystemTrayIcon(app.windowIcon(), &app);
     tray->setToolTip(QStringLiteral("Looting Glass"));
+    // Not owned by the tray icon (an object can't parent a widget), so it's deleted on quitting,
+    // while the app still runs.
     auto *menu = new QMenu();
     // "Update to X.Y.Z…", shown once the update check found a newer release.
     auto *update = menu->addAction(QString());
@@ -114,7 +116,10 @@ static void setupTray(QApplication &app)
     tray->show();
     trayIcon = tray;
     trayReady = QSystemTrayIcon::isSystemTrayAvailable();
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, [] { trayReady = false; });
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, [menu] {
+        trayReady = false;
+        delete menu;
+    });
 }
 #endif
 

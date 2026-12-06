@@ -80,7 +80,7 @@ ApplicationWindow {
     function save() {
         // An unreadable theme code would be saved and then quietly shown as Looting Glass.
         if (appearancePage.error !== "") {
-            nav.currentIndex = visibleCategories.findIndex(cat => cat.name === "Appearance")
+            nav.currentIndex = listedPages.indexOf(appearancePage)
             saveStatus.text = "Not saved: the theme code isn't valid."
             return false
         }
@@ -122,7 +122,7 @@ ApplicationWindow {
     }
 
     function showAbout() {
-        nav.currentIndex = visibleCategories.length - 1
+        nav.currentIndex = listedPages.indexOf(aboutPage)
         bringToFront()
     }
 
@@ -147,7 +147,7 @@ ApplicationWindow {
 
     // Shows the page called `name` ("Game", "Trade", …).
     function showPage(name) {
-        nav.currentIndex = visibleCategories.findIndex(c => c.name === name)
+        nav.currentIndex = listedPages.findIndex(p => p.title === name)
     }
     // Shows `appearance` on the Appearance page in place of the saved one, or the saved one again
     // for null. It's saved only if Save is pressed.
@@ -155,16 +155,13 @@ ApplicationWindow {
         appearancePage.load(appearance || cfg.appearance)
     }
 
-    readonly property var categories: [
-        { name: "Game", icon: "nav-game" },
-        { name: "Trade", icon: "nav-trade" },
-        { name: "Appearance", icon: "nav-appearance" },
-        { name: "Shortcuts", icon: "nav-shortcuts" },
-        { name: "Maps", icon: "nav-maps" },
-        { name: "About", icon: "nav-about" },
-    ]
-    // The Maps page shows while the map check is on.
-    readonly property var visibleCategories: categories.filter(c => c.name !== "Maps" || gamePage.mapCheck)
+    // The pages in the sidebar, in their order on the stack, less any not `listed` now.
+    readonly property var listedPages: {
+        const listed = []
+        for (const p of pages.children)
+            if (p.listed !== false) listed.push(p)
+        return listed
+    }
 
     Rectangle {
         id: page
@@ -193,7 +190,7 @@ ApplicationWindow {
                         // Items start further right; their highlight reaches back (leftInset) so the
                         // accent bar has room before the icon. Breeze ignores leftPadding here.
                         anchors.leftMargin: 12
-                        model: win.visibleCategories
+                        model: win.listedPages
                         currentIndex: 0
                         spacing: 2
                         delegate: ItemDelegate {
@@ -201,13 +198,13 @@ ApplicationWindow {
                             required property var modelData
                             required property int index
                             width: ListView.view.width
-                            text: modelData.name
+                            text: modelData.title
                             // Bundled monochrome icons, tinted with the text colour. Drawn here rather
                             // than via icon.source: Breeze doesn't recolour bundled icons.
                             contentItem: RowLayout {
                                 spacing: 8
                                 IconImage {
-                                    source: "qrc:/lootingglass/icons/" + navItem.modelData.icon + ".svg"
+                                    source: "qrc:/lootingglass/icons/" + navItem.modelData.navIcon + ".svg"
                                     color: win.palette.windowText
                                     sourceSize: Qt.size(16, 16)
                                     Layout.preferredWidth: 16
@@ -231,10 +228,16 @@ ApplicationWindow {
 
                 // ── Pages ────────────────────────────────────────────
                 StackLayout {
+                    id: pages
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.margins: 8
-                    currentIndex: win.categories.findIndex(c => c.name === (win.visibleCategories[nav.currentIndex] || {}).name)
+                    currentIndex: {
+                        const shown = win.listedPages[nav.currentIndex]
+                        for (let i = 0; i < children.length; i++)
+                            if (children[i] === shown) return i
+                        return -1
+                    }
 
                     GamePage {
                         id: gamePage
@@ -260,6 +263,7 @@ ApplicationWindow {
                         id: mapsPage
                         appTheme: theme
                         poe2: gamePage.poe2
+                        listed: gamePage.mapCheck
                         onCopyStashSearch: (game, deadly) => Backend.copyStashSearch(game, JSON.stringify(deadly))
                     }
                     AboutPage {
