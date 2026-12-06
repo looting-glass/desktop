@@ -7,6 +7,11 @@ import QtQuick.Layouts
 // takes the config, store() writes both games' marks into it.
 ColumnLayout {
     id: page
+    // In the Settings sidebar.
+    readonly property string title: "Maps"
+    readonly property string navIcon: "nav-maps"
+    // Listed while the map check is on.
+    property bool listed: true
     // The window's AppTheme, for the signal and faded colours.
     required property var appTheme
     // Path of Exile 2 is picked on the Game page.

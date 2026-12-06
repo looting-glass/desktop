@@ -5,6 +5,9 @@ import QtQuick.Layouts
 // Settings → Trade: what a price check searches for, and the contact sent to GGG. Edits stay here
 // until Settings saves them: load() takes the config, store() writes the page's settings into it.
 FormPage {
+    // In the Settings sidebar.
+    readonly property string title: "Trade"
+    readonly property string navIcon: "nav-trade"
     readonly property var statuses: ["online", "any", "securable"]
 
     function load(cfg) {
