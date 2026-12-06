@@ -4,7 +4,8 @@
 
 use crate::config::MapMarks;
 use crate::item::Item;
-use anyhow::Context;
+use crate::named_enum::named_enum;
+use crate::stash_search::{HOW_TO, StashSearch};
 use serde::Serialize;
 
 /// How the player marked a map mod. Serialized as its name, which the overlay colours by and
@@ -17,31 +18,7 @@ pub enum MarkLevel {
     Deadly,
 }
 
-impl MarkLevel {
-    const ALL: [Self; 3] = [Self::Unmarked, Self::Annoying, Self::Deadly];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Unmarked => "",
-            Self::Annoying => "annoying",
-            Self::Deadly => "deadly",
-        }
-    }
-}
-
-impl From<MarkLevel> for &'static str {
-    fn from(level: MarkLevel) -> Self {
-        level.name()
-    }
-}
-
-impl std::str::FromStr for MarkLevel {
-    type Err = anyhow::Error;
-
-    fn from_str(name: &str) -> anyhow::Result<Self> {
-        Self::ALL.into_iter().find(|l| l.name() == name).with_context(|| format!("no mark level named {name:?}"))
-    }
-}
+named_enum!(MarkLevel, "mark level", { Unmarked => "", Annoying => "annoying", Deadly => "deadly" });
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct MapMod {
@@ -63,6 +40,46 @@ pub struct MapView {
     pub mods: Vec<MapMod>,
     pub deadly: usize,
     pub annoying: usize,
+}
+
+/// The map check as the overlay shows it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct MapCheck {
+    #[serde(flatten)]
+    view: MapView,
+    /// The stash search from the deadly marks; `None` while it's being built.
+    search: Option<SearchView>,
+}
+
+/// A stash search as the windows show it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct SearchView {
+    text: String,
+    /// What to do with it once copied (`stash_search::HOW_TO`).
+    how_to: &'static str,
+    notice: String,
+    /// The notice is a warning: the search leaves deadly mods out, or couldn't be built.
+    warn: bool,
+}
+
+impl MapCheck {
+    pub fn new(item: &Item, marks: &MapMarks, search: Option<SearchView>) -> MapCheck {
+        MapCheck { view: view(item, marks), search }
+    }
+}
+
+impl SearchView {
+    pub fn of(search: anyhow::Result<StashSearch>) -> SearchView {
+        match search {
+            Ok(search) => SearchView { notice: search.notice(), warn: !search.left_out.is_empty(), text: search.text, how_to: HOW_TO },
+            Err(e) => SearchView {
+                text: String::new(),
+                how_to: HOW_TO,
+                notice: format!("Couldn't build the stash search: {e:#}"),
+                warn: true,
+            },
+        }
+    }
 }
 
 pub fn level_of(template: &str, marks: &MapMarks) -> MarkLevel {
@@ -152,5 +169,18 @@ mod tests {
         assert_eq!(serde_json::to_string(&MarkLevel::ALL).unwrap(), r#"["","annoying","deadly"]"#);
         assert_eq!(["", "annoying", "deadly"].map(|name| name.parse::<MarkLevel>().unwrap()), MarkLevel::ALL);
         assert!("Deadly".parse::<MarkLevel>().is_err());
+    }
+
+    fn stash_search(text: &str, left_out: &[&str]) -> StashSearch {
+        StashSearch { text: text.into(), left_out: left_out.iter().map(|s| s.to_string()).collect() }
+    }
+
+    #[test]
+    fn a_search_that_leaves_mods_out_or_failed_is_a_warning() {
+        assert!(!SearchView::of(Ok(stash_search("\"!emp\"", &[]))).warn);
+        assert!(SearchView::of(Ok(stash_search("\"!emp\"", &["#% more Monster Life"]))).warn, "left a deadly mod out");
+        let failed = SearchView::of(Err(anyhow::anyhow!("trade data unavailable")));
+        assert!(failed.warn && failed.text.is_empty());
+        assert_eq!(failed.notice, "Couldn't build the stash search: trade data unavailable");
     }
 }

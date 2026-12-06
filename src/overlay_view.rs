@@ -2,6 +2,13 @@
 //! whole by `overlay.rs`. Each step of a check (a new item, its search, a failure) is a change to
 //! the view, so none can leave a field from the item before behind.
 
+use crate::check::Ticket;
+use crate::exchange::Exchange;
+use crate::mapcheck::MapCheck;
+use crate::named_enum::named_enum;
+use crate::trade::{Listing, Spec};
+use serde::Serialize;
+
 /// Which part of a check the overlay is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum OverlayState {
@@ -17,61 +24,61 @@ pub enum OverlayState {
     SearchError,
 }
 
-impl OverlayState {
-    /// The name the overlay's QML compares `overlayState` with.
-    pub fn name(self) -> &'static str {
-        match self {
-            OverlayState::Loading => "loading",
-            OverlayState::Error => "error",
-            OverlayState::Result => "result",
-            OverlayState::SearchError => "searchError",
-        }
-    }
-}
+// Named as the overlay's QML compares `overlayState`.
+named_enum!(OverlayState, "overlay state", { Loading => "loading", Error => "error", Result => "result", SearchError => "searchError" });
 
-/// The overlay's item, its search and its prices. JSON fields are as the overlay reads them.
-#[derive(Debug, Clone, PartialEq, Default)]
+/// The overlay's item, its search and its prices.
+#[derive(Debug, PartialEq, Default)]
 pub struct OverlayView {
+    /// The price check this is the view of; none without an item.
+    pub check: Option<Ticket>,
     pub state: OverlayState,
     /// The error, or how many listings matched.
     pub message: String,
     pub title: String,
-    /// The map check (`map_check_ui`), JSON, or empty for an item that gets none.
-    pub map_info: String,
-    /// The search's filters (`trade::Spec`), JSON.
-    pub spec: String,
+    /// The map check, for a map or waystone.
+    pub map_info: Option<MapCheck>,
+    /// The search's filters, once they're made.
+    pub spec: Option<Spec>,
     /// The item's wiki or poedb page.
     pub info_url: String,
     pub ninja: String,
     pub ninja_detail: String,
-    /// The bulk exchange's asking prices (`exchange::Exchange`), JSON.
-    pub exchange: String,
-    /// The listings found (`trade::Listing`), a JSON array once an item is shown.
-    pub listings: String,
+    /// The bulk exchange's asking prices, for what's traded there.
+    pub exchange: Option<Exchange>,
+    /// The listings the search found, cheapest first.
+    pub listings: Vec<Listing>,
     pub trade_url: String,
     pub suggestion: String,
     pub price_note: String,
 }
 
-const NO_LISTINGS: &str = "[]";
+/// The view's values as the overlay reads them, JSON.
+#[derive(Debug, PartialEq)]
+pub struct OverlayJson {
+    pub spec: String,
+    pub map_info: String,
+    pub exchange: String,
+    pub listings: String,
+}
 
 impl OverlayView {
     /// A newly copied item, called `title`, with its map check, while it's looked up.
-    pub fn checking(title: String, map_info: String) -> OverlayView {
-        OverlayView { state: OverlayState::Loading, title, map_info, listings: NO_LISTINGS.into(), ..OverlayView::default() }
+    pub fn checking(title: String, map_info: Option<MapCheck>) -> OverlayView {
+        OverlayView { state: OverlayState::Loading, title, map_info, ..OverlayView::default() }
     }
 
     /// `message` with no item: there was none to check (nothing copied, or not an item). The
     /// previous check's item would read as if the error were about it.
     pub fn no_item(message: String) -> OverlayView {
-        OverlayView { state: OverlayState::Error, message, listings: NO_LISTINGS.into(), ..OverlayView::default() }
+        OverlayView { state: OverlayState::Error, message, ..OverlayView::default() }
     }
 
     /// The check failed with `message`: the item stays, its search and what came of it go.
     pub fn fail(&mut self, message: String) {
         self.state = OverlayState::Error;
         self.message = message;
-        self.listings = NO_LISTINGS.into();
+        self.listings.clear();
         self.trade_url.clear();
         self.suggestion.clear();
         self.price_note.clear();
@@ -86,7 +93,7 @@ impl OverlayView {
 
     /// The search found `total` listings, the first of them `listings`, on the trade site at
     /// `trade_url`.
-    pub fn found(&mut self, listings: String, total: u64, trade_url: String) {
+    pub fn found(&mut self, listings: Vec<Listing>, total: u64, trade_url: String) {
         self.state = OverlayState::Result;
         self.message = format!("Matched: {total}");
         self.listings = listings;
@@ -98,20 +105,63 @@ impl OverlayView {
         self.state = OverlayState::SearchError;
         self.message = message;
     }
+
+    /// The values as JSON for the overlay, which reads one that isn't there as empty.
+    pub fn json(&self) -> OverlayJson {
+        OverlayJson {
+            spec: json_or_empty(self.spec.as_ref()),
+            map_info: json_or_empty(self.map_info.as_ref()),
+            exchange: json_or_empty(self.exchange.as_ref()),
+            listings: json_or_empty(Some(&self.listings)),
+        }
+    }
+}
+
+fn json_or_empty(value: Option<&impl Serialize>) -> String {
+    value.map(|v| serde_json::to_string(v).unwrap_or_default()).unwrap_or_default()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{Game, MapMarks};
+    use crate::item::parse;
+    use crate::trade::CorruptedSearch;
+
+    fn spec() -> Spec {
+        Spec {
+            game: Game::Poe1,
+            league: "Standard".into(),
+            online: true,
+            name: None,
+            base: Some("Strand Map".into()),
+            use_base: false,
+            category: Some("map".into()),
+            corrupted: false,
+            search_corrupted: CorruptedSearch::Any,
+            class: "Maps".into(),
+            item_level: Some(81),
+            filters: Vec::new(),
+            suggest_price: true,
+        }
+    }
+
+    fn listing() -> Listing {
+        Listing { price: "12 chaos".into(), seller: "Seller".into(), age: "3h".into(), ilvl: Some(81), corrupted: false, stale: false, asking: None }
+    }
+
+    fn exchange() -> Exchange {
+        Exchange { offers: Vec::new(), best: "11 chaos".into(), total: 4, url: "https://www.pathofexile.com/trade/exchange/Standard/abc".into() }
+    }
 
     /// What the overlay shows after a check of a map that found listings and market prices.
     fn checked() -> OverlayView {
-        let mut view = OverlayView::checking("Strand Map".into(), "{\"mods\":[]}".into());
+        let mut view = OverlayView::checking("Strand Map".into(), None);
         view.info_url = "https://www.poewiki.net/wiki/Strand_Map".into();
-        view.spec = "{\"filters\":[]}".into();
+        view.spec = Some(spec());
         view.ninja = "12 chaos".into();
-        view.exchange = "{\"ask\":11}".into();
-        view.found("[{\"price\":12}]".into(), 40, "https://www.pathofexile.com/trade/search/Standard/abc".into());
+        view.exchange = Some(exchange());
+        view.found(vec![listing()], 40, "https://www.pathofexile.com/trade/search/Standard/abc".into());
         view.suggestion = "11 chaos".into();
         view.price_note = "from 3 listings".into();
         view
@@ -119,17 +169,8 @@ mod tests {
 
     #[test]
     fn a_new_item_starts_from_nothing_but_its_name_and_map_check() {
-        let view = OverlayView::checking("Strand Map".into(), "{\"mods\":[]}".into());
-        assert_eq!(
-            view,
-            OverlayView {
-                state: OverlayState::Loading,
-                title: "Strand Map".into(),
-                map_info: "{\"mods\":[]}".into(),
-                listings: "[]".into(),
-                ..OverlayView::default()
-            }
-        );
+        let view = OverlayView::checking("Strand Map".into(), None);
+        assert_eq!(view, OverlayView { state: OverlayState::Loading, title: "Strand Map".into(), ..OverlayView::default() });
     }
 
     #[test]
@@ -140,7 +181,6 @@ mod tests {
             OverlayView {
                 state: OverlayState::Error,
                 message: "The clipboard does not contain a Path of Exile item.".into(),
-                listings: "[]".into(),
                 ..OverlayView::default()
             }
         );
@@ -156,7 +196,7 @@ mod tests {
             OverlayView {
                 state: OverlayState::Error,
                 message: "Failed to load trade data".into(),
-                listings: "[]".into(),
+                listings: Vec::new(),
                 trade_url: String::new(),
                 suggestion: String::new(),
                 price_note: String::new(),
@@ -174,9 +214,9 @@ mod tests {
 
     #[test]
     fn found_listings_say_how_many_matched() {
-        let mut view = OverlayView::checking("Strand Map".into(), String::new());
-        view.found("[{\"price\":12}]".into(), 40, "https://trade/abc".into());
-        assert_eq!((view.state, view.message.as_str(), view.listings.as_str(), view.trade_url.as_str()), (OverlayState::Result, "Matched: 40", "[{\"price\":12}]", "https://trade/abc"));
+        let mut view = OverlayView::checking("Strand Map".into(), None);
+        view.found(vec![listing()], 40, "https://trade/abc".into());
+        assert_eq!((view.state, view.message.as_str(), view.listings.len(), view.trade_url.as_str()), (OverlayState::Result, "Matched: 40", 1, "https://trade/abc"));
     }
 
     #[test]
@@ -190,5 +230,22 @@ mod tests {
     fn states_have_the_names_the_overlay_compares() {
         let names = [OverlayState::Loading, OverlayState::Error, OverlayState::Result, OverlayState::SearchError].map(OverlayState::name);
         assert_eq!(names, ["loading", "error", "result", "searchError"]);
+    }
+
+    #[test]
+    fn the_overlay_reads_nothing_as_empty_and_no_listings_as_an_empty_list() {
+        let json = OverlayView::default().json();
+        assert_eq!(json, OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new(), listings: "[]".into() });
+    }
+
+    #[test]
+    fn the_overlay_reads_each_value_as_its_json() {
+        let mut view = checked();
+        view.map_info = Some(MapCheck::new(&parse(include_str!("../dev/map.txt")).unwrap(), &MapMarks::default(), None));
+        let json = view.json();
+        assert_eq!(json.listings, r#"[{"price":"12 chaos","seller":"Seller","age":"3h","ilvl":81,"corrupted":false,"stale":false}]"#);
+        assert_eq!(json.exchange, r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#);
+        assert!(json.spec.starts_with(r#"{"game":"poe1","league":"Standard","online":true,"#), "{}", json.spec);
+        assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
     }
 }

@@ -1,4 +1,5 @@
 use crate::shared::Shared;
+use crate::named_enum::named_enum;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -19,17 +20,18 @@ static LIVE: LazyLock<Shared<Config>> = LazyLock::new(|| {
 /// Set by `Config::load` when the file couldn't be used (`take_load_problem`).
 static LOAD_PROBLEM: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// Named "poe1" and "poe2" in the config, QML and the leagues list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
+#[serde(into = "&'static str", try_from = "String")]
 pub enum Game {
     #[default]
     Poe1,
     Poe2,
 }
 
-impl Game {
-    pub const ALL: [Game; 2] = [Game::Poe1, Game::Poe2];
+named_enum!(Game, "game", { Poe1 => "poe1", Poe2 => "poe2" });
 
+impl Game {
     /// The game's name, which is also its window's title (`detect` tells the games apart by it).
     pub fn label(self) -> &'static str {
         match self {
@@ -294,11 +296,37 @@ impl ShortcutsConfig {
     }
 }
 
+/// Which sellers' listings a search asks for.
+/// Written by name; read leniently (`read`), as `TradeConfig` does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(into = "&'static str")]
+pub enum ListingStatus {
+    #[default]
+    Online,
+    Any,
+    /// PoE 2's instant buyout.
+    Securable,
+}
+
+named_enum!(ListingStatus, "listing status", { Online => "online", Any => "any", Securable => "securable" });
+
+impl ListingStatus {
+    /// A status in the config, or online for one this version doesn't know: a typo shouldn't cost
+    /// the player the rest of their settings.
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        Ok(name.parse().unwrap_or_else(|e| {
+            log::warn!("{e}, so online");
+            Self::default()
+        }))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TradeConfig {
-    /// Listing status filter: "online", "any" (PoE 2 also supports "securable").
-    pub status: String,
+    #[serde(deserialize_with = "ListingStatus::read")]
+    pub status: ListingStatus,
     /// Stat filters search the rolled value give or take this percentage.
     pub stat_tolerance: u32,
     /// With advanced item text (Ctrl+Alt+C), set a stat's minimum to the bottom of its tier's
@@ -310,7 +338,7 @@ pub struct TradeConfig {
 
 impl Default for TradeConfig {
     fn default() -> Self {
-        Self { status: "online".into(), stat_tolerance: 20, min_from_tier: false, max_results: 20 }
+        Self { status: ListingStatus::default(), stat_tolerance: 20, min_from_tier: false, max_results: 20 }
     }
 }
 
@@ -700,6 +728,28 @@ mod tests {
         let failed = Config::use_edited(&live, edited, || anyhow::bail!("disk full"));
         assert_eq!(failed.unwrap_err().to_string(), "disk full");
         assert_eq!(live.get().contact, "", "not in use unsaved and half applied");
+    }
+
+    #[test]
+    fn games_go_by_the_names_the_config_and_qml_use() {
+        assert_eq!(Game::ALL.map(Game::name), ["poe1", "poe2"]);
+        assert_eq!(serde_json::to_string(&Game::Poe2).unwrap(), r#""poe2""#);
+        assert_eq!(toml::from_str::<Config>("game = \"poe2\"\n").unwrap().game, Game::Poe2);
+    }
+
+    #[test]
+    fn listing_statuses_read_and_write_by_name() {
+        let c: Config = toml::from_str("[trade]\nstatus = \"securable\"\n").unwrap();
+        assert_eq!(c.trade.status, ListingStatus::Securable);
+        assert!(toml::to_string(&c).unwrap().contains("status = \"securable\""));
+    }
+
+    #[test]
+    fn a_status_this_version_doesnt_know_reads_as_online_and_the_rest_stays() {
+        let c: Config = toml::from_str("[trade]\nstatus = \"instant\"\nstat_tolerance = 10\n").unwrap();
+        assert_eq!((c.trade.status, c.trade.stat_tolerance), (ListingStatus::Online, 10));
+        let saved: Config = serde_json::from_str(r#"{"trade": {"status": "instant", "stat_tolerance": 10}}"#).unwrap();
+        assert_eq!((saved.trade.status, saved.trade.stat_tolerance), (ListingStatus::Online, 10), "from Settings too");
     }
 
     #[test]

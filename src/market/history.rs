@@ -126,7 +126,7 @@ fn url(game: Game, hour: u64) -> String {
 const TIMEOUT: Duration = Duration::from_secs(20);
 
 async fn fetch(game: Game, hour: u64, league: &str, ua: &str) -> Result<TradeHour> {
-    let req = http::client().get(url(game, hour)).header("User-Agent", ua).timeout(TIMEOUT);
+    let req = http::get(url(game, hour), ua).timeout(TIMEOUT);
     let reply = crate::devcache::json(req, |req| async move {
         let bytes = req.send().await?.error_for_status()?.bytes().await?;
         // Over a megabyte of JSON: parse it off the async runtime.
