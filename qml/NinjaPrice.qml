@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "colors.js" as Colors
+import "textScale.js" as TextScale
 
 // poe.ninja's price for a stackable item, and how it has moved over the last week. Hidden while
 // there's none.
@@ -26,8 +27,8 @@ Control {
     contentItem: ColumnLayout {
         spacing: 2
         RowLayout {
-            Label { text: "poe.ninja"; font.pointSize: 8; font.bold: true; color: box.appTheme.secondaryText }
-            Label { text: box.price; font.pointSize: 12; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+            Label { text: "poe.ninja"; font.pointSize: TextScale.points(8); font.bold: true; color: box.appTheme.secondaryText }
+            Label { text: box.price; font.pointSize: TextScale.points(12); font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
         }
         Label {
             text: box.detail

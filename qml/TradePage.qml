@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // Settings → Trade: what a price check searches for, and the contact sent to GGG. Edits stay here
 // until Settings saves them: load() takes the config, store() writes the page's settings into it.
@@ -47,6 +48,6 @@ FormPage {
     TextField {
         id: contact
         placeholderText: "Optional, e.g. forum name"
-        Layout.preferredWidth: 260
+        Layout.preferredWidth: TextScale.pixels(260)
     }
 }

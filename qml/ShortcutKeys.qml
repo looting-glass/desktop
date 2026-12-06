@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // A shortcut's keys, as the desktop lets them be set (`mode`): recorded with a click ("record",
 // KDE), typed ("type", Windows), or only shown ("show", bound in the window manager's config).
@@ -60,7 +61,7 @@ ColumnLayout {
             text: sk.typedKeys !== undefined ? sk.typedKeys : sk.savedKeys
             placeholderText: "unassigned"
             onTextEdited: sk.typed(text)
-            Layout.preferredWidth: 170
+            Layout.preferredWidth: TextScale.pixels(170)
         }
         Label {
             visible: sk.mode === "show"
@@ -72,7 +73,7 @@ ColumnLayout {
         visible: sk.pending !== undefined && sk.pending.conflict !== ""
         text: sk.pending ? sk.pending.keys + " is used by " + sk.pending.conflict + ". Save moves it here." : ""
         color: sk.appTheme.caution
-        font.pointSize: 8
+        font.pointSize: TextScale.points(8)
         wrapMode: Text.Wrap
         Layout.maximumWidth: 260
     }

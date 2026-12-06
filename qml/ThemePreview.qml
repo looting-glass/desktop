@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // A small overlay card in a look's colours (`theme::Look`), so Settings → Appearance shows a
 // theme before it's saved: the item name, chips, a selected filter row, price changes and
@@ -18,7 +19,7 @@ Rectangle {
     color: p ? p.window : desktop.window
     border.color: line
     radius: 6
-    implicitWidth: 220
+    implicitWidth: TextScale.pixels(220)
     implicitHeight: column.implicitHeight + 20
 
     component Chip: Rectangle {
@@ -29,7 +30,7 @@ Rectangle {
         radius: 4
         color: "transparent"
         border.color: accent ? card.accent : card.line
-        Label { id: chipLabel; anchors.centerIn: parent; font.bold: true; font.pointSize: 8; color: card.fg }
+        Label { id: chipLabel; anchors.centerIn: parent; font.bold: true; font.pointSize: TextScale.points(8); color: card.fg }
     }
 
     component MapMod: RowLayout {
@@ -37,7 +38,7 @@ Rectangle {
         property alias markColor: markLabel.color
         property alias text: modLabel.text
         spacing: 6
-        Label { id: markLabel; font.bold: true; font.pointSize: 8; Layout.preferredWidth: 62 }
+        Label { id: markLabel; font.bold: true; font.pointSize: TextScale.points(8); Layout.preferredWidth: TextScale.pixels(62) }
         Label { id: modLabel; color: card.fg; elide: Text.ElideRight; Layout.fillWidth: true }
     }
 
@@ -46,7 +47,7 @@ Rectangle {
         anchors { fill: parent; margins: 10 }
         spacing: 6
 
-        Label { text: "Storm Spiral — Ruby Ring"; color: card.accent; font.bold: true; font.pointSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
+        Label { text: "Storm Spiral — Ruby Ring"; color: card.accent; font.bold: true; font.pointSize: TextScale.points(11); elide: Text.ElideRight; Layout.fillWidth: true }
         RowLayout {
             spacing: 6
             Chip { text: "Item Level: 79" }

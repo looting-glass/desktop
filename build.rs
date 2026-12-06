@@ -38,6 +38,7 @@ fn main() {
         "qml/EditableSpec.qml",
         "qml/json.js",
         "qml/colors.js",
+        "qml/textScale.js",
         "qml/FilterRow.qml",
         "qml/LgCheckBox.qml",
         "qml/AppTheme.qml",

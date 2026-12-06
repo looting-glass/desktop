@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "colors.js" as Colors
+import "textScale.js" as TextScale
 
 // The map check (PoE 1 maps, PoE 2 waystones), shown above the price check: the map's mods
 // coloured by the player's marks, and a stash search that leaves out the deadly ones. Clicking a
@@ -77,7 +78,7 @@ ColumnLayout {
         text: !view.search ? ""
               : copied ? (view.search.how_to + " " + view.search.notice).trim()
               : view.search.notice
-        font.pointSize: 8
+        font.pointSize: TextScale.points(8)
         color: view.search && view.search.warn ? view.appTheme.caution : view.appTheme.secondaryText
         wrapMode: Text.Wrap
         Layout.fillWidth: true
@@ -106,7 +107,7 @@ ColumnLayout {
                 Label {
                     visible: modRow.level !== ""
                     text: modRow.level === "deadly" ? "Deadly" : "Annoying"
-                    font.pointSize: 8
+                    font.pointSize: TextScale.points(8)
                     font.bold: true
                     font.capitalization: Font.AllUppercase
                     color: modRow.tint
@@ -126,7 +127,7 @@ ColumnLayout {
     }
     Label {
         text: "Click a mod to mark it. Marks are kept for your next maps."
-        font.pointSize: 8
+        font.pointSize: TextScale.points(8)
         color: view.appTheme.faintText
         wrapMode: Text.Wrap
         Layout.fillWidth: true

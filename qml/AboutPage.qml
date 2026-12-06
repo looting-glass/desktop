@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // Settings → About: the version, a newer release with its notes and how to get it, the update
 // check, and the notice that Looting Glass is fan-made. The update check's setting stays here
@@ -33,7 +34,7 @@ ColumnLayout {
     function load(cfg) { checkUpdates.checked = cfg.updates.check }
     function store(cfg) { cfg.updates.check = checkUpdates.checked }
 
-    Label { text: "Looting Glass"; font.pointSize: Qt.application.font.pointSize * 1.6 }
+    Label { text: "Looting Glass"; font.pointSize: TextScale.points(16) }
     Label { text: "Version " + page.version; color: page.appTheme.secondaryText }
 
     // Update notice: release notes and, where this copy can update itself, Install.

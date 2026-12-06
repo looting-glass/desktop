@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
 import "json.js" as Json
+import "textScale.js" as TextScale
 
 // Picks an item traded on the Currency Exchange: type to search, or open the list and choose
 // with the mouse or the arrow keys and Enter. Each entry shows the item's icon and price.
@@ -16,7 +17,7 @@ FocusScope {
     property var results: []
 
     implicitHeight: field.implicitHeight
-    implicitWidth: 240
+    implicitWidth: TextScale.pixels(240)
 
     function search(query) {
         results = Json.parse(Market.search(query), [], "item search")

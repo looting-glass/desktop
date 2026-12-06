@@ -4,6 +4,7 @@ import QtQuick.Controls.impl
 import QtQuick.Layouts
 import dev.lootingglass
 import "json.js" as Json
+import "textScale.js" as TextScale
 
 // Settings window: category sidebar (like KDE System Settings) + one short form per page.
 ApplicationWindow {
@@ -183,7 +184,7 @@ ApplicationWindow {
                 // ── Sidebar ──────────────────────────────────────────
                 Rectangle {
                     Layout.fillHeight: true
-                    Layout.preferredWidth: 180
+                    Layout.preferredWidth: TextScale.pixels(180)
                     color: win.palette.base
 
                     ListView {

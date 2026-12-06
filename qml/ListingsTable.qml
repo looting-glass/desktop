@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 import "colors.js" as Colors
+import "textScale.js" as TextScale
 
 // The listings a search found, cheapest first: price, item level, how long ago it was listed and
 // the seller. Listings over a week old are faint, and left out of the suggested price.
@@ -22,9 +23,9 @@ ColumnLayout {
     RowLayout {
         visible: table.listings.length > 0
         Layout.fillWidth: true
-        Label { text: "Price"; font.bold: true; Layout.preferredWidth: 120 }
-        Label { text: "iLvl"; font.bold: true; Layout.preferredWidth: 36 }
-        Label { text: "Listed"; font.bold: true; Layout.preferredWidth: 56 }
+        Label { text: "Price"; font.bold: true; Layout.preferredWidth: TextScale.pixels(120) }
+        Label { text: "iLvl"; font.bold: true; Layout.preferredWidth: TextScale.pixels(36) }
+        Label { text: "Listed"; font.bold: true; Layout.preferredWidth: TextScale.pixels(56) }
         Label { text: "Seller"; font.bold: true; Layout.fillWidth: true }
     }
     Repeater {
@@ -45,9 +46,9 @@ ColumnLayout {
             RowLayout {
                 id: cells
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                Label { text: listingRow.modelData.price; color: listingRow.textColor; font.bold: !listingRow.modelData.stale; Layout.preferredWidth: 120; elide: Text.ElideRight }
-                Label { text: listingRow.modelData.ilvl ? listingRow.modelData.ilvl : "—"; color: listingRow.textColor; Layout.preferredWidth: 36 }
-                Label { text: listingRow.modelData.age; color: listingRow.modelData.stale ? table.appTheme.faintText : table.appTheme.secondaryText; Layout.preferredWidth: 56 }
+                Label { text: listingRow.modelData.price; color: listingRow.textColor; font.bold: !listingRow.modelData.stale; Layout.preferredWidth: TextScale.pixels(120); elide: Text.ElideRight }
+                Label { text: listingRow.modelData.ilvl ? listingRow.modelData.ilvl : "—"; color: listingRow.textColor; Layout.preferredWidth: TextScale.pixels(36) }
+                Label { text: listingRow.modelData.age; color: listingRow.modelData.stale ? table.appTheme.faintText : table.appTheme.secondaryText; Layout.preferredWidth: TextScale.pixels(56) }
                 Label {
                     text: listingRow.modelData.seller
                     elide: Text.ElideRight
