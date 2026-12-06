@@ -118,10 +118,8 @@ struct Search {
 }
 
 async fn search(game: Game, league: &str, status: ListingStatus, have: &str, want: &str, ua: &str) -> Result<Search> {
-    // The exchange knows "online" and "any"; PoE 2's instant buyout is a search-only status.
-    let status = if status == ListingStatus::Any { "any" } else { "online" };
     let body = json!({
-        "query": { "status": { "option": status }, "have": [have], "want": [want] },
+        "query": { "status": { "option": status.name() }, "have": [have], "want": [want] },
         "sort": { "have": "asc" },
         "engine": "new",
     });
@@ -173,7 +171,7 @@ mod tests {
 
     #[test]
     fn poe1_offers_cheapest_first_with_divine_value() {
-        let ex = block(lookup(Game::Poe1, "Standard", ListingStatus::Online, "Exalted Orb", "test")).unwrap().unwrap();
+        let ex = block(lookup(Game::Poe1, "Standard", ListingStatus::Securable, "Exalted Orb", "test")).unwrap().unwrap();
         let units: Vec<f64> = ex.offers.iter().map(|o| o.unit).collect();
         assert_eq!(units, vec![14.0, 15.0, 15.5, 16.0]);
         assert_eq!(ex.offers[0].ratio, "70 chaos for 5");
@@ -188,27 +186,27 @@ mod tests {
         assert_eq!(ex.best, "14.0 exalted · 0.04 divine", "400 exalted per divine in the mock");
         assert_eq!(ex.url, "https://www.pathofexile.com/trade2/exchange/poe2/Mock%20League/mockex");
         // The paying currency itself is priced in divine.
-        let ex = block(lookup(Game::Poe2, "Standard", ListingStatus::Online, "Exalted Orb", "test")).unwrap().unwrap();
+        let ex = block(lookup(Game::Poe2, "Standard", ListingStatus::Securable, "Exalted Orb", "test")).unwrap().unwrap();
         assert!(ex.best.ends_with(" divine") && !ex.best.contains('·'), "{}", ex.best);
     }
 
     #[test]
     fn best_offer_for_a_pair_of_items() {
         let PairOffers::Best { offer, url } =
-            block(best_offer(Game::Poe1, "Standard", ListingStatus::Online, "Chaos Orb", "Divine Orb", "test")).unwrap()
+            block(best_offer(Game::Poe1, "Standard", ListingStatus::Securable, "Chaos Orb", "Divine Orb", "test")).unwrap()
         else {
             panic!("the mock offers every pair");
         };
         assert_eq!(offer.unit, 14.0, "the cheapest of the mock's offers");
         assert_eq!(url, "https://www.pathofexile.com/trade/exchange/Standard/mockex");
         assert_eq!(
-            block(best_offer(Game::Poe1, "Standard", ListingStatus::Online, "Chaos Orb", "Tabula Rasa", "test")).unwrap(),
+            block(best_offer(Game::Poe1, "Standard", ListingStatus::Securable, "Chaos Orb", "Tabula Rasa", "test")).unwrap(),
             PairOffers::NotListed("Tabula Rasa".into())
         );
     }
 
     #[test]
     fn items_not_on_the_exchange_have_no_offers() {
-        assert_eq!(block(lookup(Game::Poe1, "Standard", ListingStatus::Online, "Tabula Rasa", "test")).unwrap(), None);
+        assert_eq!(block(lookup(Game::Poe1, "Standard", ListingStatus::Securable, "Tabula Rasa", "test")).unwrap(), None);
     }
 }

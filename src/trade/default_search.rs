@@ -4,7 +4,7 @@
 
 use super::game_data::GameData;
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, Spec};
-use crate::config::{Config, Game, ListingStatus, TradeConfig};
+use crate::config::{Config, Game, TradeConfig};
 use crate::item::{Item, Mod, ModKind, Rarity};
 use crate::pseudo;
 
@@ -37,9 +37,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
     Spec {
         game,
         league: cfg.league().to_string(),
-        online: cfg.trade.status != ListingStatus::Any,
-        // Only PoE 2's trade site has instant buyout; elsewhere it searches online sellers.
-        securable: game == Game::Poe2 && cfg.trade.status == ListingStatus::Securable,
+        status: cfg.trade.status,
         name: (item.rarity == Rarity::Unique).then(|| item.name.clone()).flatten(),
         // A map's base is only its tier, which the map tier filter covers.
         base: if item.map.is_some() { None } else { resolve_base(item, data) },
@@ -460,6 +458,7 @@ const FLAG_LABELS: &[(&str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::ListingStatus;
 
     #[test]
     fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
@@ -472,6 +471,21 @@ mod tests {
         assert_eq!(span(0.0, 10), Bounds::ANY);
         assert_eq!(span(-12.0, 10), Bounds::ANY, "nothing to bound");
         assert_eq!(span(10.0, 150), Bounds { min: Some(0.0), max: Some(25.0) }, "a tolerance over 100% stops at zero");
+    }
+
+    #[test]
+    fn both_games_search_instant_buyouts_unless_settings_say_otherwise() {
+        let data = GameData::from_replies(serde_json::json!({ "result": [] }), serde_json::json!([]));
+        let search = |game, sample: &str, trade: TradeConfig| {
+            default_search(&crate::item::parse(sample).unwrap(), &data, &Config { game, trade, ..Config::default() })
+        };
+        for (game, sample) in [(Game::Poe1, include_str!("../../dev/unique.txt")), (Game::Poe2, include_str!("../../dev/sceptre-poe2.txt"))]
+        {
+            assert_eq!(search(game, sample, TradeConfig::default()).status, ListingStatus::Securable, "{game:?}");
+            for status in ListingStatus::ALL {
+                assert_eq!(search(game, sample, TradeConfig { status, ..TradeConfig::default() }).status, status, "{game:?}");
+            }
+        }
     }
 
     #[test]

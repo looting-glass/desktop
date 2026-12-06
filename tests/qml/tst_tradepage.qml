@@ -21,11 +21,16 @@ Item {
             compare(cfg, saved)
         }
 
-        function test_an_unknown_status_is_online() {
+        function test_each_status_is_offered_by_its_name() {
+            const status = findChild(page, "listingStatus")
+            compare(status.model, ["Instant buyout", "Instant buyout and in person", "Any"])
+        }
+
+        function test_an_unknown_status_is_instant_buyout() {
             page.load({ trade: { status: "nonsense", stat_tolerance: 10, min_from_tier: false, max_results: 10 }, contact: "" })
             const cfg = { trade: {}, contact: "" }
             page.store(cfg)
-            compare(cfg.trade.status, "online")
+            compare(cfg.trade.status, "securable")
         }
     }
 }

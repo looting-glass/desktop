@@ -240,7 +240,7 @@ mod tests {
     }
 
     fn scope(game: Game) -> Scope {
-        Scope { game, league: "Standard".into(), status: ListingStatus::Online, ua: "test".into() }
+        Scope { game, league: "Standard".into(), status: ListingStatus::Securable, ua: "test".into() }
     }
 
     #[test]

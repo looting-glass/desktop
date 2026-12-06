@@ -122,7 +122,7 @@ fn json_or_empty(value: Option<&impl Serialize>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{Game, MapMarks};
+    use crate::config::{Game, ListingStatus, MapMarks};
     use crate::item::parse;
     use crate::trade::CorruptedSearch;
 
@@ -130,8 +130,7 @@ mod tests {
         Spec {
             game: Game::Poe1,
             league: "Standard".into(),
-            online: true,
-            securable: false,
+            status: ListingStatus::Securable,
             name: None,
             base: Some("Strand Map".into()),
             use_base: false,
@@ -264,7 +263,7 @@ mod tests {
             json.exchange,
             r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#
         );
-        assert!(json.spec.starts_with(r#"{"game":"poe1","league":"Standard","online":true,"#), "{}", json.spec);
+        assert!(json.spec.starts_with(r#"{"game":"poe1","league":"Standard","status":"securable","#), "{}", json.spec);
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+
+* Price checks in both games now search instant buyout listings, which you can buy from the seller's shop whether they're there or not. Configs that searched online sellers (the old default) switch to instant buyout. To include sellers who trade in person, pick *Instant buyout and in person* in Settings → Trade.
+
 ## [0.12.0](https://github.com/looting-glass/desktop/compare/v0.11.1...v0.12.0) (2026-12-06)
 
 * **windows:** `[shortcuts]` in `config.toml` now lists hotkeys by shortcut id (`price-check = "Ctrl+D"`), so chat commands can have keys too. Hotkeys saved by 0.11 (`price_check`) still read, but once Settings saves them, 0.11 and earlier no longer find them.
