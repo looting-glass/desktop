@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import "colors.js" as Colors
 import "textScale.js" as TextScale
 
 // The listings a search found, cheapest first: price, item level, how long ago it was listed and
@@ -37,7 +38,7 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: cells.implicitHeight + 6
             // Zebra stripes from the text colour: alternateBase is unusable on Windows.
-            color: index % 2 ? Qt.rgba(table.palette.windowText.r, table.palette.windowText.g, table.palette.windowText.b, 0.05) : "transparent"
+            color: index % 2 ? Colors.fade(table.palette.windowText, 0.05) : "transparent"
             HoverHandler { id: rowHover; enabled: listingRow.modelData.stale }
             // The window's one shared tooltip, rather than one per row.
             ToolTip.visible: rowHover.hovered

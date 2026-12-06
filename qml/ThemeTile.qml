@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "colors.js" as Colors
 
 // A theme to pick on Settings → Appearance: a tiny window in its colours (the selection bar and
 // accent on its background) above its name. Without colours of its own it shows the desktop's
@@ -36,7 +37,7 @@ AbstractButton {
             color: tile.fill
             border.width: tile.chosen ? 2 : 1
             border.color: tile.chosen ? tile.palette.highlight
-                : Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, tile.hovered ? 0.45 : 0.18)
+                : Colors.fade(tile.ink, tile.hovered ? 0.45 : 0.18)
 
             Item {
                 visible: !tile.editable || tile.swatches
@@ -45,7 +46,7 @@ AbstractButton {
                 Rectangle { x: 9; y: 3; width: parent.width - 18; height: 7; radius: 3.5; color: tile.accent }
                 Rectangle {
                     x: 9; y: 16; width: (parent.width - 18) * 0.6; height: 6; radius: 3
-                    color: Qt.rgba(tile.accent.r, tile.accent.g, tile.accent.b, 0.45)
+                    color: Colors.fade(tile.accent, 0.45)
                 }
             }
             IconImage {

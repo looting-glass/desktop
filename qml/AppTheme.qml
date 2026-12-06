@@ -1,6 +1,7 @@
 import QtQuick
 import dev.lootingglass
 import "json.js" as Json
+import "colors.js" as Colors
 
 // A window's colours for the theme chosen under Settings → Appearance (Backend.themeLooks): the
 // palette, the faded text colours, the selection bar and the signal colours, for the system's
@@ -46,7 +47,7 @@ QtObject {
         if (typeof s !== "number")
             return s
         const t = target.windowText
-        return Qt.rgba(t.r, t.g, t.b, s)
+        return Colors.fade(t, s)
     }
 
     // Sets every role the theme sends (`theme::Palette`), the disabled ones included.

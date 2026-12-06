@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "colors.js" as Colors
 import "textScale.js" as TextScale
 
 // The map check (PoE 1 maps, PoE 2 waystones), shown above the price check: the map's mods
@@ -92,8 +93,8 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: modLine.implicitHeight + 12
             radius: 4
-            color: level === "" ? (modMouse.containsMouse ? Qt.rgba(tint.r, tint.g, tint.b, 0.06) : "transparent")
-                                : Qt.rgba(tint.r, tint.g, tint.b, modMouse.containsMouse ? 0.24 : 0.16)
+            color: level === "" ? (modMouse.containsMouse ? Colors.fade(tint, 0.06) : "transparent")
+                                : Colors.fade(tint, modMouse.containsMouse ? 0.24 : 0.16)
             border.color: level === "" ? "transparent" : tint
             RowLayout {
                 id: modLine
