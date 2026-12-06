@@ -9,18 +9,18 @@ mod config;
 mod detect;
 mod dev;
 mod devcache;
-mod mock;
-mod named_enum;
-mod item;
-mod links;
 mod exchange;
 mod game_paste;
 mod http;
+mod item;
+mod links;
 mod map_check_ui;
 mod mapcheck;
 mod market;
 mod market_bridge;
 mod measure;
+mod mock;
+mod named_enum;
 mod ninja;
 mod number;
 mod overlay;
@@ -83,13 +83,7 @@ pub static STYLE: OnceLock<theme::Style> = OnceLock::new();
 static EVENTS: OnceLock<async_channel::Sender<Event>> = OnceLock::new();
 pub fn rt() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    RT.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .build()
-            .expect("tokio runtime")
-    })
+    RT.get_or_init(|| tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio runtime"))
 }
 
 pub fn send_event(ev: Event) {
@@ -203,9 +197,7 @@ async fn handle(ev: Event) {
                     )
                     .await
                 }
-                update::Checked::Failed(e) => {
-                    Desktop::notify("Couldn't check for updates", &e, Some(Event::OpenAbout)).await
-                }
+                update::Checked::Failed(e) => Desktop::notify("Couldn't check for updates", &e, Some(Event::OpenAbout)).await,
             };
             if !shown {
                 ui(|b| b.open_about());
@@ -323,9 +315,7 @@ fn single_instance() -> bool {
                 std::mem::forget(file); // keep the lock until exit
                 return true;
             }
-            Err(std::fs::TryLockError::WouldBlock) if i + 1 < tries => {
-                std::thread::sleep(Duration::from_millis(200))
-            }
+            Err(std::fs::TryLockError::WouldBlock) if i + 1 < tries => std::thread::sleep(Duration::from_millis(200)),
             Err(std::fs::TryLockError::WouldBlock) => return false,
             Err(std::fs::TryLockError::Error(e)) => {
                 log::warn!("instance lock: {e}");

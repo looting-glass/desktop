@@ -199,13 +199,7 @@ impl Shortcuts {
                     Ok(c) => c.unwrap_or_default(),
                     Err(e) => format!("Couldn't check the key: {e:#}"),
                 };
-                ShortcutCheck {
-                    id: id.into(),
-                    key,
-                    keys: qt_keys::key_text(key),
-                    conflict,
-                    ..Default::default()
-                }
+                ShortcutCheck { id: id.into(), key, keys: qt_keys::key_text(key), conflict, ..Default::default() }
             }
             Self::HyprlandConfig => hyprland_config::check(id, key),
             // Nothing records keys there.
@@ -284,11 +278,7 @@ fn commented(line: &str, comment: &str, shortcut: &Shortcut) -> String {
 /// The portal's shortcuts and their keys, with `bind_help` saying how to bind them.
 async fn portal_list(bind_help: BindHelp) -> ShortcutList {
     match portal::triggers().await {
-        Ok(triggers) => ShortcutList {
-            bind_help,
-            rows: rows(|id| triggers.get(id).cloned().unwrap_or_default()),
-            ..Default::default()
-        },
+        Ok(triggers) => ShortcutList { bind_help, rows: rows(|id| triggers.get(id).cloned().unwrap_or_default()), ..Default::default() },
         Err(e) => ShortcutList { bind_help, rows: rows(|_| String::new()), error: format!("{e:#}"), ..Default::default() },
     }
 }

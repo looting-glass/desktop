@@ -72,12 +72,9 @@ impl SearchView {
     pub fn of(search: anyhow::Result<StashSearch>) -> SearchView {
         match search {
             Ok(search) => SearchView { notice: search.notice(), warn: !search.left_out.is_empty(), text: search.text, how_to: HOW_TO },
-            Err(e) => SearchView {
-                text: String::new(),
-                how_to: HOW_TO,
-                notice: format!("Couldn't build the stash search: {e:#}"),
-                warn: true,
-            },
+            Err(e) => {
+                SearchView { text: String::new(), how_to: HOW_TO, notice: format!("Couldn't build the stash search: {e:#}"), warn: true }
+            }
         }
     }
 }

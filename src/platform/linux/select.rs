@@ -26,9 +26,8 @@ fn pick<R: Role>(facts: &Facts) -> Option<R> {
 pub struct Missing(&'static str);
 
 impl Missing {
-    pub const KEYS: Missing = Missing(
-        "This desktop can't send keys to the game, so the hotkey price check is unavailable. Use the manual check.",
-    );
+    pub const KEYS: Missing =
+        Missing("This desktop can't send keys to the game, so the hotkey price check is unavailable. Use the manual check.");
     pub const OVERLAY: Missing =
         Missing("This desktop doesn't let apps keep a window above the game, so the prices would end up hidden behind it.");
     pub const CLIPBOARD: Missing = Missing(

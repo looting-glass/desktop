@@ -91,8 +91,10 @@ mod tests {
             item("4", "Grand Exalted Orb Fragment"),
         ];
         assert_eq!(names(&search(&items, "exalted orb", 10)), ["Exalted Orb", "Originator's Exalted Orb", "Grand Exalted Orb Fragment"]);
-        assert_eq!(names(&search(&items, "Exalted  ", 10)), ["Exalted Shard", "Exalted Orb", "Originator's Exalted Orb", "Grand Exalted Orb Fragment"]);
+        assert_eq!(
+            names(&search(&items, "Exalted  ", 10)),
+            ["Exalted Shard", "Exalted Orb", "Originator's Exalted Orb", "Grand Exalted Orb Fragment"]
+        );
         assert_eq!(names(&search(&items, "", 2)), ["Originator's Exalted Orb", "Exalted Shard"], "nothing typed: the list's own order");
     }
-
 }

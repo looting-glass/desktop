@@ -29,14 +29,18 @@ pub async fn run(conn: &Connection, name: &str, source: &str) -> Result<()> {
     std::fs::write(&path, source)?;
     unload(conn, name).await;
     let reply = conn
-        .call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &(path.to_string_lossy().as_ref(), name))
+        .call_method(
+            Some("org.kde.KWin"),
+            "/Scripting",
+            Some("org.kde.kwin.Scripting"),
+            "loadScript",
+            &(path.to_string_lossy().as_ref(), name),
+        )
         .await
         .context("loadScript")?;
     let id: i32 = reply.body().deserialize()?;
     let script_path = format!("/Scripting/Script{id}");
-    conn.call_method(Some("org.kde.KWin"), script_path.as_str(), Some("org.kde.kwin.Script"), "run", &())
-        .await
-        .context("run")?;
+    conn.call_method(Some("org.kde.KWin"), script_path.as_str(), Some("org.kde.kwin.Script"), "run", &()).await.context("run")?;
     Ok(())
 }
 

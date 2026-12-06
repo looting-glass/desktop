@@ -207,11 +207,19 @@ mod tests {
             actions,
             [
                 Action::Wait(crate::game_paste::KEYS_LET_GO),
-                key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
+                key(KEY_ENTER, true, None),
+                key(KEY_ENTER, false, None),
                 Action::Wait(crate::chat::CHAT_OPENS),
-                key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)), key(KEY_A, true, None), key(KEY_A, false, None), key(KEY_RIGHTCTRL, false, Some(0)),
-                key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)), key(KEY_V, true, None), key(KEY_V, false, None), key(KEY_RIGHTCTRL, false, Some(0)),
-                key(KEY_ENTER, true, None), key(KEY_ENTER, false, None),
+                key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)),
+                key(KEY_A, true, None),
+                key(KEY_A, false, None),
+                key(KEY_RIGHTCTRL, false, Some(0)),
+                key(KEY_RIGHTCTRL, true, Some(CONTROL_MASK)),
+                key(KEY_V, true, None),
+                key(KEY_V, false, None),
+                key(KEY_RIGHTCTRL, false, Some(0)),
+                key(KEY_ENTER, true, None),
+                key(KEY_ENTER, false, None),
             ]
         );
     }
