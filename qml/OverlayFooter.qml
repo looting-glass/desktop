@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "colors.js" as Colors
 import "textScale.js" as TextScale
@@ -36,7 +37,12 @@ RowLayout {
             id: warnRow
             spacing: 4
             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-            Label { text: "⚠"; font.bold: true; font.pointSize: 9; color: footer.appTheme.caution }
+            IconImage {
+                source: "qrc:/lootingglass/icons/warning.svg"
+                // The smallest size its "!" still reads at.
+                sourceSize: Qt.size(13, 13)
+                color: footer.appTheme.caution
+            }
             Label {
                 text: footer.rateWarning
                 font.bold: true

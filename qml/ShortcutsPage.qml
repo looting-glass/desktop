@@ -222,7 +222,8 @@ ColumnLayout {
         Button {
             visible: page.bindHelp.desktop_editor
             text: "Change shortcuts…"
-            icon.name: "input-keyboard"
+            icon.name: page.appTheme.desktopIcons ? "input-keyboard" : ""
+            icon.source: "qrc:/lootingglass/icons/keyboard.svg"
             onClicked: page.changeShortcutsClicked()
             Layout.topMargin: 6
         }

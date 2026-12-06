@@ -293,8 +293,19 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.margins: 8
                 Label { id: saveStatus; color: theme.secondaryText; Layout.fillWidth: true }
-                Button { text: "Save"; icon.name: theme.desktopIcons ? "document-save" : ""; highlighted: true; onClicked: win.save() }
-                Button { text: "Close"; icon.name: theme.desktopIcons ? "dialog-close" : ""; onClicked: win.close() }
+                Button {
+                    text: "Save"
+                    icon.name: theme.desktopIcons ? "document-save" : ""
+                    icon.source: "qrc:/lootingglass/icons/save.svg"
+                    highlighted: true
+                    onClicked: win.save()
+                }
+                Button {
+                    text: "Close"
+                    icon.name: theme.desktopIcons ? "dialog-close" : ""
+                    icon.source: "qrc:/lootingglass/icons/close.svg"
+                    onClicked: win.close()
+                }
             }
         }
     }
