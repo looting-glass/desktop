@@ -107,7 +107,6 @@ QtObject {
     function openSettingsWindow() { settingsOpened++ }
     function placeOverlay(corner, monitorSize) { placed = placed.concat([corner]) }
     function saveOverlay() { overlaySaves++ }
-    function saveOverlaySize() {}
     function hideOverlay() { overlayVisible = false }
     function measureMark(mark) {}
     function search(spec) {}
