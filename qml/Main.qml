@@ -51,39 +51,40 @@ Window {
         Backend.saveOverlay()
     }
 
-    // The search spec the filters edit; searched only when asked (EditableSpec).
-    EditableSpec {
-        id: editable
-        onSearchRequested: (spec) => Backend.search(spec)
+    // The search spec (`trade::Spec`), as edited in the overlay. Rust owns it (`EditedSpec`):
+    // edits go to Backend, which sets `Backend.spec` again with each one.
+    property var spec: null
+    // Off while the spec changes to one with other filter rows (or none), so a binding guarded by
+    // it never reads into a null spec or a filter row the new spec doesn't have. A binding on
+    // `spec !== null` could run after the bindings it guards, which then read `filters` of null.
+    // An edit keeps the rows, so it stays on and the filter rows keep their delegates.
+    property bool hasSpec: false
+    function loadSpec() {
+        const next = Json.parse(Backend.spec, null, "search spec")
+        if (next === null || !hasSpec || next.filters.length !== spec.filters.length) hasSpec = false
+        spec = next
+        hasSpec = next !== null
     }
-    // Read-only, for the many bindings that read the spec; edits go through `editable`.
-    readonly property alias spec: editable.spec
-    readonly property alias rev: editable.rev
-    readonly property alias hasSpec: editable.hasSpec
-    // A search can go out: there are filters to search with and none is running.
-    readonly property bool canSearch: hasSpec && Backend.overlayState !== "loading"
+    Component.onCompleted: loadSpec()
+    // A search can go out: there are filters to search with and none is running. A function, not
+    // a binding: the state handler below runs before a binding on the state would follow it.
+    function canSearch() { return hasSpec && Backend.overlayState !== "loading" }
     // Search was pressed while a search ran: it goes out once that one is done, so the press
     // isn't lost (still one search per press).
     property bool searchWaiting: false
     readonly property var exchange: Json.parse(Backend.exchange, null, "bulk exchange")
     readonly property var mapInfo: Json.parse(Backend.mapInfo, null, "map check")
-    readonly property int enabledStats: {
-        rev
-        return hasSpec ? spec.filters.filter(f => f.enabled).length : 0
-    }
+    readonly property int enabledStats: hasSpec ? spec.filters.filter(f => f.enabled).length : 0
 
     Connections {
         target: Backend
-        function onSpecChanged() {
-            // A new item: a Search pressed for the previous one's filters no longer applies.
-            win.searchWaiting = false
-            editable.load(Backend.spec)
-        }
+        // A new item: a Search pressed for the previous one's filters no longer applies.
+        function onCheckChanged() { win.searchWaiting = false }
+        function onSpecChanged() { win.loadSpec() }
         function onOverlayStateChanged() {
-            if (Backend.overlayState === "result") editable.listed()
-            if (win.searchWaiting && win.canSearch) {
+            if (win.searchWaiting && win.canSearch()) {
                 win.searchWaiting = false
-                editable.search()
+                Backend.search()
             }
         }
     }
@@ -227,9 +228,15 @@ Window {
                 }
                 FilterEditor {
                     appTheme: theme
-                    editable: editable
+                    spec: win.spec
+                    hasSpec: win.hasSpec
                     Layout.fillWidth: true
-                    onCorruptedSearchClicked: searched => editable.setCorruptedSearch(Backend.nextCorruptedSearch(searched))
+                    onFilterToggled: index => Backend.toggleFilter(index)
+                    onBoundSet: (index, bound, value) => Backend.setBound(index, bound, value)
+                    onBoundCleared: (index, bound) => Backend.clearBound(index, bound)
+                    onBaseToggled: Backend.toggleBase()
+                    onCorruptedSearchClicked: Backend.stepCorruptedSearch()
+                    onSellersClicked: Backend.toggleSellers()
                 }
                 ResultActions {
                     visible: Backend.overlayState !== "error"
@@ -239,10 +246,10 @@ Window {
                             : Backend.overlayState === "loading"
                             ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…"
                                : win.hasSpec ? "Searching…" : "Preparing…")
-                            : editable.changed ? "Filters changed"
+                            : Backend.edited ? "Filters changed"
                             : (Backend.overlayState === "result" ? Backend.message : "")
                     busy: Backend.copying || Backend.overlayState === "loading"
-                    filtersChanged: editable.changed
+                    filtersChanged: Backend.edited
                     suggestion: Backend.suggestion
                     priceNote: Backend.priceNote
                     infoLabel: Backend.infoLabel
@@ -250,7 +257,7 @@ Window {
                     tradeUrl: Backend.tradeUrl
                     // A press while a search runs is sent once that one is done.
                     onSearchClicked: {
-                        if (win.canSearch) editable.search()
+                        if (win.canSearch()) Backend.search()
                         else if (win.hasSpec) win.searchWaiting = true
                     }
                 }

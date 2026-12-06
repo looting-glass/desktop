@@ -26,7 +26,9 @@ QtObject {
     property string rateWarning: ""
     property string title: ""
     property string message: ""
+    property int check: 0
     property string spec: ""
+    property bool edited: false
     property string ninja: ""
     property string ninjaDetail: ""
     property string exchange: ""
@@ -91,6 +93,9 @@ QtObject {
     property int overlaySaves: 0
     // Configs saved from Settings, as JSON.
     property var savedConfigs: []
+    // The overlay's edits to its spec, each as [invokable, arguments…], and its searches.
+    property var specEdits: []
+    property int searches: 0
 
     signal openManual()
     signal openCurrency()
@@ -108,9 +113,15 @@ QtObject {
     function saveOverlay() { overlaySaves++ }
     function hideOverlay() { overlayVisible = false }
     function measureMark(mark) {}
-    function search(spec) {}
+    function search() { searches++ }
+    function recordEdit(edit) { specEdits = specEdits.concat([edit]) }
+    function toggleFilter(index) { recordEdit(["toggleFilter", index]) }
+    function setBound(index, bound, value) { recordEdit(["setBound", index, bound, value]) }
+    function clearBound(index, bound) { recordEdit(["clearBound", index, bound]) }
+    function toggleBase() { recordEdit(["toggleBase"]) }
+    function stepCorruptedSearch() { recordEdit(["stepCorruptedSearch"]) }
+    function toggleSellers() { recordEdit(["toggleSellers"]) }
     function markMapMod(template, level) {}
-    function nextCorruptedSearch(searched) { return searched === "any" ? "no" : searched === "no" ? "yes" : "any" }
     function overlayCorner(side, marginSide, marginTop, width, monitor) {
         return Qt.point(side === 1 ? marginSide : monitor.width - width - marginSide, marginTop)
     }

@@ -28,7 +28,11 @@ pub mod qobject {
         #[qproperty(QString, rate_warning)]
         #[qproperty(QString, title)]
         #[qproperty(QString, message)]
+        /// The price check shown, as a number that changes with each new item; 0 for none.
+        #[qproperty(i32, check)]
         #[qproperty(QString, spec)]
+        /// The spec was edited since the listings shown were found.
+        #[qproperty(bool, edited)]
         #[qproperty(QString, ninja)]
         #[qproperty(QString, ninja_detail)]
         #[qproperty(QString, exchange)]
@@ -101,8 +105,23 @@ pub mod qobject {
         fn hide_overlay(self: Pin<&mut Backend>);
         #[qinvokable]
         fn toggle_game(self: &Backend);
+        /// Search again with the spec as edited in the overlay.
         #[qinvokable]
-        fn search(self: &Backend, spec: &QString);
+        fn search(self: Pin<&mut Backend>);
+        /// The overlay's edits to its spec, each applied at once (`overlay::edit`). A filter is
+        /// its row `index`, a bound "min" or "max".
+        #[qinvokable]
+        fn toggle_filter(self: Pin<&mut Backend>, index: i32);
+        #[qinvokable]
+        fn set_bound(self: Pin<&mut Backend>, index: i32, bound: &QString, value: f64);
+        #[qinvokable]
+        fn clear_bound(self: Pin<&mut Backend>, index: i32, bound: &QString);
+        #[qinvokable]
+        fn toggle_base(self: Pin<&mut Backend>);
+        #[qinvokable]
+        fn step_corrupted_search(self: Pin<&mut Backend>);
+        #[qinvokable]
+        fn toggle_sellers(self: Pin<&mut Backend>);
         #[qinvokable]
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
@@ -130,8 +149,6 @@ pub mod qobject {
         fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn dragged_height(self: &Backend, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32;
-        #[qinvokable]
-        fn next_corrupted_search(self: &Backend, searched: &QString) -> QString;
         #[qinvokable]
         fn check_updates(self: &Backend);
         #[qinvokable]
@@ -162,10 +179,10 @@ pub mod qobject {
 }
 
 use crate::config::{Config, Game};
+use crate::edited_spec::{Bound, EditedSpec};
 use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
-use crate::trade::CorruptedSearch;
-use crate::{Event, config, placement, rt, send_event};
+use crate::{Event, config, overlay, placement, rt, send_event};
 use cxx_qt::Threading;
 use cxx_qt_lib::{QPointF, QSizeF, QString};
 use std::pin::Pin;
@@ -180,7 +197,9 @@ pub struct BackendRust {
     rate_warning: QString,
     title: QString,
     message: QString,
+    check: i32,
     spec: QString,
+    edited: bool,
     ninja: QString,
     ninja_detail: QString,
     /// Bulk exchange offers as JSON (`exchange::Exchange`), or empty.
@@ -465,19 +484,6 @@ impl qobject::Backend {
         placement::dragged_height(y, height, dy, to_screen(screen))
     }
 
-    /// The corrupted state to search after `searched` ("any", "no" or "yes") when its option is
-    /// clicked.
-    fn next_corrupted_search(&self, searched: &QString) -> QString {
-        // From QML: a panic in an invokable would take the whole app down.
-        match searched.to_string().parse::<CorruptedSearch>() {
-            Ok(searched) => q(searched.next().name()),
-            Err(e) => {
-                log::error!("corrupted search {searched:?} from the overlay: {e}");
-                searched.clone()
-            }
-        }
-    }
-
     /// Manual check: validate pasted text, then price check it like a hotkey copy.
     /// Returns an error message, or "" when the check was started.
     fn check_text(&self, text: &QString) -> QString {
@@ -535,13 +541,48 @@ impl qobject::Backend {
         q(format!("Couldn't restart Looting Glass: {e}. Start it again yourself."))
     }
 
-    /// Search again with the filters edited in the overlay, for the check it shows: read here, on
-    /// the Qt thread, where the view is set, so a check started since doesn't take them.
-    fn search(&self, spec: &QString) {
-        match crate::overlay::shown_check() {
-            Some(item) => send_event(Event::Search(spec.to_string(), item)),
-            None => log::error!("search from the overlay with no item shown"),
+    fn search(self: Pin<&mut Self>) {
+        match overlay::search(self) {
+            Some((spec, item)) => send_event(Event::Search(spec, item)),
+            None => log::error!("search from the overlay with no spec shown"),
         }
+    }
+
+    fn toggle_filter(self: Pin<&mut Self>, index: i32) {
+        // From QML: a panic in an invokable would take the whole app down.
+        match usize::try_from(index) {
+            Ok(index) => overlay::edit(self, |spec| spec.toggle_filter(index)),
+            Err(_) => log::error!("filter {index} from the overlay"),
+        }
+    }
+
+    fn set_bound(self: Pin<&mut Self>, index: i32, bound: &QString, value: f64) {
+        self.edit_bound(index, bound, |spec, index, bound| spec.set_bound(index, bound, value));
+    }
+
+    fn clear_bound(self: Pin<&mut Self>, index: i32, bound: &QString) {
+        self.edit_bound(index, bound, EditedSpec::clear_bound);
+    }
+
+    /// Edit the bound QML names, `bound` of the filter in row `index`.
+    fn edit_bound(self: Pin<&mut Self>, index: i32, bound: &QString, edit: impl FnOnce(&mut EditedSpec, usize, Bound)) {
+        // From QML: a panic in an invokable would take the whole app down.
+        match (usize::try_from(index), bound.to_string().parse::<Bound>()) {
+            (Ok(index), Ok(bound)) => overlay::edit(self, |spec| edit(spec, index, bound)),
+            _ => log::error!("bound {bound:?} of filter {index} from the overlay"),
+        }
+    }
+
+    fn toggle_base(self: Pin<&mut Self>) {
+        overlay::edit(self, EditedSpec::toggle_base);
+    }
+
+    fn step_corrupted_search(self: Pin<&mut Self>) {
+        overlay::edit(self, EditedSpec::step_corrupted_search);
+    }
+
+    fn toggle_sellers(self: Pin<&mut Self>) {
+        overlay::edit(self, EditedSpec::toggle_sellers);
     }
 
     fn measure_mark(&self, mark: &QString) {

@@ -384,6 +384,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
 mod tests {
     //! Run against `mock.rs` (always on in tests): no network, deterministic data.
     use super::*;
+    use crate::edited_spec::{Bound, EditedSpec};
     use crate::item::parse;
 
     #[test]
@@ -482,6 +483,68 @@ mod tests {
             assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"], json!({ "min": tier as u32, "max": tier as u32 }));
             assert!(q["query"].get("type").is_none());
         }
+    }
+
+    /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
+    /// filter), a min cleared, the exact base, clean items only and any seller.
+    fn edited_in_the_overlay(spec: Spec) -> Spec {
+        let index = |label_part| spec.filters.iter().position(|f| f.label.contains(label_part)).unwrap();
+        let (cold, evasion, speed) = (index("Cold Resistance"), index("Evasion Rating"), index("Movement Speed"));
+        let mut edited = EditedSpec::new(spec);
+        edited.toggle_filter(cold);
+        edited.set_bound(evasion, Bound::Max, 400.0);
+        edited.clear_bound(speed, Bound::Min);
+        edited.toggle_base();
+        edited.step_corrupted_search();
+        edited.toggle_sellers();
+        edited.searched()
+    }
+
+    #[test]
+    fn the_search_asks_for_the_spec_as_edited_in_the_overlay() {
+        let poe1 = edited_in_the_overlay(spec_for(include_str!("../../dev/boots.txt"), Game::Poe1));
+        assert_eq!(
+            build_query(&poe1),
+            json!({
+                "query": {
+                    "status": { "option": "any" },
+                    "type": "Slink Boots",
+                    "filters": {
+                        "armour_filters": { "filters": { "ev": { "min": 312, "max": 400 } } },
+                        "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+                    },
+                    "stats": [{ "type": "and", "filters": [
+                        { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 44, "max": 66 } },
+                        { "id": "pseudo.pseudo_total_life", "value": { "min": 41, "max": 63 } },
+                        { "id": "explicit.stat_mock2", "value": { "max": 30 } },
+                        { "id": "explicit.stat_mock4", "value": { "min": 24, "max": 38 } },
+                    ] }],
+                },
+                "sort": { "price": "asc" },
+            })
+        );
+
+        let poe2 = edited_in_the_overlay(spec_for(include_str!("../../dev/boots-poe2.txt"), Game::Poe2));
+        assert_eq!(
+            build_query(&poe2),
+            json!({
+                "query": {
+                    "status": { "option": "any" },
+                    "type": "Dragonscale Boots",
+                    "filters": {
+                        "equipment_filters": { "filters": { "ev": { "min": 372, "max": 400 } } },
+                        "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+                    },
+                    "stats": [{ "type": "and", "filters": [
+                        { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 19, "max": 29 } },
+                        { "id": "pseudo.pseudo_total_life", "value": { "min": 30, "max": 46 } },
+                        { "id": "explicit.stat_mock2", "value": { "max": 18 } },
+                        { "id": "explicit.stat_mock4", "value": { "min": 19, "max": 29 } },
+                    ] }],
+                },
+                "sort": { "price": "asc" },
+            })
+        );
     }
 
     #[test]

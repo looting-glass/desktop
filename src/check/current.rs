@@ -16,6 +16,12 @@ impl Ticket {
     pub fn item(self) -> Ticket {
         Ticket { item: self.item, part: None }
     }
+
+    /// A number for the item this is for, or part of, which changes from one item to the next.
+    /// Cut to 32 bits for QML, where it still changes with every item.
+    pub fn number(self) -> i32 {
+        self.item as i32
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

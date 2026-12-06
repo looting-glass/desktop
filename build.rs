@@ -38,7 +38,6 @@ fn main() {
         "qml/FormLabel.qml",
         "qml/AccentTint.qml",
         "qml/ToggleRow.qml",
-        "qml/EditableSpec.qml",
         "qml/json.js",
         "qml/textScale.js",
         "qml/listingStatus.js",
