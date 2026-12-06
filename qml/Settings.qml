@@ -20,6 +20,7 @@ ApplicationWindow {
     AppTheme { id: theme; target: win.palette }
 
     FirstFrameMark { window: win; mark: "settings" }
+    DevRun { id: devRun }
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined
     readonly property var shortcutList: Json.parse(Backend.shortcuts, null, "shortcuts")
@@ -142,49 +143,17 @@ ApplicationWindow {
         requestActivate()
     }
 
-    // Page background as a real item so it can be captured (LOOTINGGLASS_SNAPSHOT):
-    // saves each of `shots` as its `file` in `dir`.
-    function snapshot(dir) {
-        win.width = 760
-        win.height = 440
-        snapTimer.dir = dir
-        snapTimer.step = 0
-        snapTimer.showShot(snapTimer.shots[0])
-        snapTimer.start()
+    // The window's content, which is what's pictured (Snapshotter).
+    readonly property Item content: page
+
+    // Shows the page called `name` ("Game", "Trade", …).
+    function showPage(name) {
+        nav.currentIndex = visibleCategories.findIndex(c => c.name === name)
     }
-    Timer {
-        id: snapTimer
-        property string dir
-        property int step: 0
-        // `page` is a category name; `appearance`, if set, is shown on the Appearance page instead
-        // of the saved one; `height`, if set, replaces the usual 440 pixels.
-        readonly property var shots: [
-            { file: "settings-game.png", page: "Game" },
-            { file: "settings-trade.png", page: "Trade" },
-            { file: "settings-appearance.png", page: "Appearance" },
-            // Colours unlike the built-in themes', to show a theme of your own.
-            { file: "settings-custom-theme.png", page: "Appearance",
-              appearance: { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8" } },
-            // Tall enough for all three sections and a chat command of your own.
-            { file: "settings-shortcuts.png", page: "Shortcuts", height: 760 },
-            { file: "settings-about.png", page: "About" }]
-        function showShot(shot) {
-            win.height = shot.height || 440
-            nav.currentIndex = win.visibleCategories.findIndex(c => c.name === shot.page)
-            appearancePage.load(shot.appearance || win.cfg.appearance)
-        }
-        interval: 800
-        onTriggered: page.grabToImage(r => {
-            r.saveToFile(dir + "/" + shots[step].file)
-            if (step + 1 < shots.length) {
-                step++
-                showShot(shots[step])
-                start()
-            } else {
-                appearancePage.load(win.cfg.appearance)
-                console.warn("snapshot: settings saved")
-            }
-        })
+    // Shows `appearance` on the Appearance page in place of the saved one, or the saved one again
+    // for null. It's saved only if Save is pressed.
+    function previewAppearance(appearance) {
+        appearancePage.load(appearance || cfg.appearance)
     }
 
     readonly property var categories: [
@@ -306,8 +275,7 @@ ApplicationWindow {
                         updateReady: Backend.updateReady
                         updateStatus: Backend.updateStatus
                         lastChecked: Backend.lastChecked
-                        // Not in snapshots, where it would show the path on this machine.
-                        configPath: Backend.snapshotDir === "" ? Backend.configPath() : ""
+                        configPath: devRun.hidesPrivate ? "" : Backend.configPath()
                         onInstallClicked: Backend.installUpdate()
                         onRestartClicked: Backend.restartApp()
                         onCheckClicked: Backend.checkUpdates()

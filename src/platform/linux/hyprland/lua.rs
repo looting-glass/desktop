@@ -74,9 +74,10 @@ mod tests {
 
     #[test]
     fn dispatchers_are_one_lua_call() {
-        assert_eq!(Lua.dispatch(GameAction::SendCopy), [
-            r#"hl.dsp.send_shortcut({ mods = "CTRL", key = "C", window = [[title:^Path of Exile( 2)?$]] })"#
-        ]);
+        assert_eq!(
+            Lua.dispatch(GameAction::SendCopy),
+            [r#"hl.dsp.send_shortcut({ mods = "CTRL", key = "C", window = [[title:^Path of Exile( 2)?$]] })"#]
+        );
         assert_eq!(Lua.dispatch(GameAction::FocusGame), ["hl.dsp.focus({ window = [[title:^Path of Exile( 2)?$]] })"]);
     }
 
@@ -91,7 +92,11 @@ mod tests {
     fn other_files_are_run_by_their_path() {
         let dir = Path::new("/home/me/.config/hypr");
         assert_eq!(Lua.source(Path::new("/home/me/dots/lg.lua"), dir), "dofile([[/home/me/dots/lg.lua]])");
-        assert_eq!(Lua.source(&dir.join("looting.glass.lua"), dir), "dofile([[/home/me/.config/hypr/looting.glass.lua]])", "a dot would read as a folder");
+        assert_eq!(
+            Lua.source(&dir.join("looting.glass.lua"), dir),
+            "dofile([[/home/me/.config/hypr/looting.glass.lua]])",
+            "a dot would read as a folder"
+        );
     }
 
     #[test]

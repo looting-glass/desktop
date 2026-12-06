@@ -9,7 +9,10 @@ needs. Contributions follow the conventions in [`AGENTS.md`](../AGENTS.md).
 ```bash
 cargo build
 cargo test
+cargo fmt
 ```
+
+`cargo fmt` formats the code to `rustfmt.toml`; CI checks it.
 
 Each module's unit tests sit in its `mod tests`, on real item text from `dev/*.txt` and canned
 API replies from `src/mock.rs`. How QML components respond to clicks and typing is tested with
@@ -49,7 +52,7 @@ without hitting the trade API's rate limits on every run:
 | `LOOTINGGLASS_MOCK=1` | Uses canned API replies from `src/mock.rs`: no network. |
 | `LOOTINGGLASS_MOCK_UPDATE=1` | With `LOOTINGGLASS_MOCK`, also fakes a newer release, to work on the update UI. |
 | `LOOTINGGLASS_HTTP_CACHE=<dir>` | Records real API replies once and replays them on later runs. |
-| `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay, the manual check, the currency window and the settings, the source of `docs/screenshots`. |
+| `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay, the manual check, the currency window and the settings, the source of `docs/screenshots`, then quits. |
 | `LOOTINGGLASS_MEASURE=dev/boots.txt` | Measures memory and speed while price checking the file's text, prints them and exits (see below). |
 
 For example:

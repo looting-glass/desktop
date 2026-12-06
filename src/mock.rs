@@ -46,9 +46,8 @@ const STATS: &[&str] = &[
     "Monsters reflect #% of Elemental Damage",
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
-const OPTION_STATS: &[(&str, &str, &str)] = &[
-    ("enchant", "enchant.stat_3948993189|13", "Added Small Passive Skills grant: 12% increased Fire Damage"),
-];
+const OPTION_STATS: &[(&str, &str, &str)] =
+    &[("enchant", "enchant.stat_3948993189|13", "Added Small Passive Skills grant: 12% increased Fire Damage")];
 /// The trade API's "pseudo" group: ids and texts as the real `/data/stats` lists them. Both games
 /// share most of them; only PoE 2 has the all-attributes total.
 const PSEUDO: &[(&str, &str)] = &[
@@ -78,13 +77,28 @@ const PSEUDO_POE1: &[(&str, &str)] = &[
 ];
 const GROUPS: &[&str] = &["explicit", "implicit", "desecrated", "fractured", "crafted", "rune", "enchant"];
 const BASES: &[&str] = &[
-    "Slink Boots", "Dragonscale Boots", "Ezomyte Axe", "Rattling Sceptre", "Ruby Ring", "Astral Plate",
-    "Two-Stone Ring", "Large Cluster Jewel", "Expert Hexer's Robe",
+    "Slink Boots",
+    "Dragonscale Boots",
+    "Ezomyte Axe",
+    "Rattling Sceptre",
+    "Ruby Ring",
+    "Astral Plate",
+    "Two-Stone Ring",
+    "Large Cluster Jewel",
+    "Expert Hexer's Robe",
 ];
 /// (amount, currency) for the fake listings, cheapest first.
 const PRICES: &[(f64, &str)] = &[
-    (1.0, "chaos"), (5.0, "chaos"), (12.0, "chaos"), (1.0, "divine"), (1.0, "divine"),
-    (2.0, "divine"), (3.0, "divine"), (5.0, "divine"), (15.0, "divine"), (50.0, "divine"),
+    (1.0, "chaos"),
+    (5.0, "chaos"),
+    (12.0, "chaos"),
+    (1.0, "divine"),
+    (1.0, "divine"),
+    (2.0, "divine"),
+    (3.0, "divine"),
+    (5.0, "divine"),
+    (15.0, "divine"),
+    (50.0, "divine"),
 ];
 
 /// Canned response for a request, or `None` for an unknown endpoint.
@@ -120,9 +134,7 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
                         json!({ "id": format!("{g}.stat_mock{i}"), "text": text })
                     })
                     .collect();
-                entries.extend(
-                    OPTION_STATS.iter().filter(|(og, ..)| og == g).map(|(_, id, text)| json!({ "id": id, "text": text })),
-                );
+                entries.extend(OPTION_STATS.iter().filter(|(og, ..)| og == g).map(|(_, id, text)| json!({ "id": id, "text": text })));
                 json!({ "id": g, "entries": entries })
             })
             .collect();
@@ -152,10 +164,13 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
             .iter()
             .enumerate()
             .map(|(i, (paid, got, stock))| {
-                (format!("ex{i}"), json!({ "listing": { "offers": [{
-                    "exchange": { "currency": cur, "amount": paid },
-                    "item": { "currency": "mock", "amount": got, "stock": stock },
-                }]}}))
+                (
+                    format!("ex{i}"),
+                    json!({ "listing": { "offers": [{
+                        "exchange": { "currency": cur, "amount": paid },
+                        "item": { "currency": "mock", "amount": got, "stock": stock },
+                    }]}}),
+                )
             })
             .collect();
         return Some(json!({ "id": "mockex", "total": 5, "result": result }));
@@ -218,10 +233,12 @@ fn exchange_history(path: &str) -> Value {
     let pairs = [(DIVINE, 1000.0, EXALTED, 400000.0), (EXALTED, 180000.0, CHAOS, 10000.0), (CHAOS, 20000.0, DIVINE, 1000.0)];
     let markets: Vec<Value> = ["Standard", "Mock League"]
         .iter()
-        .flat_map(|league| pairs.iter().map(move |(a, va, b, vb)| {
-            json!({ "league": league, "market_id": format!("{a}|{b}"), "market_pair": [a, b],
+        .flat_map(|league| {
+            pairs.iter().map(move |(a, va, b, vb)| {
+                json!({ "league": league, "market_id": format!("{a}|{b}"), "market_pair": [a, b],
                     "volume_traded": { *a: va, *b: vb } })
-        }))
+            })
+        })
         .collect();
     json!({ "next_change_id": hour + 3600, "markets": markets })
 }
@@ -233,17 +250,21 @@ fn ninja(url: &str) -> Value {
     }
     let poe2 = url.contains("/poe2/");
     let (primary, rates, lines) = if poe2 {
-        ("exalted", json!({ "divine": 0.0025, "chaos": 0.05 }),
-         [("divine-orb", "Divine Orb", 400.0, 3.1), ("chaos-orb", "Chaos Orb", 20.0, -1.2), ("exalted-orb", "Exalted Orb", 1.0, 0.0)])
+        (
+            "exalted",
+            json!({ "divine": 0.0025, "chaos": 0.05 }),
+            [("divine-orb", "Divine Orb", 400.0, 3.1), ("chaos-orb", "Chaos Orb", 20.0, -1.2), ("exalted-orb", "Exalted Orb", 1.0, 0.0)],
+        )
     } else {
-        ("chaos", json!({ "divine": 0.0055 }),
-         [("divine-orb", "Divine Orb", 182.0, 2.4), ("chaos-orb", "Chaos Orb", 1.0, 0.0), ("exalted-orb", "Exalted Orb", 15.0, -4.0)])
+        (
+            "chaos",
+            json!({ "divine": 0.0055 }),
+            [("divine-orb", "Divine Orb", 182.0, 2.4), ("chaos-orb", "Chaos Orb", 1.0, 0.0), ("exalted-orb", "Exalted Orb", 15.0, -4.0)],
+        )
     };
     // No images: their paths are on GGG's image server, and mock runs stay off the network.
     let items: Vec<Value> = lines.iter().map(|(id, name, ..)| json!({ "id": id, "name": name })).collect();
-    let lines: Vec<Value> = lines
-        .iter()
-        .map(|(id, _, v, change)| json!({ "id": id, "primaryValue": v, "sparkline": { "totalChange": change } }))
-        .collect();
+    let lines: Vec<Value> =
+        lines.iter().map(|(id, _, v, change)| json!({ "id": id, "primaryValue": v, "sparkline": { "totalChange": change } })).collect();
     json!({ "core": { "primary": primary, "rates": rates }, "items": items, "lines": lines })
 }

@@ -123,9 +123,7 @@ fn sample() -> Option<Memory> {
 /// This process's memory now.
 #[cfg(windows)]
 fn sample() -> Option<Memory> {
-    use windows_sys::Win32::System::ProcessStatus::{
-        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
-    };
+    use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX};
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
     // SAFETY: PROCESS_MEMORY_COUNTERS_EX is plain integers, for which all zeroes is valid.
@@ -134,9 +132,7 @@ fn sample() -> Option<Memory> {
     // SAFETY: `counters` is a writable PROCESS_MEMORY_COUNTERS_EX of the `size` we pass, which
     // the API accepts in place of the plain struct; GetCurrentProcess returns a pseudo handle
     // that needs no closing.
-    let read = unsafe {
-        K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut counters).cast::<PROCESS_MEMORY_COUNTERS>(), size)
-    };
+    let read = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut counters).cast::<PROCESS_MEMORY_COUNTERS>(), size) };
     (read != 0).then(|| Memory { total_kb: counters.WorkingSetSize as u64 / 1024, private_kb: counters.PrivateUsage as u64 / 1024 })
 }
 

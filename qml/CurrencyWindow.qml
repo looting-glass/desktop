@@ -30,32 +30,14 @@ ApplicationWindow {
 
     onVisibleChanged: if (visible) Market.load()
 
-    // LOOTINGGLASS_SNAPSHOT: save the window converting 300 exalted into divine as
-    // currency-window.png.
-    function snapshot(dir) {
-        show()
-        snapTimer.dir = dir
-        snapPick.start()
-    }
-    Timer {
-        id: snapPick
-        interval: 1500
-        onTriggered: {
-            const first = q => Json.parse(Market.search(q), [], "item search")[0] || null
-            amountField.text = "300"
-            have.item = first("exalted orb")
-            want.item = first("divine orb")
-            snapTimer.start()
-        }
-    }
-    Timer {
-        id: snapTimer
-        property string dir
-        interval: 1500
-        onTriggered: page.grabToImage(r => {
-            r.saveToFile(dir + "/currency-window.png")
-            console.warn("snapshot: currency saved")
-        })
+    // The window's content, which is what's pictured (Snapshotter).
+    readonly property Item content: page
+
+    // Fills the fields, as if picked: `amount` of `haveItem` into `wantItem` (`market::Item`s).
+    function fill(amount, haveItem, wantItem) {
+        amountField.text = amount
+        have.item = haveItem
+        want.item = wantItem
     }
 
     // A field changed: ask again once typing settles.

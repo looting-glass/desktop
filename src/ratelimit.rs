@@ -81,9 +81,7 @@ pub fn parse(headers: &HeaderMap) -> Option<Report> {
         let set = set.to_ascii_lowercase();
         if let Some(v) = get(&format!("x-rate-limit-{set}")) {
             rules.extend(
-                triples(v)
-                    .filter(|&(hits, period, _)| hits > 0 && period > 0)
-                    .map(|(hits, period, _)| Rule { hits, period: secs(period) }),
+                triples(v).filter(|&(hits, period, _)| hits > 0 && period > 0).map(|(hits, period, _)| Rule { hits, period: secs(period) }),
             );
         }
         if let Some(v) = get(&format!("x-rate-limit-{set}-state")) {
@@ -172,10 +170,7 @@ impl Policy {
         if let Some(t) = self.blocked_until.filter(|&t| t > now) {
             return Some(t - now);
         }
-        self.rules
-            .iter()
-            .filter_map(|r| self.window(r.period, now).first().map(|&t| (t + r.period).saturating_duration_since(now)))
-            .min()
+        self.rules.iter().filter_map(|r| self.window(r.period, now).first().map(|&t| (t + r.period).saturating_duration_since(now))).min()
     }
 
     /// Drops entries no rule looks at any more: older than the longest period, or beyond the
@@ -288,9 +283,7 @@ impl Limiter {
 
     /// How long `endpoint` is blocked by a restriction or 429.
     pub fn blocked_for(&mut self, endpoint: &str, now: Instant) -> Duration {
-        self.policy(endpoint)
-            .and_then(|p| p.blocked_until)
-            .map_or(Duration::ZERO, |t| t.saturating_duration_since(now))
+        self.policy(endpoint).and_then(|p| p.blocked_until).map_or(Duration::ZERO, |t| t.saturating_duration_since(now))
     }
 
     /// True if nothing has been sent or learned (for tests: mock replies must leave it so).
@@ -500,10 +493,7 @@ mod tests {
     use reqwest::header::{HeaderName, HeaderValue};
 
     fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
-        pairs
-            .iter()
-            .map(|(k, v)| (HeaderName::from_bytes(k.as_bytes()).unwrap(), HeaderValue::from_str(v).unwrap()))
-            .collect()
+        pairs.iter().map(|(k, v)| (HeaderName::from_bytes(k.as_bytes()).unwrap(), HeaderValue::from_str(v).unwrap())).collect()
     }
 
     /// Headers of a real PoE 1 search reply (2026-11).
@@ -552,10 +542,7 @@ mod tests {
     fn ignores_missing_or_odd_headers() {
         assert_eq!(parse(&HeaderMap::new()), None, "/data replies have none");
         assert_eq!(parse(&headers(&[("x-rate-limit-policy", "p")])), None, "no rules header");
-        assert_eq!(
-            parse(&headers(&[("x-rate-limit-policy", "p"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "junk")])),
-            None
-        );
+        assert_eq!(parse(&headers(&[("x-rate-limit-policy", "p"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "junk")])), None);
         let r = parse(&headers(&[
             ("x-rate-limit-policy", "p"),
             ("x-rate-limit-rules", "Ip,,Missing"),

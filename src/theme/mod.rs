@@ -128,11 +128,7 @@ impl Variants {
 
 /// Every theme, in the variant `a.mode` picks, with the custom colours `a.colors` holds.
 fn choices(a: &AppearanceConfig) -> Vec<Choice> {
-    let presets = PRESETS.iter().map(|p| Choice {
-        id: p.id,
-        label: p.label,
-        swatches: Some(Variants::of(&Theme::Preset(p), a.mode)),
-    });
+    let presets = PRESETS.iter().map(|p| Choice { id: p.id, label: p.label, swatches: Some(Variants::of(&Theme::Preset(p), a.mode)) });
     let custom = Swatches::from_code(&a.colors).ok().map(|s| Variants::of(&Theme::Custom(s), a.mode));
     std::iter::once(Choice { id: "system", label: "System", swatches: None })
         .chain(presets)
@@ -158,12 +154,7 @@ pub fn preview(a: &AppearanceConfig, running_follows_desktop: bool) -> Preview {
         "custom" => Swatches::from_code(&a.colors).err().map(|e| e.to_string()),
         _ => None,
     };
-    Preview {
-        looks: theme.looks(a.mode),
-        choices: choices(a),
-        error,
-        needs_restart: theme.follows_desktop() != running_follows_desktop,
-    }
+    Preview { looks: theme.looks(a.mode), choices: choices(a), error, needs_restart: theme.follows_desktop() != running_follows_desktop }
 }
 
 /// The theme code for three `#rrggbb` colours, or why there's none.

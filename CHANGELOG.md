@@ -1,8 +1,34 @@
 # Changelog
 
-## Unreleased
+## [0.12.0](https://github.com/looting-glass/desktop/compare/v0.11.1...v0.12.0) (2026-12-06)
 
 * **windows:** `[shortcuts]` in `config.toml` now lists hotkeys by shortcut id (`price-check = "Ctrl+D"`), so chat commands can have keys too. Hotkeys saved by 0.11 (`price_check`) still read, but once Settings saves them, 0.11 and earlier no longer find them.
+
+### Features
+
+* game shortcuts work only while the game is in front (KDE, Windows) ([#151](https://github.com/looting-glass/desktop/pull/151))
+* **overlay:** a Settings button next to the pin ([#138](https://github.com/looting-glass/desktop/pull/138))
+* a shortcut that pastes the stash search into the game's search box ([#137](https://github.com/looting-glass/desktop/pull/137))
+* **hyprland:** set shortcuts in Settings ([#121](https://github.com/looting-glass/desktop/pull/121))
+* chat command shortcuts, and a Shortcuts page in sections ([#119](https://github.com/looting-glass/desktop/pull/119))
+* map check for PoE 2 waystones, and a stash search from your marks ([#118](https://github.com/looting-glass/desktop/pull/118))
+* **overlay:** suggest a price to list at, leaving out stale listings ([#117](https://github.com/looting-glass/desktop/pull/117))
+* tell PoE 1 and PoE 2 apart from the game window ([#116](https://github.com/looting-glass/desktop/pull/116))
+
+### Bug Fixes
+
+* **trade:** PoE 2 searches ask for instant buyout when Settings do ([#178](https://github.com/looting-glass/desktop/pull/178))
+* overlapping price checks show only the latest item's results ([#173](https://github.com/looting-glass/desktop/pull/173))
+* **trade:** keep each base type once, however the trade data lists them ([#167](https://github.com/looting-glass/desktop/pull/167))
+* cancel a check's market prices with it, and never hang or crash on a bad value ([#150](https://github.com/looting-glass/desktop/pull/150))
+* **config:** keep a broken config aside, and save off the lock ([#149](https://github.com/looting-glass/desktop/pull/149))
+* **overlay:** say how to use the stash search, and why there's none yet ([#134](https://github.com/looting-glass/desktop/pull/134))
+* **overlay:** stay on screen while the game copies the item ([#133](https://github.com/looting-glass/desktop/pull/133))
+* **overlay:** show a failed copy's error on its own, with no stale item ([#132](https://github.com/looting-glass/desktop/pull/132))
+* **settings:** keep the line typed for your own chat command ([#131](https://github.com/looting-glass/desktop/pull/131))
+* **settings:** read the Maps marks only once the config has loaded ([#127](https://github.com/looting-glass/desktop/pull/127))
+* **linux:** press Right Ctrl for Ctrl+C, so the game always sees Ctrl ([#126](https://github.com/looting-glass/desktop/pull/126))
+* **overlay:** keep the link and Search buttons steady between checks ([#115](https://github.com/looting-glass/desktop/pull/115))
 
 ## [0.11.1](https://github.com/looting-glass/desktop/compare/v0.11.0...v0.11.1) (2026-12-04)
 

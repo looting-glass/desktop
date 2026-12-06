@@ -317,8 +317,7 @@ pub async fn check() -> Checked {
         Offer::Available => {}
     }
     log::info!("update available: {version}");
-    let (v, url, notes, mode) =
-        (q(&version), q(&rel.html_url), q(notes(&rel.body)), q(Install::detect().mode()));
+    let (v, url, notes, mode) = (q(&version), q(&rel.html_url), q(notes(&rel.body)), q(Install::detect().mode()));
     *FOUND.lock().unwrap() = Some(rel);
     ui(move |mut b| {
         b.as_mut().set_update_version(v);
@@ -350,11 +349,7 @@ async fn try_install() -> Result<()> {
     }
     let name = kind.asset(version).context("this copy of Looting Glass can't update itself")?;
     let url = |n: &str| {
-        rel.assets
-            .iter()
-            .find(|a| a.name == n)
-            .map(|a| a.browser_download_url.clone())
-            .with_context(|| format!("release has no {n}"))
+        rel.assets.iter().find(|a| a.name == n).map(|a| a.browser_download_url.clone()).with_context(|| format!("release has no {n}"))
     };
     let (asset_url, sha_url) = (url(&name)?, url(&format!("{name}.sha256"))?);
 
@@ -363,11 +358,7 @@ async fn try_install() -> Result<()> {
     let get = |u: String| {
         let ua = ua.clone();
         async move {
-            let r = http::get(u, &ua)
-                .timeout(DOWNLOAD_TIMEOUT)
-                .send()
-                .await?
-                .error_for_status()?;
+            let r = http::get(u, &ua).timeout(DOWNLOAD_TIMEOUT).send().await?.error_for_status()?;
             anyhow::Ok(r.bytes().await?)
         }
     };
@@ -595,10 +586,7 @@ mod tests {
     }
 
     fn release(tag: &str, files: &[&str]) -> Release {
-        let assets = files
-            .iter()
-            .map(|n| Asset { name: n.to_string(), browser_download_url: format!("https://x/{n}") })
-            .collect();
+        let assets = files.iter().map(|n| Asset { name: n.to_string(), browser_download_url: format!("https://x/{n}") }).collect();
         Release { tag_name: tag.into(), html_url: String::new(), body: String::new(), assets }
     }
 

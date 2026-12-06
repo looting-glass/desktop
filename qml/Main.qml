@@ -15,7 +15,7 @@ Window {
     readonly property string overlayScreen: Backend.overlayScreen
     readonly property int overlayWidth: Backend.overlayWidth
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
-    readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && Backend.snapshotDir === "" ? Backend.overlayMaxHeight : card.implicitHeight,
+    readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && !devRun.fitsContent ? Backend.overlayMaxHeight : card.implicitHeight,
                                                   Backend.overlayHeightLimit(cardY, monitorSize))
     property int marginTop: Backend.marginTop
     property int marginSide: Backend.marginSide
@@ -99,7 +99,7 @@ Window {
             activeSince = Date.now()
         } else if (wasActive && visible && !Backend.copying) {
             if (Date.now() - activeSince < 600) requestActivate()
-            else if (Backend.snapshotDir === "" && !Backend.measuring && !Backend.pinned) Backend.hideOverlay()
+            else if (!devRun.unattended && !Backend.pinned) Backend.hideOverlay()
         }
     }
     // While the game copies an item, the keyboard is the game's (cpp/main.cpp reads this); the
@@ -124,23 +124,10 @@ Window {
             Backend.overlayVisible = true
         }
     }
-    onVisibleChanged: {
-        if (!visible) wasActive = false
-        if (Backend.measuring) {
-            if (visible) { measuredShown = false; measuredResult = false }
-            else Backend.measureMark("hidden")
-        }
-    }
+    onVisibleChanged: if (!visible) wasActive = false
 
-    // LOOTINGGLASS_MEASURE: report the overlay's first frame after it opens and its first frame
-    // with the result (`measure.rs`).
-    property bool measuredShown: false
-    property bool measuredResult: false
-    onFrameSwapped: {
-        if (!Backend.measuring || !visible) return
-        if (!measuredShown) { measuredShown = true; Backend.measureMark("shown") }
-        if (!measuredResult && Backend.overlayState === "result") { measuredResult = true; Backend.measureMark("result") }
-    }
+    DevRun { id: devRun }
+    OverlayFrameMarks { window: win }
 
     // Colours come from the window's palette, the same one its controls inherit, so the card and
     // the controls always agree (SystemPalette can differ from the Quick Controls palette).
@@ -148,7 +135,7 @@ Window {
     AppTheme { id: theme; target: win.palette }
     // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
     // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
-    Shortcut { enabled: !Backend.measuring; sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
+    Shortcut { enabled: !devRun.measuring; sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
 
     Rectangle {
         id: card
@@ -272,8 +259,7 @@ Window {
                     appTheme: theme
                     listings: win.rows
                     searched: Backend.overlayState === "result"
-                    // Snapshot mode: other players' account names stay out of the screenshots.
-                    blurSellers: Backend.snapshotDir !== ""
+                    blurSellers: devRun.hidesPrivate
                     Layout.fillWidth: true
                 }
                 OverlayFooter {
@@ -342,33 +328,16 @@ Window {
         sourceComponent: CurrencyWindow { transientParent: null }
     }
 
-    // Dev aid (LOOTINGGLASS_SNAPSHOT): render the overlay, then the settings window, to PNGs with
-    // transparency — no desktop behind them.
-    Timer {
-        id: snapTimer
-        interval: 1000
-        onTriggered: card.grabToImage(r => {
-            r.saveToFile(Backend.snapshotDir + (Backend.mapInfo !== "" ? "/map-check.png" : "/overlay.png"))
-            console.warn("snapshot: overlay saved")
-            // Palette in use, to diagnose colours on other platforms from the snapshot log.
-            console.warn("snapshot: palette", ["window", "windowText", "base", "alternateBase", "text",
-                "button", "buttonText", "highlight", "highlightedText", "mid", "light", "dark",
-                "midlight", "shadow", "placeholderText"].map(r => r + "=" + pal[r]).join(" "))
-            settings.window().show()
-            settingsSnap.start()
-            manual.window().snapshot(Backend.snapshotDir)
-            currency.window().snapshot(Backend.snapshotDir)
-        })
-    }
-    Timer {
-        id: settingsSnap
-        interval: 2500
-        onTriggered: settings.window().snapshot(Backend.snapshotDir)
-    }
-    Connections {
-        target: Backend
-        function onOverlayStateChanged() {
-            if (Backend.snapshotDir !== "" && Backend.overlayState === "result") snapTimer.restart()
+    // LOOTINGGLASS_SNAPSHOT: pictures of the windows.
+    Loader {
+        active: devRun.snapshot
+        sourceComponent: Snapshotter {
+            dir: Backend.snapshotDir
+            overlay: win
+            overlayCard: card
+            settingsWindow: settings
+            manualWindow: manual
+            currencyWindow: currency
         }
     }
 

@@ -18,9 +18,7 @@ impl Role for Clipboard {
 
     fn available(self, facts: &Facts) -> bool {
         match self {
-            Self::DataControl => {
-                facts.has_global("ext_data_control_manager_v1") || facts.has_global("zwlr_data_control_manager_v1")
-            }
+            Self::DataControl => facts.has_global("ext_data_control_manager_v1") || facts.has_global("zwlr_data_control_manager_v1"),
         }
     }
 }

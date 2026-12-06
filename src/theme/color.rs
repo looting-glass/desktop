@@ -62,10 +62,7 @@ impl Color {
     /// This colour, moved towards `target` in 5% steps until it has `min_contrast` against `bg`;
     /// `target` itself when no step gets there.
     pub fn until_readable(self, target: Color, bg: Color, min_contrast: f32) -> Color {
-        (0..=20)
-            .map(|step| self.mix(target, step as f32 / 20.0))
-            .find(|c| c.contrast(bg) >= min_contrast)
-            .unwrap_or(target)
+        (0..=20).map(|step| self.mix(target, step as f32 / 20.0)).find(|c| c.contrast(bg) >= min_contrast).unwrap_or(target)
     }
 }
 
