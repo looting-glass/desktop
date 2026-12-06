@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import dev.lootingglass
-import "icons.js" as Icons
 import "json.js" as Json
 import "textScale.js" as TextScale
 
@@ -206,7 +205,7 @@ ApplicationWindow {
                             contentItem: RowLayout {
                                 spacing: 8
                                 IconImage {
-                                    source: Icons.url(navItem.modelData.navIcon)
+                                    source: navItem.modelData.navIcon
                                     color: win.palette.windowText
                                     sourceSize: Qt.size(16, 16)
                                     Layout.preferredWidth: 16
@@ -297,14 +296,14 @@ ApplicationWindow {
                 Button {
                     text: "Save"
                     icon.name: theme.desktopIcons ? "document-save" : ""
-                    icon.source: Icons.url("save")
+                    icon.source: "icons/save.svg"
                     highlighted: true
                     onClicked: win.save()
                 }
                 Button {
                     text: "Close"
                     icon.name: theme.desktopIcons ? "dialog-close" : ""
-                    icon.source: Icons.url("close")
+                    icon.source: "icons/close.svg"
                     onClicked: win.close()
                 }
             }

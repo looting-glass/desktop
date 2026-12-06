@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "icons.js" as Icons
 import "listingStatus.js" as ListingStatus
 import "textScale.js" as TextScale
 
@@ -164,7 +163,7 @@ ColumnLayout {
         text: editor.expanded ? "Collapse" : "Show filters"
         icon.name: !editor.appTheme.desktopIcons ? "" : editor.expanded ? "arrow-up" : "arrow-down"
         icon.color: editor.appTheme.iconTint
-        icon.source: Icons.url(editor.expanded ? "arrow-up" : "arrow-down")
+        icon.source: editor.expanded ? "icons/arrow-up.svg" : "icons/arrow-down.svg"
         Layout.alignment: Qt.AlignHCenter
         onClicked: editor.expanded = !editor.expanded
     }

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "icons.js" as Icons
 
 // Under the filters: what the check is doing, Search, the price to list at, and the buttons that
 // copy the price note or open the item's pages. They stay on screen from one check to the next:
@@ -42,7 +41,7 @@ ColumnLayout {
             text: "Search"
             icon.name: actions.appTheme.desktopIcons ? "view-refresh" : ""
             icon.color: actions.appTheme.iconTint
-            icon.source: Icons.url("refresh")
+            icon.source: "icons/refresh.svg"
             // Lit while the listings are for older filters.
             highlighted: actions.filtersChanged
             // Takes the focus when pressed (unlike the buttons around it), so a min or max still

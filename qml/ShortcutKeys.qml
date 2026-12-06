@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // A shortcut's keys, as the desktop lets them be set (`mode`): recorded with a click ("record",
@@ -50,7 +49,7 @@ ColumnLayout {
             enabled: sk.keys !== ""
             opacity: enabled ? 1 : 0
             icon.name: sk.appTheme.desktopIcons ? "edit-clear" : ""
-            icon.source: Icons.url("clear")
+            icon.source: "icons/clear.svg"
             ToolTip.visible: hovered
             ToolTip.text: "Remove this shortcut"
             onClicked: sk.cleared()

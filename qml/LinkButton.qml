@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
-import "icons.js" as Icons
 
 // Opens a page in the browser: text first, then a small "opens externally" icon with a tight gap.
 // Dimmed and inactive until there's a link (ResultButton says why).
@@ -21,7 +20,7 @@ ResultButton {
         Label { text: linkBtn.label; color: linkBtn.labelColor }
         IconImage {
             name: linkBtn.appTheme.desktopIcons ? "external-link-symbolic" : ""
-            source: Icons.url("external-link")
+            source: "icons/external-link.svg"
             color: linkBtn.labelColor
             sourceSize: Qt.size(14, 14)
             Layout.preferredWidth: 14

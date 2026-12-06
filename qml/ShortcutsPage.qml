@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // Settings → Shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set
@@ -12,7 +11,7 @@ ColumnLayout {
     id: page
     // In the Settings sidebar.
     readonly property string title: "Shortcuts"
-    readonly property string navIcon: "nav-shortcuts"
+    readonly property url navIcon: "icons/nav-shortcuts.svg"
     // The window's AppTheme, for the faded and signal colours and the icon set.
     required property var appTheme
     required property ShortcutEdits edits
@@ -180,7 +179,7 @@ ColumnLayout {
                                 ToolButton {
                                     objectName: "deleteCommand"
                                     icon.name: page.appTheme.desktopIcons ? "edit-delete" : ""
-                                    icon.source: Icons.url("delete")
+                                    icon.source: "icons/delete.svg"
                                     ToolTip.visible: hovered
                                     ToolTip.text: "Delete this command"
                                     onClicked: page.removeCommand(own.index)
@@ -193,7 +192,7 @@ ColumnLayout {
                         visible: section.chat && !section.folded
                         text: "Add your own command"
                         icon.name: page.appTheme.desktopIcons ? "list-add" : ""
-                        icon.source: Icons.url("add")
+                        icon.source: "icons/add.svg"
                         onClicked: page.addCommand()
                     }
                 }
@@ -224,7 +223,7 @@ ColumnLayout {
             visible: page.bindHelp.desktop_editor
             text: "Change shortcuts…"
             icon.name: page.appTheme.desktopIcons ? "input-keyboard" : ""
-            icon.source: Icons.url("keyboard")
+            icon.source: "icons/keyboard.svg"
             onClicked: page.changeShortcutsClicked()
             Layout.topMargin: 6
         }

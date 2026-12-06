@@ -10,7 +10,7 @@ ColumnLayout {
     id: page
     // In the Settings sidebar.
     readonly property string title: "Maps"
-    readonly property string navIcon: "nav-maps"
+    readonly property url navIcon: "icons/nav-maps.svg"
     // Listed while the map check is on.
     property bool listed: true
     // The window's AppTheme, for the signal and faded colours.

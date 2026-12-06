@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "colors.js" as Colors
-import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // The overlay's last line: a warning when the trade site's rate limit is close, and the version,
@@ -39,7 +38,7 @@ RowLayout {
             spacing: 4
             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
             IconImage {
-                source: Icons.url("warning")
+                source: "icons/warning.svg"
                 // The smallest size its "!" still reads at.
                 sourceSize: Qt.size(13, 13)
                 color: footer.appTheme.caution

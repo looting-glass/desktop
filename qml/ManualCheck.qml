@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
-import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // Manual price check: paste item text copied from the game; results open in the overlay.
@@ -43,7 +42,7 @@ ApplicationWindow {
             RowLayout {
                 spacing: 8
                 Image {
-                    source: Icons.app
+                    source: "../data/icons/dev.lootingglass.LootingGlass.svg"
                     sourceSize: Qt.size(40, 40)
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
@@ -61,7 +60,7 @@ ApplicationWindow {
                     objectName: "settings"
                     icon.name: theme.desktopIcons ? "configure" : ""
                     icon.color: theme.desktopIcons ? undefined : win.palette.windowText
-                    icon.source: Icons.url("settings")
+                    icon.source: "icons/settings.svg"
                     text: "Settings"
                     display: AbstractButton.IconOnly
                     ToolTip.visible: hovered
@@ -112,14 +111,14 @@ ApplicationWindow {
                     objectName: "paste"
                     text: "Paste"
                     icon.name: theme.desktopIcons ? "edit-paste" : ""
-                    icon.source: Icons.url("paste")
+                    icon.source: "icons/paste.svg"
                     onClicked: { input.selectAll(); input.paste() }
                 }
                 Button {
                     objectName: "clear"
                     text: "Clear"
                     icon.name: theme.desktopIcons ? "edit-clear" : ""
-                    icon.source: Icons.url("clear")
+                    icon.source: "icons/clear.svg"
                     enabled: input.text !== ""
                     onClicked: input.clear()
                 }
@@ -128,7 +127,7 @@ ApplicationWindow {
                 Button {
                     objectName: "checkPrice"
                     text: "Check price"
-                    icon.source: Icons.app
+                    icon.source: "../data/icons/dev.lootingglass.LootingGlass.svg"
                     icon.color: "transparent"
                     highlighted: true
                     enabled: input.text.trim() !== ""

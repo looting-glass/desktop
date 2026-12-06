@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
-import "icons.js" as Icons
 
 // The overlay's drag handle. Dragging it moves the overlay (OverlayDrag follows the cursor); the
 // arrow keys move it too, Shift for bigger steps, for anyone who can't drag precisely.
@@ -63,7 +62,7 @@ MouseArea {
     }
     IconImage {
         anchors.centerIn: parent
-        source: Icons.url("drag-handle")
+        source: "icons/drag-handle.svg"
         sourceSize: Qt.size(16, 16)
         color: handle.containsMouse || handle.pressed || handle.activeFocus ? handle.accent : handle.faintText
     }
