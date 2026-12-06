@@ -43,6 +43,10 @@ Item {
             Backend.spec = spec
             Backend.check++
             Backend.overlayState = "result"
+            // The card's size, as cpp/main.cpp gives the window where it's the card (Windows), so
+            // clicks land where a player's would.
+            overlay.width = overlay.cardRect.width
+            overlay.height = overlay.cardRect.height
             waitForRendering(overlay.contentItem)
         }
         function searchButton() { return findChild(overlay.contentItem, "searchButton") }
@@ -90,7 +94,7 @@ Item {
         function test_search_pressed_during_a_search_goes_out_once_it_is_done() {
             showResult()
             Backend.overlayState = "loading"
-            searchButton().click()
+            mouseClick(searchButton())
             verify(overlay.searchWaiting, "the press is held")
             compare(Backend.searches, 0, "not while one runs")
             Backend.edited = true
@@ -104,7 +108,7 @@ Item {
         function test_search_pressed_during_a_search_is_dropped_for_a_new_item() {
             showResult()
             Backend.overlayState = "loading"
-            searchButton().click()
+            mouseClick(searchButton())
             verify(overlay.searchWaiting, "the press is held")
             Backend.check++
             Backend.overlayState = "result"
