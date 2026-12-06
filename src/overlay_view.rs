@@ -133,6 +133,7 @@ mod tests {
             game: Game::Poe1,
             league: "Standard".into(),
             online: true,
+            securable: false,
             name: None,
             base: Some("Strand Map".into()),
             use_base: false,
