@@ -128,8 +128,10 @@ mod tests {
         }
     }
 
+    /// Run `f` on a paused clock, which skips ahead whenever everything is waiting: the waits for
+    /// a copy and for the game to read the clipboard take no real time.
     fn run<T>(f: impl Future<Output = T>) -> T {
-        tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(f)
+        tokio::runtime::Builder::new_current_thread().enable_time().start_paused(true).build().unwrap().block_on(f)
     }
 
     /// Keys that check the text is on the clipboard when they paste it.
