@@ -302,7 +302,7 @@ pub enum ListingStatus {
     /// trades now.
     #[default]
     Securable,
-    /// Instant buyout, and the legacy way: sellers online to trade in person.
+    /// Instant buyout, and sellers online to trade in person (the legacy way).
     Available,
     Any,
 }

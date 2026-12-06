@@ -31,10 +31,7 @@ FormPage {
     ComboBox {
         id: status
         objectName: "listingStatus"
-        model: ListingStatus.names.map(name => {
-            const label = ListingStatus.label(name)
-            return label[0].toUpperCase() + label.slice(1)
-        })
+        model: ListingStatus.names.map(ListingStatus.title)
     }
     FormLabel { text: "Stat tolerance (%):" }
     SpinBox {

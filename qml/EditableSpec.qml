@@ -1,5 +1,6 @@
 import QtQuick
 import "json.js" as Json
+import "listingStatus.js" as ListingStatus
 
 // The overlay's editable copy of a price check's search spec (`trade::Spec` as JSON). Edits change
 // it, and nothing is sent until search(): players go down the list setting several bounds, and a
@@ -72,10 +73,14 @@ QtObject {
     }
 
     // Any seller, for when too few listings show, and back. A check that started with any seller
-    // comes back to instant buyout, the default.
+    // comes back to the default.
     function toggleSellers() {
-        if (spec.status !== "any") spec.status = "any"
-        else spec.status = startStatus !== "any" ? startStatus : "securable"
+        if (spec.status !== "any")
+            spec.status = "any"
+        else if (startStatus !== "any")
+            spec.status = startStatus
+        else
+            spec.status = ListingStatus.defaultName
         rev++
     }
 }

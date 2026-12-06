@@ -774,17 +774,20 @@ mod tests {
 
     #[test]
     fn a_spec_from_before_the_listing_status_still_searches_sensibly() {
-        let legacy = |online: bool, securable: bool| {
+        let legacy = |online: bool, securable: Option<bool>| {
             let mut json = serde_json::to_value(spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2)).unwrap();
             let fields = json.as_object_mut().unwrap();
             fields.remove("status");
             fields.insert("online".into(), json!(online));
-            fields.insert("securable".into(), json!(securable));
+            if let Some(securable) = securable {
+                fields.insert("securable".into(), json!(securable));
+            }
             let spec: Spec = serde_json::from_value(json).unwrap();
             build_query(&spec)["query"]["status"]["option"].as_str().unwrap().to_string()
         };
-        assert_eq!(legacy(true, false), "securable", "online sellers were the old default, not a choice");
-        assert_eq!(legacy(true, true), "securable");
-        assert_eq!(legacy(false, false), "any");
+        assert_eq!(legacy(true, None), "securable", "online sellers were the old default, not a choice");
+        assert_eq!(legacy(true, Some(false)), "securable");
+        assert_eq!(legacy(true, Some(true)), "securable");
+        assert_eq!(legacy(false, None), "any");
     }
 }
