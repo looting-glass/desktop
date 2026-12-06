@@ -118,10 +118,8 @@ struct Search {
 }
 
 async fn search(game: Game, league: &str, status: ListingStatus, have: &str, want: &str, ua: &str) -> Result<Search> {
-    // The exchange knows "online" and "any"; PoE 2's instant buyout is a search-only status.
-    let status = if status == ListingStatus::Any { "any" } else { "online" };
     let body = json!({
-        "query": { "status": { "option": status }, "have": [have], "want": [want] },
+        "query": { "status": { "option": status.name() }, "have": [have], "want": [want] },
         "sort": { "have": "asc" },
         "engine": "new",
     });

@@ -760,9 +760,12 @@ mod tests {
 
     #[test]
     fn the_listing_status_is_searched_by_the_trade_sites_id_in_both_games() {
-        for (game, sample) in [(Game::Poe1, include_str!("../../dev/unique.txt")), (Game::Poe2, include_str!("../../dev/sceptre-poe2.txt"))] {
+        for (game, sample) in [(Game::Poe1, include_str!("../../dev/unique.txt")), (Game::Poe2, include_str!("../../dev/sceptre-poe2.txt"))]
+        {
             let mut spec = spec_for(sample, game);
-            for (status, id) in [(ListingStatus::Securable, "securable"), (ListingStatus::Available, "available"), (ListingStatus::Any, "any")] {
+            for (status, id) in
+                [(ListingStatus::Securable, "securable"), (ListingStatus::Available, "available"), (ListingStatus::Any, "any")]
+            {
                 spec.status = status;
                 assert_eq!(build_query(&spec)["query"]["status"], json!({ "option": id }), "{game:?}");
             }

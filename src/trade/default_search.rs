@@ -4,7 +4,7 @@
 
 use super::game_data::GameData;
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, Spec};
-use crate::config::{Config, Game, ListingStatus, TradeConfig};
+use crate::config::{Config, Game, TradeConfig};
 use crate::item::{Item, Mod, ModKind, Rarity};
 use crate::pseudo;
 
@@ -458,6 +458,7 @@ const FLAG_LABELS: &[(&str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::ListingStatus;
 
     #[test]
     fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
@@ -478,7 +479,8 @@ mod tests {
         let search = |game, sample: &str, trade: TradeConfig| {
             default_search(&crate::item::parse(sample).unwrap(), &data, &Config { game, trade, ..Config::default() })
         };
-        for (game, sample) in [(Game::Poe1, include_str!("../../dev/unique.txt")), (Game::Poe2, include_str!("../../dev/sceptre-poe2.txt"))] {
+        for (game, sample) in [(Game::Poe1, include_str!("../../dev/unique.txt")), (Game::Poe2, include_str!("../../dev/sceptre-poe2.txt"))]
+        {
             assert_eq!(search(game, sample, TradeConfig::default()).status, ListingStatus::Securable, "{game:?}");
             for status in ListingStatus::ALL {
                 assert_eq!(search(game, sample, TradeConfig { status, ..TradeConfig::default() }).status, status, "{game:?}");
