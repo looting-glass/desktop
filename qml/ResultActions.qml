@@ -41,7 +41,7 @@ ColumnLayout {
             text: "Search"
             icon.name: actions.appTheme.desktopIcons ? "view-refresh" : ""
             icon.color: actions.appTheme.iconTint
-            icon.source: "qrc:/lootingglass/icons/refresh.svg"
+            icon.source: "icons/refresh.svg"
             // Lit while the listings are for older filters.
             highlighted: actions.filtersChanged
             // Takes the focus when pressed (unlike the buttons around it), so a min or max still

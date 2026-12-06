@@ -27,7 +27,7 @@ CheckBox {
             IconImage {
                 anchors.centerIn: parent
                 visible: control.checked
-                source: "qrc:/lootingglass/icons/check.svg"
+                source: "icons/check.svg"
                 color: control.palette.text
                 sourceSize: Qt.size(12, 12)
             }

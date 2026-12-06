@@ -205,7 +205,7 @@ ApplicationWindow {
                             contentItem: RowLayout {
                                 spacing: 8
                                 IconImage {
-                                    source: "qrc:/lootingglass/icons/" + navItem.modelData.navIcon + ".svg"
+                                    source: navItem.modelData.navIcon
                                     color: win.palette.windowText
                                     sourceSize: Qt.size(16, 16)
                                     Layout.preferredWidth: 16
@@ -296,14 +296,14 @@ ApplicationWindow {
                 Button {
                     text: "Save"
                     icon.name: theme.desktopIcons ? "document-save" : ""
-                    icon.source: "qrc:/lootingglass/icons/save.svg"
+                    icon.source: "icons/save.svg"
                     highlighted: true
                     onClicked: win.save()
                 }
                 Button {
                     text: "Close"
                     icon.name: theme.desktopIcons ? "dialog-close" : ""
-                    icon.source: "qrc:/lootingglass/icons/close.svg"
+                    icon.source: "icons/close.svg"
                     onClicked: win.close()
                 }
             }

@@ -38,7 +38,7 @@ RowLayout {
             spacing: 4
             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
             IconImage {
-                source: "qrc:/lootingglass/icons/warning.svg"
+                source: "icons/warning.svg"
                 // The smallest size its "!" still reads at.
                 sourceSize: Qt.size(13, 13)
                 color: footer.appTheme.caution

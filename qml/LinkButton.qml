@@ -20,7 +20,7 @@ ResultButton {
         Label { text: linkBtn.label; color: linkBtn.labelColor }
         IconImage {
             name: linkBtn.appTheme.desktopIcons ? "external-link-symbolic" : ""
-            source: "qrc:/lootingglass/icons/external-link.svg"
+            source: "icons/external-link.svg"
             color: linkBtn.labelColor
             sourceSize: Qt.size(14, 14)
             Layout.preferredWidth: 14

@@ -52,7 +52,7 @@ AbstractButton {
             IconImage {
                 visible: tile.editable && !tile.swatches
                 anchors.centerIn: parent
-                source: "qrc:/lootingglass/icons/edit.svg"
+                source: "icons/edit.svg"
                 color: tile.ink
                 sourceSize: Qt.size(18, 18)
             }

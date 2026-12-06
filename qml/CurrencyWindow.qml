@@ -129,7 +129,7 @@ ApplicationWindow {
                                 }
                                 ToolButton {
                                     objectName: "unpin"
-                                    icon.source: "qrc:/lootingglass/icons/close.svg"
+                                    icon.source: "icons/close.svg"
                                     icon.color: pinRow.textColor
                                     focusPolicy: Qt.TabFocus
                                     Accessible.name: "Unpin " + pinRow.modelData.have.name + " into " + pinRow.modelData.want.name
@@ -201,7 +201,7 @@ ApplicationWindow {
                     Button {
                         objectName: "pinTrade"
                         text: win.pinned ? "Unpin" : "Pin trade"
-                        icon.source: "qrc:/lootingglass/icons/pin.svg"
+                        icon.source: "icons/pin.svg"
                         icon.color: win.pinned ? win.palette.highlight : win.palette.buttonText
                         enabled: have.item !== null && want.item !== null
                         ToolTip.visible: hovered
@@ -285,7 +285,7 @@ ApplicationWindow {
                         }
                         ToolButton {
                             visible: modelData.url !== ""
-                            icon.source: "qrc:/lootingglass/icons/external-link.svg"
+                            icon.source: "icons/external-link.svg"
                             icon.color: win.palette.windowText
                             Accessible.name: "Open on the trade site"
                             ToolTip.visible: hovered

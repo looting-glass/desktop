@@ -43,7 +43,7 @@ RowLayout {
         objectName: "settingsButton"
         icon.name: header.appTheme.desktopIcons ? "configure" : ""
         icon.color: header.appTheme.iconTint
-        icon.source: "qrc:/lootingglass/icons/settings.svg"
+        icon.source: "icons/settings.svg"
         focusPolicy: Qt.NoFocus
         Accessible.name: "Settings"
         ToolTip.visible: hovered
@@ -55,7 +55,7 @@ RowLayout {
         objectName: "pinButton"
         icon.name: header.appTheme.desktopIcons ? "window-pin" : ""
         icon.color: header.appTheme.iconTint
-        icon.source: "qrc:/lootingglass/icons/pin.svg"
+        icon.source: "icons/pin.svg"
         // The style draws the checked (pinned) state as an active button.
         checkable: true
         checked: header.pinned
@@ -78,7 +78,7 @@ RowLayout {
         objectName: "closeButton"
         icon.name: header.appTheme.desktopIcons ? "window-close" : ""
         icon.color: header.appTheme.iconTint
-        icon.source: "qrc:/lootingglass/icons/close.svg"
+        icon.source: "icons/close.svg"
         focusPolicy: Qt.NoFocus
         onClicked: header.closeClicked()
     }

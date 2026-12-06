@@ -49,7 +49,7 @@ ColumnLayout {
             enabled: sk.keys !== ""
             opacity: enabled ? 1 : 0
             icon.name: sk.appTheme.desktopIcons ? "edit-clear" : ""
-            icon.source: "qrc:/lootingglass/icons/clear.svg"
+            icon.source: "icons/clear.svg"
             ToolTip.visible: hovered
             ToolTip.text: "Remove this shortcut"
             onClicked: sk.cleared()

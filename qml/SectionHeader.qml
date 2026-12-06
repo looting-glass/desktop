@@ -32,7 +32,7 @@ Control {
                 anchors.centerIn: parent
                 sourceSize: Qt.size(16, 16)
                 color: header.palette.windowText
-                source: header.folded ? "qrc:/lootingglass/icons/chevron-right.svg" : "qrc:/lootingglass/icons/chevron-down.svg"
+                source: header.folded ? "icons/chevron-right.svg" : "icons/chevron-down.svg"
             }
         }
         Label {

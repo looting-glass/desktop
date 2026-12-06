@@ -60,8 +60,38 @@ fn main() {
         "qml/ColorField.qml",
     ]))
     .files(["src/bridge.rs", "src/market_bridge.rs", "src/listings_model.rs"])
-    // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE.
-    .qrc("qml/icons/icons.qrc")
+    // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE. In the
+    // module's resources at their paths here, beside the QML files, so QML names them relative to
+    // itself ("icons/close.svg") and the Qt Quick tests find the same files in the checkout.
+    .qrc_resources([
+        "qml/icons/add.svg",
+        "qml/icons/arrow-down.svg",
+        "qml/icons/arrow-up.svg",
+        "qml/icons/check.svg",
+        "qml/icons/chevron-down.svg",
+        "qml/icons/chevron-right.svg",
+        "qml/icons/clear.svg",
+        "qml/icons/close.svg",
+        "qml/icons/delete.svg",
+        "qml/icons/download.svg",
+        "qml/icons/drag-handle.svg",
+        "qml/icons/edit.svg",
+        "qml/icons/external-link.svg",
+        "qml/icons/keyboard.svg",
+        "qml/icons/nav-about.svg",
+        "qml/icons/nav-appearance.svg",
+        "qml/icons/nav-game.svg",
+        "qml/icons/nav-maps.svg",
+        "qml/icons/nav-shortcuts.svg",
+        "qml/icons/nav-trade.svg",
+        "qml/icons/paste.svg",
+        "qml/icons/pin.svg",
+        "qml/icons/refresh.svg",
+        "qml/icons/save.svg",
+        "qml/icons/settings.svg",
+        "qml/icons/warning.svg",
+        "data/icons/dev.lootingglass.LootingGlass.svg",
+    ])
     .qt_module("Quick")
     .qt_module("QuickControls2")
     .qt_module("Network")
