@@ -166,28 +166,28 @@ changed code meets these; existing code is brought up to them when you touch it.
 
 `docs/` is the user guide, one page per topic, listed in `docs/README.md`. The website renders
 those pages at deploy time, so they are the only copy: don't repeat their content in `README.md`
-or on the website.
+or on the website. It renders them as of the latest release, so the site describes the version
+players can install, and a docs change reaches it with the next release (the Release workflow
+deploys the site).
 
 - A change to user-facing behaviour (a feature, setting, shortcut, message, install step or
   supported desktop) updates the matching `docs/` page in the same PR, the way UI changes
   regenerate `docs/screenshots`. A new page goes into `docs/README.md` too, in reading order.
 - Links between pages are relative (`usage.md#map-check`), so they work on GitHub and the
   website alike. Plain Markdown only: no GitHub-only syntax such as `> [!NOTE]`.
-- After it merges, start the website's Pages run (below) to publish the change right away.
 
 ## Screenshots
 
 The website ([looting-glass/looting-glass.github.io](https://github.com/looting-glass/looting-glass.github.io))
-uses the same `docs/screenshots`; it picks up changes daily or on a manual Pages run there.
+uses the same `docs/screenshots` as of the latest release, so new ones reach it with the next
+release.
 Screenshots come from `LOOTINGGLASS_SNAPSHOT`, cropped to the app with seller names
 blurred. Show new screenshots to the maintainer before committing them.
 
 Any change to how the app looks (overlay, settings, manual check) regenerates the affected
 `docs/screenshots` in the same PR, so the README and docs always match the app.
 They show real listings: record the replies once with `LOOTINGGLASS_HTTP_CACHE` and retake from
-the cache. After it merges, start the website's Pages run
-(`gh workflow run Pages --repo looting-glass/looting-glass.github.io`) instead of
-waiting for the daily pickup.
+the cache.
 
 Desktop screenshots taken while debugging are cropped to the app window and deleted after use:
 the desktop can show private chats.
