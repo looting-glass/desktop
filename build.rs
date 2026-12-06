@@ -37,6 +37,7 @@ fn main() {
             "qml/AccentTint.qml",
             "qml/ToggleRow.qml",
             "qml/EditableSpec.qml",
+            "qml/json.js",
             "qml/FilterRow.qml",
             "qml/LgCheckBox.qml",
             "qml/AppTheme.qml",
