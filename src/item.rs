@@ -117,10 +117,7 @@ static RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+)-(\d+)").unwr
 
 /// Sum of the averages of every `a-b` range on the line.
 fn avg_ranges(s: &str) -> f64 {
-    RANGE
-        .captures_iter(s)
-        .map(|c| (c[1].parse::<f64>().unwrap_or(0.0) + c[2].parse::<f64>().unwrap_or(0.0)) / 2.0)
-        .sum()
+    RANGE.captures_iter(s).map(|c| (c[1].parse::<f64>().unwrap_or(0.0) + c[2].parse::<f64>().unwrap_or(0.0)) / 2.0).sum()
 }
 
 fn first_float(s: &str) -> f64 {
@@ -135,12 +132,9 @@ impl Item {
 
     /// Size of the largest group of linked sockets (PoE 1).
     pub fn max_links(&self) -> u32 {
-        self.sockets.as_deref().map_or(0, |s| {
-            s.split_whitespace()
-                .map(|g| g.split('-').filter(|x| !x.is_empty()).count() as u32)
-                .max()
-                .unwrap_or(0)
-        })
+        self.sockets
+            .as_deref()
+            .map_or(0, |s| s.split_whitespace().map(|g| g.split('-').filter(|x| !x.is_empty()).count() as u32).max().unwrap_or(0))
     }
 
     /// A PoE 1 map or PoE 2 waystone: what the map check works on.
@@ -162,26 +156,48 @@ impl Item {
 }
 
 const DEFENCES: &[(&str, &str)] = &[
-    ("Armour: ", "ar"), ("Evasion Rating: ", "ev"), ("Evasion: ", "ev"), ("Energy Shield: ", "es"),
-    ("Ward: ", "ward"), ("Chance to Block: ", "block"), ("Block chance: ", "block"),
+    ("Armour: ", "ar"),
+    ("Evasion Rating: ", "ev"),
+    ("Evasion: ", "ev"),
+    ("Energy Shield: ", "es"),
+    ("Ward: ", "ward"),
+    ("Chance to Block: ", "block"),
+    ("Block chance: ", "block"),
 ];
 
 const LOCAL_PROPS: &[&str] = &[
-    "Armour:", "Evasion Rating:", "Evasion:", "Energy Shield:", "Ward:", "Physical Damage:",
-    "Elemental Damage:", "Chaos Damage:", "Attacks per Second:", "Critical Strike Chance:", "Critical Hit Chance:",
-    "Block chance:", "Chance to Block:", "Spirit:",
+    "Armour:",
+    "Evasion Rating:",
+    "Evasion:",
+    "Energy Shield:",
+    "Ward:",
+    "Physical Damage:",
+    "Elemental Damage:",
+    "Chaos Damage:",
+    "Attacks per Second:",
+    "Critical Strike Chance:",
+    "Critical Hit Chance:",
+    "Block chance:",
+    "Chance to Block:",
+    "Spirit:",
 ];
 
 /// Lines PoE 1 adds at the end of influenced items.
 const INFLUENCES: &[(&str, &str)] = &[
-    ("Shaper Item", "shaper"), ("Elder Item", "elder"), ("Crusader Item", "crusader"),
-    ("Hunter Item", "hunter"), ("Redeemer Item", "redeemer"), ("Warlord Item", "warlord"),
+    ("Shaper Item", "shaper"),
+    ("Elder Item", "elder"),
+    ("Crusader Item", "crusader"),
+    ("Hunter Item", "hunter"),
+    ("Redeemer Item", "redeemer"),
+    ("Warlord Item", "warlord"),
 ];
 
 /// Lines that mark special items, with their trade `misc_filters` key.
 const FLAG_LINES: &[(&str, &str)] = &[
-    ("Fractured Item", "fractured_item"), ("Synthesised Item", "synthesised_item"),
-    ("Searing Exarch Item", "searing_item"), ("Eater of Worlds Item", "tangled_item"),
+    ("Fractured Item", "fractured_item"),
+    ("Synthesised Item", "synthesised_item"),
+    ("Searing Exarch Item", "searing_item"),
+    ("Eater of Worlds Item", "tangled_item"),
 ];
 
 const SUFFIXES: &[(&str, ModKind)] = &[
@@ -337,8 +353,7 @@ fn header_kind(header: &str) -> Option<ModKind> {
 /// `[Presence|Presence]` / `[Presence]` keyword markup -> plain word.
 static KEYWORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(?:[^\]|]*\|)?([^\]]*)\]").unwrap());
 /// Roll ranges from advanced descriptions: `13(10-15)` -> `13`, keeping `10` and `15`.
-static ROLL_RANGE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(\d)\((-?\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)").unwrap());
+static ROLL_RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d)\((-?\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)").unwrap());
 /// A map's area bonus line: "Atlas Drops: +46% (augmented)".
 static MAP_BONUS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][A-Za-z ]+): \+(\d+)%").unwrap());
 /// `(Tier: 4)` in an advanced description's mod header. Crafted mods have a `(Rank: N)` instead.
@@ -403,7 +418,8 @@ mod tests {
         assert_eq!(it.base, "Ruby Ring");
         assert_eq!(it.item_level, Some(75));
         assert!(it.corrupted);
-        let boots = parse("Item Class: Boots\nRarity: Rare\nX\nY Boots\n--------\nArmour: 67 (augmented)\nEvasion Rating: 60\n--------\n").unwrap();
+        let boots =
+            parse("Item Class: Boots\nRarity: Rare\nX\nY Boots\n--------\nArmour: 67 (augmented)\nEvasion Rating: 60\n--------\n").unwrap();
         assert_eq!(boots.props, vec![("ar", 67.0), ("ev", 60.0)]);
         let axe = parse("Item Class: Two Hand Axes\nRarity: Rare\nX\nY Axe\n--------\nPhysical Damage: 10-20 (augmented)\nElemental Damage: 5-15 (augmented), 1-3 (augmented)\nAttacks per Second: 1.50\n--------\n").unwrap();
         let w = axe.weapon.unwrap();
@@ -420,15 +436,18 @@ mod tests {
         let it = parse(include_str!("../dev/sceptre-poe2.txt")).unwrap();
         assert!(it.has_local_props, "Spirit: makes increased Spirit local");
         let t: Vec<(&str, &str)> = it.mods.iter().map(|m| (m.kind.trade_type(), m.template.as_str())).collect();
-        assert_eq!(t, vec![
-            ("rune", "Minions in your Presence have Onslaught while you are on Low Runic Ward"),
-            ("explicit", "Allies in your Presence deal #% increased Damage"),
-            ("explicit", "+# to maximum Mana"),
-            ("desecrated", "#% increased Spirit"),
-            ("explicit", "#% increased Presence Area of Effect"),
-            ("explicit", "Allies in your Presence have #% increased Attack Speed"),
-            ("explicit", "+# to Level of all Minion Skills"),
-        ]);
+        assert_eq!(
+            t,
+            vec![
+                ("rune", "Minions in your Presence have Onslaught while you are on Low Runic Ward"),
+                ("explicit", "Allies in your Presence deal #% increased Damage"),
+                ("explicit", "+# to maximum Mana"),
+                ("desecrated", "#% increased Spirit"),
+                ("explicit", "#% increased Presence Area of Effect"),
+                ("explicit", "Allies in your Presence have #% increased Attack Speed"),
+                ("explicit", "+# to Level of all Minion Skills"),
+            ]
+        );
         assert_eq!(it.mods[1].values, vec![74.0]);
         assert_eq!((it.mods[0].tier, it.mods[0].ranges.len()), (None, 0), "rune mods have no header");
         assert_eq!((it.mods[1].tier, &it.mods[1].ranges), (Some(4), &vec![(65.0, 74.0)]));
@@ -467,12 +486,11 @@ mod tests {
         let b = |l: &str, v: u32| (l.to_string(), v);
         assert_eq!(info.bonuses, vec![b("Atlas Drops", 46), b("Item Rarity", 28), b("Monster Pack Size", 18)]);
         let t: Vec<&str> = map.mods.iter().map(|m| m.template.as_str()).collect();
-        assert_eq!(t, vec![
-            "Area has increased monster variety",
-            "#% more Monster Life",
-            "Area contains a Mirage",
-            "#% increased Magic Monsters",
-        ], "usage text isn't a mod; Unscalable Value is cut off");
+        assert_eq!(
+            t,
+            vec!["Area has increased monster variety", "#% more Monster Life", "Area contains a Mirage", "#% increased Magic Monsters",],
+            "usage text isn't a mod; Unscalable Value is cut off"
+        );
         assert_eq!(map.mods[1].ranges, vec![(40.0, 49.0)]);
 
         let way = parse(include_str!("../dev/waystone-poe2.txt")).unwrap();
@@ -504,7 +522,11 @@ mod tests {
         assert_eq!(rare_mods.len(), 6);
 
         let magic = parse(include_str!("../dev/waystone-magic-poe2.txt")).unwrap();
-        assert_eq!((magic.rarity, magic.map.as_ref().and_then(|m| m.tier)), (Rarity::Magic, Some(15)), "the tier is in a magic waystone's name");
+        assert_eq!(
+            (magic.rarity, magic.map.as_ref().and_then(|m| m.tier)),
+            (Rarity::Magic, Some(15)),
+            "the tier is in a magic waystone's name"
+        );
         assert_eq!(templates(&magic), ["Monsters have #% increased Stun Buildup", "Players are periodically Cursed with Enfeeble"]);
         assert!(magic.is_map());
     }

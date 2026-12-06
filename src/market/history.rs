@@ -250,12 +250,9 @@ mod tests {
 
     #[test]
     fn only_the_league_asked_for_is_kept() {
-        let t = parse(
-            reply(json!([pair("Standard", CHAOS, 10.0, DIVINE, 1.0), pair("Hardcore", CHAOS, 20.0, DIVINE, 1.0)])),
-            3600,
-            "Hardcore",
-        )
-        .unwrap();
+        let t =
+            parse(reply(json!([pair("Standard", CHAOS, 10.0, DIVINE, 1.0), pair("Hardcore", CHAOS, 20.0, DIVINE, 1.0)])), 3600, "Hardcore")
+                .unwrap();
         assert_eq!(t.trade(DIVINE, CHAOS).map(Trade::rate), Some(20.0));
     }
 

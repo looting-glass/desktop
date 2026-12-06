@@ -141,7 +141,8 @@ changed code meets these; existing code is brought up to them when you touch it.
 - **Stable Rust only**: no nightly features, `unsafe` only for platform FFI (the Windows API),
   each block with a `// SAFETY:` comment saying why it's sound. New dependencies only when they
   save real work, and well maintained.
-- **Clean builds.** No new `cargo clippy` warnings and no compiler warnings; `cargo test` passes.
+- **Clean builds.** No new `cargo clippy` warnings and no compiler warnings; `cargo fmt` leaves
+  nothing to change; `cargo test` passes.
 
 ## Verifying changes
 

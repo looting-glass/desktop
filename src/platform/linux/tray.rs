@@ -73,10 +73,7 @@ impl ksni::Tray for Tray {
             RadioGroup {
                 selected: self.game as usize,
                 select: Box::new(|_: &mut Self, i| send_event(Event::SetGame(Game::ALL[i]))),
-                options: Game::ALL
-                    .iter()
-                    .map(|g| RadioItem { label: g.label().into(), ..Default::default() })
-                    .collect(),
+                options: Game::ALL.iter().map(|g| RadioItem { label: g.label().into(), ..Default::default() }).collect(),
             }
             .into(),
             MenuItem::Separator,

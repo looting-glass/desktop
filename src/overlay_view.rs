@@ -148,11 +148,24 @@ mod tests {
     }
 
     fn listing() -> Listing {
-        Listing { price: "12 chaos".into(), seller: "Seller".into(), age: "3h".into(), ilvl: Some(81), corrupted: false, stale: false, asking: None }
+        Listing {
+            price: "12 chaos".into(),
+            seller: "Seller".into(),
+            age: "3h".into(),
+            ilvl: Some(81),
+            corrupted: false,
+            stale: false,
+            asking: None,
+        }
     }
 
     fn exchange() -> Exchange {
-        Exchange { offers: Vec::new(), best: "11 chaos".into(), total: 4, url: "https://www.pathofexile.com/trade/exchange/Standard/abc".into() }
+        Exchange {
+            offers: Vec::new(),
+            best: "11 chaos".into(),
+            total: 4,
+            url: "https://www.pathofexile.com/trade/exchange/Standard/abc".into(),
+        }
     }
 
     /// What the overlay shows after a check of a map that found listings and market prices.
@@ -217,7 +230,10 @@ mod tests {
     fn found_listings_say_how_many_matched() {
         let mut view = OverlayView::checking("Strand Map".into(), None);
         view.found(vec![listing()], 40, "https://trade/abc".into());
-        assert_eq!((view.state, view.message.as_str(), view.listings.len(), view.trade_url.as_str()), (OverlayState::Result, "Matched: 40", 1, "https://trade/abc"));
+        assert_eq!(
+            (view.state, view.message.as_str(), view.listings.len(), view.trade_url.as_str()),
+            (OverlayState::Result, "Matched: 40", 1, "https://trade/abc")
+        );
     }
 
     #[test]
@@ -245,7 +261,10 @@ mod tests {
         view.map_info = Some(MapCheck::new(&parse(include_str!("../dev/map.txt")).unwrap(), &MapMarks::default(), None));
         let json = view.json();
         assert_eq!(json.listings, r#"[{"price":"12 chaos","seller":"Seller","age":"3h","ilvl":81,"corrupted":false,"stale":false}]"#);
-        assert_eq!(json.exchange, r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#);
+        assert_eq!(
+            json.exchange,
+            r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#
+        );
         assert!(json.spec.starts_with(r#"{"game":"poe1","league":"Standard","online":true,"#), "{}", json.spec);
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
     }

@@ -12,13 +12,22 @@ use std::time::{Duration, Instant};
 
 const TTL: Duration = Duration::from_secs(15 * 60);
 
-const POE1_TYPES: &[&str] = &[
-    "Currency", "Fragment", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb", "Omen",
-    "DivinationCard", "Tattoo", "Artifact",
-];
+const POE1_TYPES: &[&str] =
+    &["Currency", "Fragment", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb", "Omen", "DivinationCard", "Tattoo", "Artifact"];
 const POE2_TYPES: &[&str] = &[
-    "Currency", "Fragments", "Essences", "Ritual", "Runes", "Delirium", "Breach", "Expedition", "Abyss",
-    "SoulCores", "UncutGems", "Idols", "LineageSupportGems",
+    "Currency",
+    "Fragments",
+    "Essences",
+    "Ritual",
+    "Runes",
+    "Delirium",
+    "Breach",
+    "Expedition",
+    "Abyss",
+    "SoulCores",
+    "UncutGems",
+    "Idols",
+    "LineageSupportGems",
 ];
 
 #[derive(Clone, Debug)]
@@ -80,24 +89,14 @@ async fn fetch_type(game: Game, league: &str, kind: &str, ua: &str) -> Result<Ve
         Game::Poe1 => "poe1",
         Game::Poe2 => "poe2",
     };
-    let url = format!(
-        "https://poe.ninja/{seg}/api/economy/exchange/current/overview?league={}&type={kind}",
-        urlencode(league)
-    );
+    let url = format!("https://poe.ninja/{seg}/api/economy/exchange/current/overview?league={}&type={kind}", urlencode(league));
     let req = http::get(url, ua).timeout(TIMEOUT);
-    let v = crate::devcache::json(req, |req| async move {
-        Ok(req.send().await?.error_for_status()?.json::<Value>().await?)
-    })
-    .await?;
+    let v = crate::devcache::json(req, |req| async move { Ok(req.send().await?.error_for_status()?.json::<Value>().await?) }).await?;
     let core = &v["core"];
     let primary = core["primary"].as_str().unwrap_or("chaos").to_string();
     // rates[c] = units of currency c per 1 primary.
-    let mut rates: HashMap<String, f64> = core["rates"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter_map(|(k, r)| Some((k.clone(), r.as_f64()?)))
-        .collect();
+    let mut rates: HashMap<String, f64> =
+        core["rates"].as_object().into_iter().flatten().filter_map(|(k, r)| Some((k.clone(), r.as_f64()?))).collect();
     rates.insert(primary, 1.0);
 
     let items: HashMap<&str, (&str, Option<&str>)> = v["items"]

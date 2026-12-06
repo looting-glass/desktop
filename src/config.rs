@@ -1,5 +1,5 @@
-use crate::shared::Shared;
 use crate::named_enum::named_enum;
+use crate::shared::Shared;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -76,11 +76,7 @@ impl Game {
             Game::Poe1 => "trade",
             Game::Poe2 => "trade2",
         };
-        format!(
-            "https://www.pathofexile.com/{seg}/search/{}{}/{id}",
-            self.realm_path(),
-            urlencode(league)
-        )
+        format!("https://www.pathofexile.com/{seg}/search/{}{}/{id}", self.realm_path(), urlencode(league))
     }
 }
 
@@ -855,10 +851,9 @@ mod tests {
 
     #[test]
     fn map_marks_are_kept_per_game() {
-        let c: Config = toml::from_str(
-            "[map_check]\nenabled = true\n[poe1.map_check]\ndeadly = [\"a\"]\n[poe2.map_check]\nannoying = [\"b\"]\n",
-        )
-        .unwrap();
+        let c: Config =
+            toml::from_str("[map_check]\nenabled = true\n[poe1.map_check]\ndeadly = [\"a\"]\n[poe2.map_check]\nannoying = [\"b\"]\n")
+                .unwrap();
         let c = c.migrate_map_marks();
         assert_eq!((c.poe1.map_check.deadly.clone(), c.poe2.map_check.annoying.clone()), (vec!["a".to_string()], vec!["b".to_string()]));
         assert!(c.poe1.map_check.annoying.is_empty() && c.poe2.map_check.deadly.is_empty());
@@ -878,7 +873,10 @@ mod tests {
         let c = c.migrate_map_marks();
         assert_eq!((c.poe1.map_check.deadly.clone(), c.poe2.map_check.annoying.clone()), (vec!["x".to_string()], vec!["y".to_string()]));
         let saved = toml::to_string(&c).unwrap();
-        assert!(!saved.contains("map_mods") && !saved.contains("[map_check]\nenabled = true\ndeadly"), "old keys aren't written back: {saved}");
+        assert!(
+            !saved.contains("map_mods") && !saved.contains("[map_check]\nenabled = true\ndeadly"),
+            "old keys aren't written back: {saved}"
+        );
         // Newer marks win over older ones.
         let c: Config = toml::from_str("[map_check]\ndeadly = [\"old\"]\n[poe1.map_check]\ndeadly = [\"new\"]\n").unwrap();
         assert_eq!(c.migrate_map_marks().poe1.map_check.deadly, vec!["new"]);
@@ -890,8 +888,7 @@ mod tests {
         let expected = if cfg!(windows) { ("looting-glass", ColorMode::Dark) } else { ("system", ColorMode::System) };
         assert_eq!((old.appearance.theme.as_str(), old.appearance.mode), expected, "configs from before themes");
         let c: Config =
-            toml::from_str("[appearance]\ntheme = \"custom\"\nmode = \"light\"\ncolors = \"lg1:1a1a24,8859a4,8859a4\"\n")
-                .unwrap();
+            toml::from_str("[appearance]\ntheme = \"custom\"\nmode = \"light\"\ncolors = \"lg1:1a1a24,8859a4,8859a4\"\n").unwrap();
         assert_eq!(c.appearance.theme, "custom");
         assert_eq!(c.appearance.mode, ColorMode::Light);
         assert_eq!(c.appearance.colors, "lg1:1a1a24,8859a4,8859a4");
@@ -912,10 +909,7 @@ mod tests {
 
     #[test]
     fn trade_site_urls() {
-        assert_eq!(
-            Game::Poe1.web_search("Standard", "abc"),
-            "https://www.pathofexile.com/trade/search/Standard/abc"
-        );
+        assert_eq!(Game::Poe1.web_search("Standard", "abc"), "https://www.pathofexile.com/trade/search/Standard/abc");
         assert_eq!(
             Game::Poe2.web_search("Rise of the Abyssal", "abc"),
             "https://www.pathofexile.com/trade2/search/poe2/Rise%20of%20the%20Abyssal/abc"

@@ -29,12 +29,7 @@ const fn swatches_with_bar(background: u32, accent: u32, selection_bar: u32) -> 
 
 /// The first is the default: Looting Glass's own purple, the look of the screenshots.
 pub const PRESETS: [Preset; 4] = [
-    Preset {
-        id: "looting-glass",
-        label: "Looting Glass",
-        light: swatches(0xf3f1f7, 0x7a4a96),
-        dark: swatches(0x1a1a24, 0x8859a4),
-    },
+    Preset { id: "looting-glass", label: "Looting Glass", light: swatches(0xf3f1f7, 0x7a4a96), dark: swatches(0x1a1a24, 0x8859a4) },
     // Path of Exile's own colours: old gold on dark stone, with the logo's blood red as the
     // selection bar; limestone and a deeper bronze in light mode.
     Preset {

@@ -20,9 +20,8 @@ pub fn write(text: &str) -> anyhow::Result<()> {
 
 pub fn read() -> Option<String> {
     use wl_clipboard_rs::paste::{ClipboardType, MimeType, Seat, get_contents};
-    let (mut pipe, _) = get_contents(ClipboardType::Regular, Seat::Unspecified, MimeType::Text)
-        .map_err(|e| log::debug!("clipboard read: {e}"))
-        .ok()?;
+    let (mut pipe, _) =
+        get_contents(ClipboardType::Regular, Seat::Unspecified, MimeType::Text).map_err(|e| log::debug!("clipboard read: {e}")).ok()?;
     let mut s = String::new();
     pipe.read_to_string(&mut s).ok()?;
     Some(s)

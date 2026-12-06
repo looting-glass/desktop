@@ -10,9 +10,8 @@ use std::sync::LazyLock;
 /// What every id starts with; the tables leave it out.
 const PREFIX: &str = "Metadata/Items/";
 
-static TABLES: LazyLock<[HashMap<&'static str, &'static str>; Game::ALL.len()]> = LazyLock::new(|| {
-    [parse(include_str!("names-poe1.tsv")), parse(include_str!("names-poe2.tsv"))]
-});
+static TABLES: LazyLock<[HashMap<&'static str, &'static str>; Game::ALL.len()]> =
+    LazyLock::new(|| [parse(include_str!("names-poe1.tsv")), parse(include_str!("names-poe2.tsv"))]);
 
 /// `id<TAB>name` lines, ids without the prefix.
 fn parse(table: &'static str) -> HashMap<&'static str, &'static str> {

@@ -6,8 +6,7 @@ use reqwest::{IntoUrl, RequestBuilder, header::USER_AGENT};
 use std::sync::LazyLock;
 
 fn client() -> &'static reqwest::Client {
-    static CLIENT: LazyLock<reqwest::Client> =
-        LazyLock::new(|| reqwest::Client::builder().build().expect("http client"));
+    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| reqwest::Client::builder().build().expect("http client"));
     &CLIENT
 }
 

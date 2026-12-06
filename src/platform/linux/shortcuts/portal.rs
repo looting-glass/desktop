@@ -2,8 +2,8 @@
 //! desktop's own shortcut settings.
 
 use crate::Event;
-use crate::shortcut_list::{Scope, Shortcut};
 use crate::platform::BindHelp;
+use crate::shortcut_list::{Scope, Shortcut};
 use anyhow::{Context, Result};
 use ashpd::desktop::{
     Session,
@@ -208,7 +208,10 @@ async fn rebind_part(gs: &GlobalShortcuts, session: &Session<GlobalShortcuts>, s
     if let Err(e) = session.close().await {
         log::warn!("closing the previous shortcuts session: {e:#}");
     }
-    bind_part(gs, shortcuts).await.inspect_err(|e| log::error!("binding the changed shortcuts, they work again after a restart: {e:#}")).ok()
+    bind_part(gs, shortcuts)
+        .await
+        .inspect_err(|e| log::error!("binding the changed shortcuts, they work again after a restart: {e:#}"))
+        .ok()
 }
 
 /// Current triggers as the portal describes them ("Ctrl+D"), by shortcut id.

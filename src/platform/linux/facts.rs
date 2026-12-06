@@ -35,14 +35,13 @@ impl Facts {
     }
 
     pub async fn probe() -> Facts {
-        let wayland_globals = tokio::task::spawn_blocking(wayland_globals)
-            .await
-            .map_err(anyhow::Error::from)
-            .and_then(|globals| globals)
-            .unwrap_or_else(|e| {
-                log::warn!("couldn't list the compositor's Wayland globals: {e:#}");
-                BTreeSet::new()
-            });
+        let wayland_globals =
+            tokio::task::spawn_blocking(wayland_globals).await.map_err(anyhow::Error::from).and_then(|globals| globals).unwrap_or_else(
+                |e| {
+                    log::warn!("couldn't list the compositor's Wayland globals: {e:#}");
+                    BTreeSet::new()
+                },
+            );
         let mut facts = Facts {
             desktop: std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
             wayland_globals,
