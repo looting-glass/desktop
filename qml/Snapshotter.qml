@@ -57,7 +57,14 @@ Item {
               // A map check's stash search is built after the result.
               ready: () => Json.parse(Backend.mapInfo, {}, "map check").search !== null },
             { window: manualWindow.window(), item: manualWindow.window().content, file: "manual-check.png",
-              prepare: () => { manualWindow.window().fill(Backend.demoText); manualWindow.window().show() },
+              prepare: () => {
+                  const w = manualWindow.window()
+                  w.fill(Backend.demoText)
+                  w.show()
+                  // Pictured as the window looks when the text isn't being edited: no focus
+                  // frame, no cursor.
+                  w.content.forceActiveFocus()
+              },
               ready: () => true },
             // The history loads when the window opens; then 300 exalted into divine.
             { window: currencyWindow.window(), prepare: () => currencyWindow.window().show(),
