@@ -32,8 +32,8 @@ use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_NOREPEAT, RegisterHotKey,
-    SendInput, UnregisterHotKey, VK_A, VK_C, VK_CONTROL, VK_RETURN, VK_V,
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_NOREPEAT, RegisterHotKey, SendInput, UnregisterHotKey, VK_A, VK_C,
+    VK_CONTROL, VK_RETURN, VK_V,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, GetWindowThreadProcessId, MSG,
@@ -68,7 +68,15 @@ impl Platform for Windows {
             let _ = HOTKEY_THREAD.set(GetCurrentThreadId());
             // SAFETY: `on_foreground` matches WINEVENTPROC and lives as long as the
             // program; out of context, its calls come through this thread's message loop below.
-            let hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, std::ptr::null_mut(), Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
+            let hook = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                std::ptr::null_mut(),
+                Some(on_foreground),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
             if hook.is_null() {
                 // Without word of the window in front, the game's hotkeys stay registered all along.
                 log::warn!("can't follow the window in front, so the game's hotkeys work everywhere");
@@ -246,7 +254,15 @@ fn register_all(previous: usize) -> Vec<Event> {
 
 /// A window came to the front: re-register the hotkeys when that changes whether the game is in
 /// front.
-unsafe extern "system" fn on_foreground(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, _object: i32, _child: i32, _thread: u32, _time: u32) {
+unsafe extern "system" fn on_foreground(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    hwnd: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
     let in_front = game_or_ours(hwnd);
     if GAME_IN_FRONT.swap(in_front, Ordering::SeqCst) != in_front
         && let Some(&tid) = HOTKEY_THREAD.get()
@@ -280,9 +296,7 @@ unsafe extern "C" {
 fn key(vk: u16, up: bool) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 },
-        },
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } },
     }
 }
 
@@ -566,7 +580,13 @@ mod tests {
         let steps = crate::chat::paste("/hideout").unwrap().steps;
         let pressed: Vec<(u16, bool)> = steps.iter().flat_map(|step| keys(&step_inputs(step))).collect();
         let chord = |vk| [(VK_CONTROL, false), (vk, false), (vk, true), (VK_CONTROL, true)];
-        let expected: Vec<(u16, bool)> = [vec![(VK_RETURN, false), (VK_RETURN, true)], chord(VK_A).to_vec(), chord(VK_V).to_vec(), vec![(VK_RETURN, false), (VK_RETURN, true)]].concat();
+        let expected: Vec<(u16, bool)> = [
+            vec![(VK_RETURN, false), (VK_RETURN, true)],
+            chord(VK_A).to_vec(),
+            chord(VK_V).to_vec(),
+            vec![(VK_RETURN, false), (VK_RETURN, true)],
+        ]
+        .concat();
         assert_eq!(pressed, expected, "the waits press nothing");
     }
 

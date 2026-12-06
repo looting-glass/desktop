@@ -36,9 +36,7 @@ async fn try_show(summary: &str, body: &str, on_click: Option<Event>) -> Result<
     let mut hints: HashMap<&str, Variant> = HashMap::new();
     // Groups it under Looting Glass in the desktop's notification settings and history.
     hints.insert("desktop-entry", Variant::from(super::APP_ID));
-    let id: u32 = proxy
-        .call("Notify", &("Looting Glass", 0u32, super::APP_ID, summary, body, actions, hints, -1i32))
-        .await?;
+    let id: u32 = proxy.call("Notify", &("Looting Glass", 0u32, super::APP_ID, summary, body, actions, hints, -1i32)).await?;
     if let (Some(mut clicks), Some(ev)) = (clicks, on_click) {
         tokio::spawn(async move {
             let wait = async {

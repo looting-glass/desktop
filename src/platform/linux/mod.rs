@@ -21,9 +21,9 @@ mod shortcuts;
 mod tray;
 
 use super::{Copied, DesktopInfo, GameWindow, Platform, ShortcutCheck, ShortcutList};
+use crate::Event;
 use crate::config::Game;
 use crate::game_paste::Paste;
-use crate::Event;
 use anyhow::Result;
 use facts::Facts;
 use regex::Regex;
@@ -154,9 +154,11 @@ impl Platform for Linux {
             anyhow::bail!("This desktop doesn't let Looting Glass make sure the game has the focus, so it sends nothing to the game.");
         }
         let focus = selection.focus;
-        super::game_clipboard::focused_paste(move || focus.focus_game(), paste_for, |Paste { text, steps }| {
-            super::game_clipboard::with_text_on_clipboard(clipboard, text, keys.send_steps(steps))
-        })
+        super::game_clipboard::focused_paste(
+            move || focus.focus_game(),
+            paste_for,
+            |Paste { text, steps }| super::game_clipboard::with_text_on_clipboard(clipboard, text, keys.send_steps(steps)),
+        )
         .await
     }
 

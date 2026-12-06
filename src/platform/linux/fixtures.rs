@@ -9,11 +9,7 @@ pub const WLR_DATA_CONTROL: &str = "zwlr_data_control_manager_v1";
 pub const VIRTUAL_KEYBOARD: &str = "zwp_virtual_keyboard_manager_v1";
 
 pub fn facts(desktop: &str, globals: &[&str]) -> Facts {
-    Facts {
-        desktop: desktop.into(),
-        wayland_globals: globals.iter().map(|g| g.to_string()).collect(),
-        ..Facts::default()
-    }
+    Facts { desktop: desktop.into(), wayland_globals: globals.iter().map(|g| g.to_string()).collect(), ..Facts::default() }
 }
 
 /// Plasma 6, as probed on a real session (ext data-control only, no wlr).

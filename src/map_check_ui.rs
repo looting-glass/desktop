@@ -3,11 +3,11 @@
 //! stash search is built off the price check's path, since it looks through every mod's text.
 
 use crate::bridge::{q, ui};
-use crate::config::{Config, Game, MapMarks};
 use crate::check::{self, Ticket};
+use crate::config::{Config, Game, MapMarks};
 use crate::item::{self, Item};
-use crate::stash_search::{self, StashSearch};
 use crate::mapcheck::{self, MapCheck, MarkLevel, SearchView};
+use crate::stash_search::{self, StashSearch};
 use crate::trade;
 use anyhow::Result;
 use std::sync::Mutex;

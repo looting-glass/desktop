@@ -229,8 +229,8 @@ mod tests {
     #[test]
     fn a_small_gain_is_not_worth_a_second_trade() {
         // Through c gets 1% more than direct.
-        let c = convert_in(&market(&[("a", 100.0, "b", 100.0), ("a", 100.0, "c", 101.0), ("c", 100.0, "b", 100.0)]), "a", "b", 10.0)
-            .unwrap();
+        let c =
+            convert_in(&market(&[("a", 100.0, "b", 100.0), ("a", 100.0, "c", 101.0), ("c", 100.0, "b", 100.0)]), "a", "b", 10.0).unwrap();
         assert!(c.direct().is_some());
         assert_eq!(c.better(), None);
     }
@@ -256,11 +256,7 @@ mod tests {
         // A real hour in PoE 2: a few odd trades made 300 exalted → 128 Carapace Catalysts →
         // 10.4 divine, against 0.78 divine straight across. poe.ninja prices a divine at 384
         // exalted and a catalyst at 1/12 divine, so 0.43 catalysts an exalted is 14 times off.
-        let hour = market(&[
-            ("ex", 300000.0, "div", 781.0),
-            ("ex", 1236.0, "cat", 528.0),
-            ("cat", 988.0, "div", 80.0),
-        ]);
+        let hour = market(&[("ex", 300000.0, "div", 781.0), ("ex", 1236.0, "cat", 528.0), ("cat", 988.0, "div", 80.0)]);
         let prices = worth(&[("ex", 1.0 / 384.0), ("div", 1.0), ("cat", 1.0 / 12.0)]);
         let c = convert(Rates { trades: &hour, worth: &prices }, "ex", "div", 300.0).unwrap();
         assert_eq!(c.better(), None);

@@ -25,11 +25,10 @@ use std::path::{Path, PathBuf};
 /// placeholder to replace.
 pub fn bind_help(syntax: &dyn Syntax) -> BindHelp {
     BindHelp {
-        text: format!(
-            "Hyprland binds global shortcuts in {}. Add a line for each one you want, with your own keys:",
-            syntax.file_name()
-        ),
-        snippet: super::snippet(&super::shortcuts(), syntax.comment(), |def| syntax.bind(def.default_keys, &format!("{APP_ID}:{}", def.id))),
+        text: format!("Hyprland binds global shortcuts in {}. Add a line for each one you want, with your own keys:", syntax.file_name()),
+        snippet: super::snippet(&super::shortcuts(), syntax.comment(), |def| {
+            syntax.bind(def.default_keys, &format!("{APP_ID}:{}", def.id))
+        }),
         desktop_editor: false,
     }
 }
@@ -41,7 +40,8 @@ pub async fn list() -> ShortcutList {
     let cfg = Config::current();
     let shortcuts = shortcut_list::all(&cfg.chat.commands);
     let loaded = loaded_binds().await;
-    let bound_elsewhere = loaded_binds::bound_elsewhere_warning(&loaded.as_ref().map(LoadedBinds::bound_elsewhere).unwrap_or_default(), &shortcuts);
+    let bound_elsewhere =
+        loaded_binds::bound_elsewhere_warning(&loaded.as_ref().map(LoadedBinds::bound_elsewhere).unwrap_or_default(), &shortcuts);
     let Some(file) = &cfg.hyprland.file else {
         let path = file_path::suggested(syntax, &config_dir());
         let file = ShortcutFile { path: file_path::shown(&path, &home()), bound_elsewhere, ..Default::default() };

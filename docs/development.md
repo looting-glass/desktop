@@ -9,7 +9,10 @@ needs. Contributions follow the conventions in [`AGENTS.md`](../AGENTS.md).
 ```bash
 cargo build
 cargo test
+cargo fmt
 ```
+
+`cargo fmt` formats the code to `rustfmt.toml`; CI checks it.
 
 Each module's unit tests sit in its `mod tests`, on real item text from `dev/*.txt` and canned
 API replies from `src/mock.rs`. How QML components respond to clicks and typing is tested with

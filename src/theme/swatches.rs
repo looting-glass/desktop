@@ -54,11 +54,8 @@ impl fmt::Display for Swatches {
 mod tests {
     use super::*;
 
-    const SAMPLE: Swatches = Swatches {
-        background: Color::hex(0x1a1a24),
-        accent: Color::hex(0x8859a4),
-        selection_bar: Color::hex(0xb393d0),
-    };
+    const SAMPLE: Swatches =
+        Swatches { background: Color::hex(0x1a1a24), accent: Color::hex(0x8859a4), selection_bar: Color::hex(0xb393d0) };
 
     #[test]
     fn code_round_trips() {

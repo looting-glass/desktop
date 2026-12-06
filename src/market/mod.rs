@@ -168,9 +168,7 @@ fn rates<Z: chrono::TimeZone>(hour: u64, zone: &Z) -> String
 where
     Z::Offset: std::fmt::Display,
 {
-    let at = |t: u64| {
-        chrono::DateTime::from_timestamp(t as i64, 0).map(|t| t.with_timezone(zone).format("%H:%M").to_string())
-    };
+    let at = |t: u64| chrono::DateTime::from_timestamp(t as i64, 0).map(|t| t.with_timezone(zone).format("%H:%M").to_string());
     match (at(hour), at(hour + 3600)) {
         (Some(from), Some(to)) => format!("Rates: trades on GGG's Currency Exchange, {from}–{to}"),
         _ => "Rates: trades on GGG's Currency Exchange in the last hour".into(),
@@ -217,13 +215,7 @@ fn checked_step(from: &str, to: &str, amount: f64, offers: PairOffers) -> (Check
     match offers {
         PairOffers::Best { offer, url } => {
             let got = amount / offer.unit;
-            let text = format!(
-                "{} {from} → {} {to} ({}, stock {})",
-                number::short(amount),
-                number::short(got),
-                offer.ratio,
-                offer.stock
-            );
+            let text = format!("{} {from} → {} {to} ({}, stock {})", number::short(amount), number::short(got), offer.ratio, offer.stock);
             (CheckedStep { text, url }, Some(got))
         }
         PairOffers::NoOffers { url } => (CheckedStep { text: format!("{from} → {to}: nobody offers this right now"), url }, None),
@@ -306,10 +298,10 @@ mod tests {
         let checked = block(check(&scope(Game::Poe1), &route)).unwrap();
         // The mock's cheapest offer is 14 of what you pay for 1, on every pair.
         let texts: Vec<_> = checked.iter().map(|s| s.text.as_str()).collect();
-        assert_eq!(texts, [
-            "280 Exalted Orb → 20.0 Chaos Orb (70 chaos for 5, stock 40)",
-            "20.0 Chaos Orb → 1.43 Divine Orb (70 chaos for 5, stock 40)"
-        ]);
+        assert_eq!(
+            texts,
+            ["280 Exalted Orb → 20.0 Chaos Orb (70 chaos for 5, stock 40)", "20.0 Chaos Orb → 1.43 Divine Orb (70 chaos for 5, stock 40)"]
+        );
     }
 
     #[test]

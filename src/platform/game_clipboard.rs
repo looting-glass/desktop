@@ -158,10 +158,14 @@ mod tests {
     #[test]
     fn a_paste_goes_to_the_game_in_front() {
         let sent = std::cell::RefCell::new(None);
-        let done = run(focused_paste(focus_answering(vec![true, true]), |_| async { Ok(hideout()) }, |paste| async {
-            *sent.borrow_mut() = Some(paste.text);
-            Ok(())
-        }));
+        let done = run(focused_paste(
+            focus_answering(vec![true, true]),
+            |_| async { Ok(hideout()) },
+            |paste| async {
+                *sent.borrow_mut() = Some(paste.text);
+                Ok(())
+            },
+        ));
         assert!(done.is_ok());
         assert_eq!(sent.into_inner().as_deref(), Some("/hideout"), "the paste worked out for the game's window");
     }
@@ -187,10 +191,14 @@ mod tests {
     #[test]
     fn nothing_is_sent_when_the_player_switched_windows_meanwhile() {
         let sent = std::cell::Cell::new(false);
-        let done = run(focused_paste(focus_answering(vec![true, false]), |_| async { Ok(hideout()) }, |_| async {
-            sent.set(true);
-            Ok(())
-        }));
+        let done = run(focused_paste(
+            focus_answering(vec![true, false]),
+            |_| async { Ok(hideout()) },
+            |_| async {
+                sent.set(true);
+                Ok(())
+            },
+        ));
         assert_eq!(done.unwrap_err().to_string(), "The game isn't in front any more, so nothing was sent to it.");
         assert!(!sent.get(), "the keys would have gone to another window");
     }
@@ -245,9 +253,11 @@ mod tests {
         static BOARD: Board = Board::empty();
         BOARD.set(Some("my build notes"));
         let paste = |line: &'static str| {
-            focused_paste(focus_answering(vec![true, true]), move |_| async move { crate::chat::paste(line) }, move |Paste { text, .. }| {
-                with_text_on_clipboard(&BOARD, text, paste_expecting(&BOARD, line))
-            })
+            focused_paste(
+                focus_answering(vec![true, true]),
+                move |_| async move { crate::chat::paste(line) },
+                move |Paste { text, .. }| with_text_on_clipboard(&BOARD, text, paste_expecting(&BOARD, line)),
+            )
         };
         let (first, second) = run(async { futures_util::join!(paste("/hideout"), paste("/exit")) });
         first.unwrap();

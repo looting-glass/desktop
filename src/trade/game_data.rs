@@ -1,8 +1,8 @@
 //! The trade site's static data for one game (`/data/stats` and `/data/items`), fetched once per
 //! run: which trade stats an item's mods are, and the base types item names are made of.
 
-use serde::de::{DeserializeOwned, Deserializer, IgnoredAny};
 use serde::Deserialize;
+use serde::de::{DeserializeOwned, Deserializer, IgnoredAny};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -128,12 +128,8 @@ impl GameData {
     /// The texts of every mod an item can show as its own (the explicit and implicit stat
     /// groups), sorted, each once.
     pub fn own_mod_texts(&self) -> Vec<String> {
-        let mut texts: Vec<String> = self
-            .stats
-            .keys()
-            .filter(|(group, _)| group == "explicit" || group == "implicit")
-            .map(|(_, text)| text.clone())
-            .collect();
+        let mut texts: Vec<String> =
+            self.stats.keys().filter(|(group, _)| group == "explicit" || group == "implicit").map(|(_, text)| text.clone()).collect();
         texts.sort();
         texts.dedup();
         texts
@@ -161,16 +157,21 @@ mod tests {
     #[test]
     fn stats_are_found_by_group_and_text_and_say_whether_theyre_local() {
         let data = GameData::from_replies(
-            json(r##"{"result": [{"id": "explicit", "label": "Explicit", "entries": [
+            json(
+                r##"{"result": [{"id": "explicit", "label": "Explicit", "entries": [
                 {"id": "explicit.stat_1", "text": "# to Armour", "type": "explicit"},
                 {"id": "explicit.stat_2", "text": "# to Armour (Local)", "type": "explicit"},
                 {"id": "explicit.stat_3", "type": "explicit"},
                 {"id": 4, "text": "# to Evasion"},
                 "not an entry"
-            ]}, {"id": null, "entries": null}, 7]}"##),
+            ]}, {"id": null, "entries": null}, 7]}"##,
+            ),
             json(r#"{"result": []}"#),
         );
-        assert_eq!(data.stats("explicit", "# to Armour"), Some(&[("explicit.stat_1".to_string(), false), ("explicit.stat_2".to_string(), true)][..]));
+        assert_eq!(
+            data.stats("explicit", "# to Armour"),
+            Some(&[("explicit.stat_1".to_string(), false), ("explicit.stat_2".to_string(), true)][..])
+        );
         assert_eq!(data.stats("implicit", "# to Armour"), None);
         assert!(data.knows("explicit.stat_2"));
         assert!(!data.knows("explicit.stat_3"), "no text to find it by");

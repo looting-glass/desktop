@@ -209,9 +209,9 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::Linux as Desktop;
 
+mod game_clipboard;
 #[cfg(any(windows, test))]
 mod hotkey;
-mod game_clipboard;
 pub use game_clipboard::clipboard_turn;
 
 #[cfg(windows)]

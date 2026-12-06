@@ -21,7 +21,9 @@ const COLD: (&str, f64) = ("#% to Cold Resistance", 1.0);
 const LIGHTNING: (&str, f64) = ("#% to Lightning Resistance", 1.0);
 const CHAOS: (&str, f64) = ("#% to Chaos Resistance", 1.0);
 const ELEMENTAL: &[(&str, f64)] = &[
-    FIRE, COLD, LIGHTNING,
+    FIRE,
+    COLD,
+    LIGHTNING,
     ("#% to Fire and Cold Resistances", 2.0),
     ("#% to Fire and Lightning Resistances", 2.0),
     ("#% to Cold and Lightning Resistances", 2.0),
@@ -31,7 +33,10 @@ const ELEMENTAL: &[(&str, f64)] = &[
     ("#% to Lightning and Chaos Resistances", 1.0),
 ];
 const ALL_RES: &[(&str, f64)] = &[
-    FIRE, COLD, LIGHTNING, CHAOS,
+    FIRE,
+    COLD,
+    LIGHTNING,
+    CHAOS,
     ("#% to Fire and Cold Resistances", 2.0),
     ("#% to Fire and Lightning Resistances", 2.0),
     ("#% to Cold and Lightning Resistances", 2.0),
@@ -40,16 +45,18 @@ const ALL_RES: &[(&str, f64)] = &[
     ("#% to Cold and Chaos Resistances", 2.0),
     ("#% to Lightning and Chaos Resistances", 2.0),
 ];
-const STR: &[(&str, f64)] = &[
-    ("# to Strength", 1.0), ("# to Strength and Dexterity", 1.0), ("# to Strength and Intelligence", 1.0),
-    ("# to all Attributes", 1.0),
-];
+const STR: &[(&str, f64)] =
+    &[("# to Strength", 1.0), ("# to Strength and Dexterity", 1.0), ("# to Strength and Intelligence", 1.0), ("# to all Attributes", 1.0)];
 const DEX: &[(&str, f64)] = &[
-    ("# to Dexterity", 1.0), ("# to Strength and Dexterity", 1.0), ("# to Dexterity and Intelligence", 1.0),
+    ("# to Dexterity", 1.0),
+    ("# to Strength and Dexterity", 1.0),
+    ("# to Dexterity and Intelligence", 1.0),
     ("# to all Attributes", 1.0),
 ];
 const INT: &[(&str, f64)] = &[
-    ("# to Intelligence", 1.0), ("# to Strength and Intelligence", 1.0), ("# to Dexterity and Intelligence", 1.0),
+    ("# to Intelligence", 1.0),
+    ("# to Strength and Intelligence", 1.0),
+    ("# to Dexterity and Intelligence", 1.0),
     ("# to all Attributes", 1.0),
 ];
 
@@ -70,14 +77,30 @@ const SHARED: &[Pseudo] = &[
 
 /// PoE 1: the trade site adds half a point of life per Strength and of mana per Intelligence.
 const POE1: &[Pseudo] = &[
-    pseudo!("pseudo_total_life", "+# total maximum Life", &[
-        ("# to maximum Life", 1.0), ("# to Strength", 0.5), ("# to Strength and Dexterity", 0.5),
-        ("# to Strength and Intelligence", 0.5), ("# to all Attributes", 0.5),
-    ], true),
-    pseudo!("pseudo_total_mana", "+# total maximum Mana", &[
-        ("# to maximum Mana", 1.0), ("# to Intelligence", 0.5), ("# to Dexterity and Intelligence", 0.5),
-        ("# to Strength and Intelligence", 0.5), ("# to all Attributes", 0.5),
-    ], true),
+    pseudo!(
+        "pseudo_total_life",
+        "+# total maximum Life",
+        &[
+            ("# to maximum Life", 1.0),
+            ("# to Strength", 0.5),
+            ("# to Strength and Dexterity", 0.5),
+            ("# to Strength and Intelligence", 0.5),
+            ("# to all Attributes", 0.5),
+        ],
+        true
+    ),
+    pseudo!(
+        "pseudo_total_mana",
+        "+# total maximum Mana",
+        &[
+            ("# to maximum Mana", 1.0),
+            ("# to Intelligence", 0.5),
+            ("# to Dexterity and Intelligence", 0.5),
+            ("# to Strength and Intelligence", 0.5),
+            ("# to all Attributes", 0.5),
+        ],
+        true
+    ),
 ];
 
 /// PoE 2: flat life and mana only (attributes are left out, so the total is a safe lower bound),
@@ -85,11 +108,20 @@ const POE1: &[Pseudo] = &[
 const POE2: &[Pseudo] = &[
     pseudo!("pseudo_total_life", "+# total maximum Life", &[("# to maximum Life", 1.0)], true),
     pseudo!("pseudo_total_mana", "+# total maximum Mana", &[("# to maximum Mana", 1.0)], true),
-    pseudo!("pseudo_total_attributes", "+# total to Attributes", &[
-        ("# to Strength", 1.0), ("# to Dexterity", 1.0), ("# to Intelligence", 1.0),
-        ("# to Strength and Dexterity", 2.0), ("# to Strength and Intelligence", 2.0),
-        ("# to Dexterity and Intelligence", 2.0), ("# to all Attributes", 3.0),
-    ], false),
+    pseudo!(
+        "pseudo_total_attributes",
+        "+# total to Attributes",
+        &[
+            ("# to Strength", 1.0),
+            ("# to Dexterity", 1.0),
+            ("# to Intelligence", 1.0),
+            ("# to Strength and Dexterity", 2.0),
+            ("# to Strength and Intelligence", 2.0),
+            ("# to Dexterity and Intelligence", 2.0),
+            ("# to all Attributes", 3.0),
+        ],
+        false
+    ),
 ];
 
 /// The pseudo stats a game's trade site offers, most useful first.
@@ -170,9 +202,7 @@ mod tests {
     use crate::item::parse;
 
     fn item(mods: &str) -> Vec<Mod> {
-        parse(&format!("Item Class: Rings\nRarity: Rare\nX\nRuby Ring\n--------\nItem Level: 80\n--------\n{mods}"))
-            .unwrap()
-            .mods
+        parse(&format!("Item Class: Rings\nRarity: Rare\nX\nRuby Ring\n--------\nItem Level: 80\n--------\n{mods}")).unwrap().mods
     }
 
     fn summary(game: Game, mods: &str) -> Vec<(&'static str, f64)> {
@@ -184,46 +214,58 @@ mod tests {
 
     #[test]
     fn poe1_totals() {
-        assert_eq!(summary(Game::Poe1, RING), vec![
-            ("pseudo.pseudo_total_elemental_resistance", 105.0),
-            ("pseudo.pseudo_total_life", 70.0),
-            ("pseudo.pseudo_total_resistance", 117.0),
-        ]);
+        assert_eq!(
+            summary(Game::Poe1, RING),
+            vec![
+                ("pseudo.pseudo_total_elemental_resistance", 105.0),
+                ("pseudo.pseudo_total_life", 70.0),
+                ("pseudo.pseudo_total_resistance", 117.0),
+            ]
+        );
     }
 
     #[test]
     fn poe2_totals_use_poe2_rules() {
         // Same mods: no life from Strength, and the attributes total only PoE 2 has.
         let poe2 = summary(Game::Poe2, &RING.replace("+20 to Strength", "+20 to Strength\n+15 to Dexterity"));
-        assert_eq!(poe2, vec![
-            ("pseudo.pseudo_total_elemental_resistance", 105.0),
-            ("pseudo.pseudo_total_life", 60.0),
-            ("pseudo.pseudo_total_attributes", 35.0),
-            ("pseudo.pseudo_total_resistance", 117.0),
-        ]);
+        assert_eq!(
+            poe2,
+            vec![
+                ("pseudo.pseudo_total_elemental_resistance", 105.0),
+                ("pseudo.pseudo_total_life", 60.0),
+                ("pseudo.pseudo_total_attributes", 35.0),
+                ("pseudo.pseudo_total_resistance", 117.0),
+            ]
+        );
         assert!(table(Game::Poe1).all(|p| p.id != "pseudo.pseudo_total_attributes"));
     }
 
     #[test]
     fn hybrid_mods_count_once_per_element() {
         let mods = "+15% to all Elemental Resistances\n+20% to Fire and Chaos Resistances\n+18 to all Attributes\n";
-        assert_eq!(summary(Game::Poe1, mods), vec![
-            ("pseudo.pseudo_total_elemental_resistance", 65.0),
-            ("pseudo.pseudo_total_life", 9.0),
-            ("pseudo.pseudo_total_mana", 9.0),
-            ("pseudo.pseudo_total_resistance", 85.0),
-            ("pseudo.pseudo_total_strength", 18.0),
-            ("pseudo.pseudo_total_dexterity", 18.0),
-            ("pseudo.pseudo_total_intelligence", 18.0),
-        ]);
-        assert_eq!(summary(Game::Poe2, mods), vec![
-            ("pseudo.pseudo_total_elemental_resistance", 65.0),
-            ("pseudo.pseudo_total_attributes", 54.0),
-            ("pseudo.pseudo_total_resistance", 85.0),
-            ("pseudo.pseudo_total_strength", 18.0),
-            ("pseudo.pseudo_total_dexterity", 18.0),
-            ("pseudo.pseudo_total_intelligence", 18.0),
-        ]);
+        assert_eq!(
+            summary(Game::Poe1, mods),
+            vec![
+                ("pseudo.pseudo_total_elemental_resistance", 65.0),
+                ("pseudo.pseudo_total_life", 9.0),
+                ("pseudo.pseudo_total_mana", 9.0),
+                ("pseudo.pseudo_total_resistance", 85.0),
+                ("pseudo.pseudo_total_strength", 18.0),
+                ("pseudo.pseudo_total_dexterity", 18.0),
+                ("pseudo.pseudo_total_intelligence", 18.0),
+            ]
+        );
+        assert_eq!(
+            summary(Game::Poe2, mods),
+            vec![
+                ("pseudo.pseudo_total_elemental_resistance", 65.0),
+                ("pseudo.pseudo_total_attributes", 54.0),
+                ("pseudo.pseudo_total_resistance", 85.0),
+                ("pseudo.pseudo_total_strength", 18.0),
+                ("pseudo.pseudo_total_dexterity", 18.0),
+                ("pseudo.pseudo_total_intelligence", 18.0),
+            ]
+        );
     }
 
     #[test]

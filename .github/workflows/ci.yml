@@ -42,6 +42,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ci
+      # Formatting is the same on every platform, so only this job checks it (rustfmt.toml).
+      - name: Check formatting
+        run: cargo fmt --check
       # Compiles the app and its tests in one go (a separate cargo build would compile twice).
       - name: Test
         run: cargo test --locked
