@@ -169,7 +169,7 @@ Window {
                     onSettingsClicked: Backend.openSettingsWindow()
                     onPinToggled: pinned => {
                         Backend.pinned = pinned
-                        Backend.saveOverlaySize()
+                        Backend.saveOverlay()
                     }
                     onCloseClicked: Backend.hideOverlay()
                 }
