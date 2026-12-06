@@ -26,19 +26,22 @@ Item {
         function init() {
             failOnWarning(Warnings.unexpected)
         }
-        function cleanup() { Backend.overlayVisible = false }
+        function cleanup() {
+            Backend.overlayVisible = false
+            Listings.clear()
+        }
 
         function test_a_result_shows() {
             Backend.overlayVisible = true
             Backend.overlayState = "loading"
             Backend.spec = spec
             Backend.title = "Havoc Stride — Slink Boots"
-            Backend.listings = JSON.stringify([{ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false }])
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
             Backend.message = "Matched: 1"
             Backend.overlayState = "result"
             waitForRendering(overlay.contentItem)
             verify(overlay.visible)
-            compare(overlay.rows.length, 1)
+            compare(Listings.count, 1)
             verify(overlay.hasSpec)
             verify(overlay.cardRect.height > 0, "the card has its height")
         }

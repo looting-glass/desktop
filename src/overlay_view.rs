@@ -59,7 +59,6 @@ pub struct OverlayJson {
     pub spec: String,
     pub map_info: String,
     pub exchange: String,
-    pub listings: String,
 }
 
 impl OverlayView {
@@ -112,7 +111,6 @@ impl OverlayView {
             spec: json_or_empty(self.spec.as_ref()),
             map_info: json_or_empty(self.map_info.as_ref()),
             exchange: json_or_empty(self.exchange.as_ref()),
-            listings: json_or_empty(Some(&self.listings)),
         }
     }
 }
@@ -250,9 +248,10 @@ mod tests {
     }
 
     #[test]
-    fn the_overlay_reads_nothing_as_empty_and_no_listings_as_an_empty_list() {
-        let json = OverlayView::default().json();
-        assert_eq!(json, OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new(), listings: "[]".into() });
+    fn the_overlay_reads_nothing_as_empty_and_shows_no_listings() {
+        let view = OverlayView::default();
+        assert_eq!(view.json(), OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new() });
+        assert_eq!(view.listings, []);
     }
 
     #[test]
@@ -260,7 +259,7 @@ mod tests {
         let mut view = checked();
         view.map_info = Some(MapCheck::new(&parse(include_str!("../dev/map.txt")).unwrap(), &MapMarks::default(), None));
         let json = view.json();
-        assert_eq!(json.listings, r#"[{"price":"12 chaos","seller":"Seller","age":"3h","ilvl":81,"corrupted":false,"stale":false}]"#);
+        assert_eq!(view.listings, [listing()]);
         assert_eq!(
             json.exchange,
             r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#

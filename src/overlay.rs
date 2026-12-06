@@ -5,7 +5,9 @@
 
 use crate::bridge::{q, qobject::Backend, ui};
 use crate::check::Ticket;
+use crate::listings_model;
 use crate::overlay_view::OverlayView;
+use crate::trade::Listing;
 use std::pin::Pin;
 use std::sync::{LazyLock, Mutex};
 
@@ -45,8 +47,14 @@ pub fn shown_check() -> Option<Ticket> {
     SHOWN.lock().unwrap().check
 }
 
+/// The listings the overlay shows.
+pub fn shown_listings() -> Vec<Listing> {
+    SHOWN.lock().unwrap().listings.clone()
+}
+
 fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
     let mut view = SHOWN.lock().unwrap();
+    let listings_before = view.listings.clone();
     change(&mut view);
     b.as_mut().set_message(q(&view.message));
     b.as_mut().set_title(q(&view.title));
@@ -58,7 +66,11 @@ fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
     b.as_mut().set_ninja(q(&view.ninja));
     b.as_mut().set_ninja_detail(q(&view.ninja_detail));
     b.as_mut().set_exchange(q(json.exchange));
-    b.as_mut().set_listings(q(json.listings));
+    // Queued, so the table's model hears of the listings one Qt event after these fields. Both
+    // land before the next frame is drawn, which is soon enough.
+    if view.listings != listings_before {
+        listings_model::replace(view.listings.clone());
+    }
     b.as_mut().set_trade_url(q(&view.trade_url));
     b.as_mut().set_suggestion(q(&view.suggestion));
     b.as_mut().set_price_note(q(&view.price_note));
