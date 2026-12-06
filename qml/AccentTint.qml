@@ -1,4 +1,5 @@
 import QtQuick
+import "colors.js" as Colors
 
 // The app's one "selected / enabled" look: a subtle tint of the accent with a solid bar on the
 // left. Used for checked filter rows and the selected settings page, so state reads the same
@@ -10,7 +11,7 @@ Rectangle {
     property bool hovered: false
 
     radius: 4
-    color: Qt.rgba(accent.r, accent.g, accent.b, active ? 0.12 : hovered ? 0.06 : 0)
+    color: Colors.fade(accent, active ? 0.12 : hovered ? 0.06 : 0)
 
     Rectangle {
         visible: parent.active

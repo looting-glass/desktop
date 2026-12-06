@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "colors.js" as Colors
 
 // A colour setting on Settings → Appearance: a pill tinted with the colour itself, holding a dot
 // of it, its name, its hex code to type into, and a pencil that opens the colour picker.
@@ -20,10 +21,10 @@ Rectangle {
     implicitWidth: 220
     implicitHeight: 32
     radius: height / 2
-    color: Qt.tint(palette.base, Qt.rgba(value.r, value.g, value.b, 0.22))
+    color: Qt.tint(palette.base, Colors.fade(value, 0.22))
     // Leans towards the text colour so the pill keeps an edge when the colour is close to the
     // background behind it (the Background colour, typically).
-    border.color: Qt.tint(value, Qt.rgba(ink.r, ink.g, ink.b, hex.activeFocus ? 0.1 : 0.3))
+    border.color: Qt.tint(value, Colors.fade(ink, hex.activeFocus ? 0.1 : 0.3))
     border.width: hex.activeFocus ? 2 : 1
 
     RowLayout {
@@ -36,7 +37,7 @@ Rectangle {
             implicitHeight: 22
             radius: 11
             color: field.value
-            border.color: Qt.rgba(field.ink.r, field.ink.g, field.ink.b, 0.25)
+            border.color: Colors.fade(field.ink, 0.25)
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
@@ -74,7 +75,7 @@ Rectangle {
             onClicked: field.pick()
             background: Rectangle {
                 radius: width / 2
-                color: Qt.rgba(field.ink.r, field.ink.g, field.ink.b, pencil.pressed ? 0.22 : pencil.hovered ? 0.12 : 0)
+                color: Colors.fade(field.ink, pencil.pressed ? 0.22 : pencil.hovered ? 0.12 : 0)
             }
             contentItem: Item {
                 IconImage {

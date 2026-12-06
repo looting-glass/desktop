@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import dev.lootingglass
+import "colors.js" as Colors
 
 // CheckBox that looks like KDE's Breeze checkbox everywhere. Under Fusion its indicator is
 // replaced (Fusion's sinks into dark backgrounds, and on Windows turns into a navy square): a
@@ -21,7 +22,7 @@ CheckBox {
             radius: 3
             readonly property color ink: control.palette.text
             color: control.palette.base
-            border.color: Qt.rgba(ink.r, ink.g, ink.b, control.checked || control.hovered ? 0.7 : 0.45)
+            border.color: Colors.fade(ink, control.checked || control.hovered ? 0.7 : 0.45)
 
             IconImage {
                 anchors.centerIn: parent

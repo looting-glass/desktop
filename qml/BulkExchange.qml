@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "colors.js" as Colors
 
 // The trade site's bulk exchange for a stackable item: the cheapest offers right now, and a link
 // to see them all. Hidden while there are none.
@@ -18,7 +19,7 @@ Control {
     background: Rectangle {
         radius: 6
         color: "transparent"
-        border.color: Qt.rgba(box.palette.windowText.r, box.palette.windowText.g, box.palette.windowText.b, 0.25)
+        border.color: Colors.fade(box.palette.windowText, 0.25)
     }
     contentItem: ColumnLayout {
         spacing: 2

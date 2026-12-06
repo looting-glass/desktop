@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "colors.js" as Colors
 
 // The overlay's last line: a warning when the trade site's rate limit is close, and the version,
 // which makes "which version is this?" answerable from any screenshot, with a newer release
@@ -23,7 +24,7 @@ RowLayout {
     Rectangle {
         visible: footer.rateWarning !== ""
         radius: height / 2
-        color: Qt.rgba(footer.appTheme.caution.r, footer.appTheme.caution.g, footer.appTheme.caution.b, 0.18)
+        color: Colors.fade(footer.appTheme.caution, 0.18)
         border.color: footer.appTheme.caution
         implicitHeight: warnRow.implicitHeight + 4
         implicitWidth: warnRow.implicitWidth + 16

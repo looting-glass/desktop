@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "colors.js" as Colors
 
 // poe.ninja's price for a stackable item, and how it has moved over the last week. Hidden while
 // there's none.
@@ -19,7 +20,7 @@ Control {
     bottomPadding: 6
     background: Rectangle {
         radius: 6
-        color: Qt.rgba(box.palette.highlight.r, box.palette.highlight.g, box.palette.highlight.b, 0.18)
+        color: Colors.fade(box.palette.highlight, 0.18)
         border.color: box.palette.highlight
     }
     contentItem: ColumnLayout {
