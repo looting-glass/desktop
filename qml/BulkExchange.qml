@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // The trade site's bulk exchange for a stackable item: the cheapest offers right now, and a link
 // to see them all. Hidden while there are none.
@@ -23,12 +24,12 @@ Control {
     contentItem: ColumnLayout {
         spacing: 2
         RowLayout {
-            Label { text: "Bulk exchange"; font.pointSize: 8; font.bold: true; color: box.appTheme.secondaryText; Layout.fillWidth: true }
+            Label { text: "Bulk exchange"; font.pointSize: TextScale.points(8); font.bold: true; color: box.appTheme.secondaryText; Layout.fillWidth: true }
             LinkButton { appTheme: box.appTheme; label: "Exchange"; url: box.exchange ? box.exchange.url : "" }
         }
         Label {
             text: box.exchange ? box.exchange.best + " each" : ""
-            font.pointSize: 12
+            font.pointSize: TextScale.points(12)
             font.bold: true
             elide: Text.ElideRight
             Layout.fillWidth: true

@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
 import "json.js" as Json
+import "textScale.js" as TextScale
 
 Window {
     id: win
@@ -189,7 +190,7 @@ Window {
                 Label {
                     visible: Backend.overlayState !== "error"
                     text: Backend.title
-                    font.pointSize: 11
+                    font.pointSize: TextScale.points(11)
                     font.bold: true
                     color: pal.highlight
                     elide: Text.ElideRight

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // One search filter in the overlay's list: its stat, tag, tier and roll range, and the min and
 // max to search for. Clicking the row switches the filter on or off; typing a bound reports it
@@ -30,7 +31,7 @@ ToggleRow {
     component BoundField: TextField {
         required property string bound
         objectName: bound + "Field"
-        Layout.preferredWidth: 54
+        Layout.preferredWidth: TextScale.pixels(54)
         placeholderText: bound
         // Keep the column aligned, but show nothing for yes/no filters.
         opacity: row.valued ? 1 : 0
@@ -65,7 +66,7 @@ ToggleRow {
                 spacing: 0
                 Label {
                     text: row.filter.tag
-                    font.pointSize: 7
+                    font.pointSize: TextScale.points(7)
                     font.capitalization: Font.AllUppercase
                     color: row.faintText
                 }
@@ -73,14 +74,14 @@ ToggleRow {
                 Label {
                     visible: row.filter.tier != null
                     text: " · T" + row.filter.tier
-                    font.pointSize: 7
+                    font.pointSize: TextScale.points(7)
                     font.bold: row.filter.tier === 1
                     color: row.filter.tier === 1 ? row.accent : row.faintText
                 }
                 Label {
                     visible: row.filter.range != null
                     text: " · " + row.filter.range
-                    font.pointSize: 7
+                    font.pointSize: TextScale.points(7)
                     color: row.faintText
                 }
             }
