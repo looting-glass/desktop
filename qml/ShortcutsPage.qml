@@ -9,6 +9,9 @@ import "textScale.js" as TextScale
 // saves both.
 ColumnLayout {
     id: page
+    // In the Settings sidebar.
+    readonly property string title: "Shortcuts"
+    readonly property string navIcon: "nav-shortcuts"
     // The window's AppTheme, for the faded and signal colours and the icon set.
     required property var appTheme
     required property ShortcutEdits edits

@@ -23,8 +23,11 @@ QtObject {
     // The latest cursor position, which may be past the monitor's edges.
     property point cursor
 
-    // The window's monitor, with its place among the others (window.screen has no virtualX).
+    // The window's monitor, with its place among the others (window.screen has no virtualX). The
+    // first one while the window's isn't listed, as when a monitor is being unplugged, so a drag
+    // then still works on that one rather than throwing.
     readonly property var monitor: Qt.application.screens.find(s => s.name === window.screen.name)
+                                   ?? Qt.application.screens[0]
 
     function begin(dragged, mouse) {
         area = dragged
