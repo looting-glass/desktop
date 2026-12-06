@@ -38,6 +38,8 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         game,
         league: cfg.league().to_string(),
         online: cfg.trade.status != ListingStatus::Any,
+        // Only PoE 2's trade site has instant buyout; elsewhere it searches online sellers.
+        securable: game == Game::Poe2 && cfg.trade.status == ListingStatus::Securable,
         name: (item.rarity == Rarity::Unique).then(|| item.name.clone()).flatten(),
         // A map's base is only its tier, which the map tier filter covers.
         base: if item.map.is_some() { None } else { resolve_base(item, data) },

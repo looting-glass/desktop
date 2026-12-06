@@ -108,6 +108,11 @@ pub struct Spec {
     pub game: Game,
     pub league: String,
     pub online: bool,
+    /// PoE 2: while `online`, only instant buyouts (Settings' "securable"). The overlay's Sellers
+    /// toggle switches `online` alone, so turning it back on asks for instant buyouts again. Off in
+    /// a spec without it.
+    #[serde(default)]
+    pub securable: bool,
     pub name: Option<String>,
     pub base: Option<String>,
     pub use_base: bool,
@@ -272,7 +277,11 @@ fn range(f: &Filter) -> Value {
 }
 
 fn build_query(spec: &Spec) -> Value {
-    let status = if spec.online { "online" } else { "any" };
+    let status = match (spec.online, spec.securable) {
+        (false, _) => "any",
+        (true, true) => "securable",
+        (true, false) => "online",
+    };
     let mut q = json!({ "status": { "option": status } });
     if let Some(n) = &spec.name {
         q["name"] = json!(n);
@@ -367,6 +376,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
 mod tests {
     //! Run against `mock.rs` (always on in tests): no network, deterministic data.
     use super::*;
+    use crate::config::ListingStatus;
     use crate::item::parse;
 
     #[test]
@@ -732,5 +742,30 @@ mod tests {
     fn leagues_are_filtered_by_realm() {
         let poe2 = block(leagues(Game::Poe2, "test")).unwrap();
         assert_eq!(poe2, vec!["Standard", "Mock League"]);
+    }
+
+    #[test]
+    fn a_poe2_search_asks_for_instant_buyout_when_settings_do() {
+        let status = |game: Game, sample: &str, listing: ListingStatus, online: bool| {
+            let mut c = cfg(game);
+            c.trade.status = listing;
+            let mut spec = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
+            spec.online = online;
+            build_query(&spec)["query"]["status"]["option"].as_str().unwrap().to_string()
+        };
+        let poe2 = include_str!("../../dev/sceptre-poe2.txt");
+        assert_eq!(status(Game::Poe2, poe2, ListingStatus::Securable, true), "securable");
+        assert_eq!(status(Game::Poe2, poe2, ListingStatus::Securable, false), "any", "the overlay's Sellers: any");
+        assert_eq!(status(Game::Poe2, poe2, ListingStatus::Online, true), "online");
+        let poe1 = include_str!("../../dev/unique.txt");
+        assert_eq!(status(Game::Poe1, poe1, ListingStatus::Securable, true), "online", "PoE 1's trade site has no instant buyout");
+    }
+
+    #[test]
+    fn a_spec_from_before_instant_buyout_still_searches_online() {
+        let mut json = serde_json::to_value(spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2)).unwrap();
+        json.as_object_mut().unwrap().remove("securable");
+        let spec: Spec = serde_json::from_value(json).unwrap();
+        assert_eq!(build_query(&spec)["query"]["status"]["option"], "online");
     }
 }
