@@ -4,7 +4,7 @@
 // yet" and gives `fallback` quietly. Text that doesn't parse is a bug on the Rust side: it's logged,
 // naming `what`, and gives `fallback` too, so one bad value leaves the rest of the window working.
 //
-//     readonly property var rows: Json.parse(Backend.listings, [], "listings")
+//     readonly property var exchange: Json.parse(Backend.exchange, null, "bulk exchange")
 function parse(text, fallback, what) {
     if (!text)
         return fallback
