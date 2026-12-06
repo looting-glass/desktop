@@ -57,6 +57,7 @@ use cxx_qt::{CxxQtThread, Threading};
 use std::pin::Pin;
 use std::sync::{Mutex, OnceLock};
 
+/// The model's state: the listings it shows, and their number for QML's `count`.
 #[derive(Default)]
 pub struct ListingsRust {
     count: i32,

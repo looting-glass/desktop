@@ -40,7 +40,12 @@ impl From<RoleValue<'_>> for QVariant {
 macro_rules! list_model {
     ($model:ty, $rows:ident: $row:ty, roles: $role:ty) => {
         impl $model {
-            pub fn row_count(&self, _parent: &cxx_qt_lib::QModelIndex) -> i32 {
+            /// The rows under `parent`: all of them under the root, none under a row, as a list
+            /// has no children.
+            pub fn row_count(&self, parent: &cxx_qt_lib::QModelIndex) -> i32 {
+                if parent.is_valid() {
+                    return 0;
+                }
                 i32::try_from(self.$rows.len()).unwrap_or(i32::MAX)
             }
 
@@ -48,13 +53,17 @@ macro_rules! list_model {
             /// isn't the model's own.
             pub fn data(&self, index: &cxx_qt_lib::QModelIndex, role: i32) -> cxx_qt_lib::QVariant {
                 let row = usize::try_from(index.row()).ok().and_then(|row| self.$rows.get(row));
-                let role = usize::try_from(role - $crate::list_model::FIRST_ROLE_ID).ok().and_then(|role| <$role>::ALL.get(role));
+                let role = role
+                    .checked_sub($crate::list_model::FIRST_ROLE_ID)
+                    .and_then(|role| usize::try_from(role).ok())
+                    .and_then(|role| <$role>::ALL.get(role));
                 match (row, role) {
                     (Some(row), Some(role)) => role.value(row).into(),
                     _ => cxx_qt_lib::QVariant::default(),
                 }
             }
 
+            /// The roles' ids and the names QML binds to.
             pub fn role_names(&self) -> cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray> {
                 let mut names = cxx_qt_lib::QHash::default();
                 for (id, role) in ($crate::list_model::FIRST_ROLE_ID..).zip(<$role>::ALL) {
