@@ -138,8 +138,10 @@ changed code meets these; existing code is brought up to them when you touch it.
   Keep blocking work (file I/O, process waits, heavy parsing) off the async runtime and the Qt
   thread (`spawn_blocking`). Memory held on the Qt side (QML objects, the style's caches) is
   invisible to Rust and its tests, so measure it (*Verifying changes*).
-- **Stable Rust only**: no nightly features, `unsafe` only for platform FFI (the Windows API),
-  each block with a `// SAFETY:` comment saying why it's sound. New dependencies only when they
+- **Stable Rust only**: no nightly features, `unsafe` only for platform FFI (the Windows API) and
+  the list models' row notifications, which stay in one file of safe wrappers
+  (`docs/adr/0002-unsafe-only-in-the-list-model-glue.md`), each block with a `// SAFETY:` comment
+  saying why it's sound. New dependencies only when they
   save real work, and well maintained.
 - **Clean builds.** No new `cargo clippy` warnings and no compiler warnings; `cargo fmt` leaves
   nothing to change; `cargo test` passes.
@@ -190,3 +192,22 @@ waiting for the daily pickup.
 
 Desktop screenshots taken while debugging are cropped to the app window and deleted after use:
 the desktop can show private chats.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues, in the open milestone; large work is a parent issue with
+a sub-issue per slice. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root for the project's terms, `docs/adr/` for the decisions
+that shape the code. See `docs/agents/domain.md`.
+
+### Building from an issue
+
+`/implement #<n>` on a fresh branch builds a ticket test-first (`/tdd`) at the seams the ticket
+lists, then reviews it (`/code-review`). The seams in a ticket are agreed already: a test at any
+other seam needs the maintainer's yes first. Everything in *Code quality* and *Verifying changes*
+still applies; the ticket says which of the slower checks (memory, screenshots) it needs.

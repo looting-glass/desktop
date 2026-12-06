@@ -1,0 +1,130 @@
+# Looting Glass
+
+A price checker that sits beside Path of Exile 1 and 2: the player copies an item in the game, and
+Looting Glass searches the trade site and shows what it sells for. These are the words the code,
+the docs and the issues use for it.
+
+## Price checking
+
+**Game**:
+Path of Exile 1 or Path of Exile 2, written PoE 1 and PoE 2. Item text, stats and the trade site
+differ between them.
+_Avoid_: version, edition
+
+**League**:
+The trade league a game's searches look in, such as Standard or the current challenge league.
+
+**Item text**:
+What the game copies for the hovered item: Ctrl+C for the short form, Ctrl+Alt+C for the advanced
+form with mod tiers and roll ranges.
+_Avoid_: clipboard text, tooltip
+
+**Price check**:
+One look-up of one copied item, from its item text to the prices shown: its search, its listings
+and whatever else prices it.
+_Avoid_: lookup, query
+
+**Manual check**:
+A price check of item text the player pastes into the Manual price check window, without the game.
+
+**Overlay**:
+The window that shows a price check beside the game.
+_Avoid_: popup, tooltip
+
+**Pinned overlay**:
+An overlay the player keeps open until they close it, instead of hiding when the game takes focus
+back.
+
+**Spec**:
+Everything a search asks for: the game and league, the base or the item class, the filters and the
+options (online sellers, corrupted state).
+_Avoid_: query (that is the trade API's request body), search params
+
+**Filter**:
+One criterion of a spec, which the player turns on or off and bounds with a min and a max: a
+property, a pseudo stat or a mod.
+_Avoid_: stat row, condition
+
+**Search**:
+One request to the trade site for a spec, and the listings it returns.
+
+**Refined search**:
+A search again on the same item after the player edited its filters in the overlay.
+_Avoid_: re-search, retry
+
+**Listing**:
+One item for sale that a search found: its price, item level, how long ago it was listed, and its
+seller.
+_Avoid_: result, offer
+
+**Stale listing**:
+A listing older than a week: shown dimmed, and left out of the suggested price, since it most
+likely won't sell.
+
+**Suggested price**:
+The price to list the item at, the middle of the cheapest fresh listings.
+_Avoid_: estimate, valuation
+
+**Price note**:
+The suggested price as a stash tab note: `~price 4 exalted`.
+
+**Bulk exchange**:
+The trade site's exchange for stackable items, and the cheapest offers it shows for one.
+
+**poe.ninja price**:
+An item's going rate from poe.ninja, shown for currency and other items it tracks.
+
+## Currency
+
+**Currency window**:
+The window that converts an amount of one currency into another.
+
+**Conversion**:
+Turning an amount of one currency into another at the Currency Exchange's latest hourly rates.
+
+**Route**:
+The steps a conversion goes through, such as exalted to chaos to divine, when that gets more than
+trading directly.
+
+**Pinned trade**:
+A conversion the player keeps in the currency window to see its rate at a glance.
+_Avoid_: favourite, pin (on its own, it means the pinned overlay)
+
+## Maps
+
+**Map check**:
+The part of a price check for a map or waystone that lists its mods and marks the ones the player
+finds deadly or annoying.
+
+**Mark**:
+The player's verdict on a map mod, deadly or annoying, kept for every later map with that mod.
+
+**Stash search**:
+A search string for the game's stash search box that finds the player's maps with deadly mods.
+
+## Shortcuts
+
+**Shortcut**:
+A global key that asks Looting Glass to do one thing: a price check, opening a window, a chat
+command. Some work only while the game is in front.
+_Avoid_: hotkey, keybind
+
+**Chat command**:
+A shortcut that sends one chat line to the game, such as `/hideout`: built in, or one of the
+player's own.
+_Avoid_: macro
+
+## Looks
+
+**Theme**:
+The colours of every window: the desktop's own (System), a built-in one, or the player's own.
+
+**Theme code**:
+A theme written as one line, such as `lg1:1f1a17,e8833a,3fb5a8`, for sharing.
+
+## Platform
+
+**Desktop**:
+The environment the app runs in: KDE Plasma, Hyprland, Sway, Umbriel or Windows. What the app can
+do there (overlay, shortcuts, copying) depends on it.
+_Avoid_: OS, window manager
