@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "icons.js" as Icons
 
 // The overlay's top row: the drag handle, what's being checked, and the Settings, pin and close
 // buttons.
@@ -43,7 +44,7 @@ RowLayout {
         objectName: "settingsButton"
         icon.name: header.appTheme.desktopIcons ? "configure" : ""
         icon.color: header.appTheme.iconTint
-        icon.source: "qrc:/lootingglass/icons/settings.svg"
+        icon.source: Icons.url("settings")
         focusPolicy: Qt.NoFocus
         Accessible.name: "Settings"
         ToolTip.visible: hovered
@@ -55,7 +56,7 @@ RowLayout {
         objectName: "pinButton"
         icon.name: header.appTheme.desktopIcons ? "window-pin" : ""
         icon.color: header.appTheme.iconTint
-        icon.source: "qrc:/lootingglass/icons/pin.svg"
+        icon.source: Icons.url("pin")
         // The style draws the checked (pinned) state as an active button.
         checkable: true
         checked: header.pinned
@@ -78,7 +79,7 @@ RowLayout {
         objectName: "closeButton"
         icon.name: header.appTheme.desktopIcons ? "window-close" : ""
         icon.color: header.appTheme.iconTint
-        icon.source: "qrc:/lootingglass/icons/close.svg"
+        icon.source: Icons.url("close")
         focusPolicy: Qt.NoFocus
         onClicked: header.closeClicked()
     }

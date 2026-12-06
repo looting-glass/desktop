@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "colors.js" as Colors
+import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // A colour setting on Settings → Appearance: a pill tinted with the colour itself, holding a dot
@@ -81,7 +82,7 @@ Rectangle {
             contentItem: Item {
                 IconImage {
                     anchors.centerIn: parent
-                    source: "qrc:/lootingglass/icons/edit.svg"
+                    source: Icons.url("edit")
                     color: field.ink
                     sourceSize: Qt.size(16, 16)
                 }

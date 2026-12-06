@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
+import "icons.js" as Icons
 
 // A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn as a
 // chip, outlined so it reads as something to click, with a mark before its text: a check when an
@@ -30,7 +31,7 @@ ToggleRow {
             // A check only when on: a faint one would still read as checked.
             visible: option.cycles || option.on
             anchors.verticalCenter: parent.verticalCenter
-            source: option.cycles ? "qrc:/lootingglass/icons/refresh.svg" : "qrc:/lootingglass/icons/check.svg"
+            source: Icons.url(option.cycles ? "refresh" : "check")
             sourceSize: Qt.size(12, 12)
             color: option.on ? option.accent : option.faintText
         }

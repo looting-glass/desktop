@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
+import "icons.js" as Icons
 import "json.js" as Json
 import "textScale.js" as TextScale
 
@@ -129,7 +130,7 @@ ApplicationWindow {
                                 }
                                 ToolButton {
                                     objectName: "unpin"
-                                    icon.source: "qrc:/lootingglass/icons/close.svg"
+                                    icon.source: Icons.url("close")
                                     icon.color: pinRow.textColor
                                     focusPolicy: Qt.TabFocus
                                     Accessible.name: "Unpin " + pinRow.modelData.have.name + " into " + pinRow.modelData.want.name
@@ -201,7 +202,7 @@ ApplicationWindow {
                     Button {
                         objectName: "pinTrade"
                         text: win.pinned ? "Unpin" : "Pin trade"
-                        icon.source: "qrc:/lootingglass/icons/pin.svg"
+                        icon.source: Icons.url("pin")
                         icon.color: win.pinned ? win.palette.highlight : win.palette.buttonText
                         enabled: have.item !== null && want.item !== null
                         ToolTip.visible: hovered
@@ -285,7 +286,7 @@ ApplicationWindow {
                         }
                         ToolButton {
                             visible: modelData.url !== ""
-                            icon.source: "qrc:/lootingglass/icons/external-link.svg"
+                            icon.source: Icons.url("external-link")
                             icon.color: win.palette.windowText
                             Accessible.name: "Open on the trade site"
                             ToolTip.visible: hovered

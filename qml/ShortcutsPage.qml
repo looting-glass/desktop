@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // Settings → Shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set
@@ -179,7 +180,7 @@ ColumnLayout {
                                 ToolButton {
                                     objectName: "deleteCommand"
                                     icon.name: page.appTheme.desktopIcons ? "edit-delete" : ""
-                                    icon.source: "qrc:/lootingglass/icons/delete.svg"
+                                    icon.source: Icons.url("delete")
                                     ToolTip.visible: hovered
                                     ToolTip.text: "Delete this command"
                                     onClicked: page.removeCommand(own.index)
@@ -192,7 +193,7 @@ ColumnLayout {
                         visible: section.chat && !section.folded
                         text: "Add your own command"
                         icon.name: page.appTheme.desktopIcons ? "list-add" : ""
-                        icon.source: "qrc:/lootingglass/icons/add.svg"
+                        icon.source: Icons.url("add")
                         onClicked: page.addCommand()
                     }
                 }
@@ -223,7 +224,7 @@ ColumnLayout {
             visible: page.bindHelp.desktop_editor
             text: "Change shortcuts…"
             icon.name: page.appTheme.desktopIcons ? "input-keyboard" : ""
-            icon.source: "qrc:/lootingglass/icons/keyboard.svg"
+            icon.source: Icons.url("keyboard")
             onClicked: page.changeShortcutsClicked()
             Layout.topMargin: 6
         }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import "icons.js" as Icons
 import "textScale.js" as TextScale
 
 // A group's heading with a rule, so the groups of a long list don't blur together (the overlay's
@@ -32,7 +33,7 @@ Control {
                 anchors.centerIn: parent
                 sourceSize: Qt.size(16, 16)
                 color: header.palette.windowText
-                source: header.folded ? "qrc:/lootingglass/icons/chevron-right.svg" : "qrc:/lootingglass/icons/chevron-down.svg"
+                source: Icons.url(header.folded ? "chevron-right" : "chevron-down")
             }
         }
         Label {

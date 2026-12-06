@@ -340,8 +340,8 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
 #endif
     app.setApplicationName(QStringLiteral("Looting Glass"));
     app.setDesktopFileName(QStringLiteral("dev.lootingglass.LootingGlass"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("dev.lootingglass.LootingGlass"),
-                                       QIcon(QStringLiteral(":/lootingglass/icons/lootingglass.svg"))));
+    const QIcon bundledIcon(QStringLiteral(":/qt/qml/dev/lootingglass/data/icons/dev.lootingglass.LootingGlass.svg"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("dev.lootingglass.LootingGlass"), bundledIcon));
     app.setQuitOnLastWindowClosed(false);
     if (start->quickStyle)
         QQuickStyle::setStyle(QString::fromUtf8(start->quickStyle));

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import dev.lootingglass
 import "colors.js" as Colors
+import "icons.js" as Icons
 
 // CheckBox that looks like KDE's Breeze checkbox everywhere. Under Fusion its indicator is
 // replaced (Fusion's sinks into dark backgrounds, and on Windows turns into a navy square): a
@@ -27,7 +28,7 @@ CheckBox {
             IconImage {
                 anchors.centerIn: parent
                 visible: control.checked
-                source: "qrc:/lootingglass/icons/check.svg"
+                source: Icons.url("check")
                 color: control.palette.text
                 sourceSize: Qt.size(12, 12)
             }

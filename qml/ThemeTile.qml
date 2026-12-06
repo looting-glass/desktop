@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "colors.js" as Colors
+import "icons.js" as Icons
 
 // A theme to pick on Settings → Appearance: a tiny window in its colours (the selection bar and
 // accent on its background) above its name. Without colours of its own it shows the desktop's
@@ -52,7 +53,7 @@ AbstractButton {
             IconImage {
                 visible: tile.editable && !tile.swatches
                 anchors.centerIn: parent
-                source: "qrc:/lootingglass/icons/edit.svg"
+                source: Icons.url("edit")
                 color: tile.ink
                 sourceSize: Qt.size(18, 18)
             }
