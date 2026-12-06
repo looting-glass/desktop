@@ -22,22 +22,11 @@ ApplicationWindow {
 
     onVisibleChanged: if (visible) { error.text = ""; input.forceActiveFocus() }
 
-    // LOOTINGGLASS_SNAPSHOT: save the window with sample item text as manual-check.png.
-    function snapshot(dir) {
-        show()
-        input.text = Backend.demoText
-        snapTimer.dir = dir
-        snapTimer.start()
-    }
-    Timer {
-        id: snapTimer
-        property string dir
-        interval: 800
-        onTriggered: page.grabToImage(r => {
-            r.saveToFile(dir + "/manual-check.png")
-            console.warn("snapshot: manual saved")
-        })
-    }
+    // The window's content, which is what's pictured (Snapshotter).
+    readonly property Item content: page
+
+    // Puts item text in, as if pasted.
+    function fill(text) { input.text = text }
 
     Rectangle {
         id: page
