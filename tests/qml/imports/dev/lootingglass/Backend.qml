@@ -19,11 +19,17 @@ QtObject {
     // The texts the manual check sent, and the windows opened.
     property var checkedTexts: []
     property int settingsOpened: 0
+    // The overlay's monitor, and the places and saves its drags asked for.
+    property string overlayScreen: ""
+    property var placed: []
+    property int overlaySaves: 0
 
     function checkText(text) {
         checkedTexts = checkedTexts.concat([text])
         return checkError
     }
     function openSettingsWindow() { settingsOpened++ }
+    function placeOverlay(corner, monitorSize) { placed = placed.concat([corner]) }
+    function saveOverlay() { overlaySaves++ }
     function measureMark(mark) {}
 }
