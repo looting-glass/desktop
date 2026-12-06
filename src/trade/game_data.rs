@@ -108,7 +108,8 @@ impl GameData {
         }
         let mut bases: Vec<String> =
             items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named).filter_map(|e| e.base.0).collect();
-        bases.sort_by_key(|b| std::cmp::Reverse(b.len()));
+        // Longest first, and repeats side by side for `dedup`.
+        bases.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         bases.dedup();
         GameData { stats: by_text, bases }
     }
@@ -179,6 +180,14 @@ mod tests {
     fn a_reply_thats_not_what_was_expected_reads_as_empty() {
         let data = GameData::from_replies(json(r#"{"result": "maintenance"}"#), json("[]"));
         assert_eq!((data.stat_count(), data.bases().len()), (0, 0));
+    }
+
+    #[test]
+    fn a_base_listed_twice_among_others_of_its_length_is_kept_once() {
+        // All four letters: only the order by name puts the two "Ring"s side by side.
+        let items = json(r#"{"result": [{"entries": [{"type": "Ring"}, {"type": "Belt"}, {"type": "Ring"}]}]}"#);
+        let data = GameData::from_replies(json(r#"{"result": []}"#), items);
+        assert_eq!(data.bases(), ["Belt", "Ring"]);
     }
 
     #[test]
