@@ -66,8 +66,8 @@ fn set(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView)) {
     b.as_mut().set_ninja(q(&view.ninja));
     b.as_mut().set_ninja_detail(q(&view.ninja_detail));
     b.as_mut().set_exchange(q(json.exchange));
-    // The model's reset lands one Qt event after these fields, still before the next frame is
-    // drawn, so the table never shows listings from another item.
+    // Queued, so the table's model hears of the listings one Qt event after these fields. Both
+    // land before the next frame is drawn, which is soon enough.
     if view.listings != listings_before {
         listings_model::replace(view.listings.clone());
     }

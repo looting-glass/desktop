@@ -248,9 +248,10 @@ mod tests {
     }
 
     #[test]
-    fn the_overlay_reads_nothing_as_empty() {
-        let json = OverlayView::default().json();
-        assert_eq!(json, OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new() });
+    fn the_overlay_reads_nothing_as_empty_and_shows_no_listings() {
+        let view = OverlayView::default();
+        assert_eq!(view.json(), OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new() });
+        assert_eq!(view.listings, []);
     }
 
     #[test]
@@ -258,6 +259,7 @@ mod tests {
         let mut view = checked();
         view.map_info = Some(MapCheck::new(&parse(include_str!("../dev/map.txt")).unwrap(), &MapMarks::default(), None));
         let json = view.json();
+        assert_eq!(view.listings, [listing()]);
         assert_eq!(
             json.exchange,
             r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#
