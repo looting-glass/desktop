@@ -5,7 +5,9 @@ import "json.js" as Json
 // LOOTINGGLASS_SNAPSHOT: pictures of the windows for docs/screenshots, saved in `dir` once the
 // demo price check's result is on screen: the overlay (or the map check), the manual check, the
 // currency window and the Settings pages, then the app quits. Each step sets a window up and
-// waits until what it shows has arrived and stopped changing, then saves a picture of it.
+// waits until what it shows has arrived and stopped changing, then saves a picture of it. A step
+// that doesn't get there in time, or a picture that can't be saved, ends the run with exit code 1
+// and says which.
 Item {
     id: snapshotter
     required property string dir
@@ -20,18 +22,21 @@ Item {
     // arrive after it shows. Shorter than half a cursor blink (a frame each time), or a window
     // with a text cursor would never settle.
     readonly property int settleMs: 300
+    // How long a step may take before the run gives up on it.
+    readonly property int stepLimitMs: 15000
 
     property var steps: []
     property int step: -1
     readonly property var current: step >= 0 && step < steps.length ? steps[step] : null
     property double lastFrame: 0
+    property double stepStarted: 0
 
-    // `window` is set up by `prepare` and pictured once `ready()` and settled, as `file` (no
-    // file: a step that only sets up). `item` is what's pictured.
+    // `window` is set up by `prepare` and pictured once `ready()` and settled: `item` saved as
+    // `file` (no file: a step that only sets up).
     function plan() {
         const first = q => Json.parse(Market.search(q), [], "item search")[0] || null
         const settingsShot = (file, page, height, appearance) => ({
-            window: settingsWindow.window(), item: () => settingsWindow.window().content, file: file,
+            window: settingsWindow.window(), item: settingsWindow.window().content, file: file,
             prepare: () => {
                 const w = settingsWindow.window()
                 w.width = 760
@@ -46,18 +51,18 @@ Item {
             ready: () => settingsWindow.window().visible,
         })
         return [
-            { window: overlay, item: () => overlayCard,
+            { window: overlay, item: overlayCard,
               file: Backend.mapInfo !== "" ? "map-check.png" : "overlay.png",
               prepare: () => logPalette(),
               // A map check's stash search is built after the result.
               ready: () => Json.parse(Backend.mapInfo, {}, "map check").search !== null },
-            { window: manualWindow.window(), item: () => manualWindow.window().content, file: "manual-check.png",
+            { window: manualWindow.window(), item: manualWindow.window().content, file: "manual-check.png",
               prepare: () => { manualWindow.window().fill(Backend.demoText); manualWindow.window().show() },
               ready: () => true },
             // The history loads when the window opens; then 300 exalted into divine.
             { window: currencyWindow.window(), prepare: () => currencyWindow.window().show(),
               ready: () => !Market.busy && first("divine orb") !== null },
-            { window: currencyWindow.window(), item: () => currencyWindow.window().content, file: "currency-window.png",
+            { window: currencyWindow.window(), item: currencyWindow.window().content, file: "currency-window.png",
               prepare: () => currencyWindow.window().fill(300, first("exalted orb"), first("divine orb")),
               ready: () => !Market.busy && Market.conversion !== "" },
             settingsShot("settings-game.png", "Game"),
@@ -89,17 +94,26 @@ Item {
             return
         }
         current.prepare()
-        lastFrame = Date.now()
+        lastFrame = stepStarted = Date.now()
         settled.start()
     }
 
     function save() {
         const shot = current
-        shot.item().grabToImage(r => {
-            r.saveToFile(dir + "/" + shot.file)
+        const grabbing = shot.item.grabToImage(r => {
+            if (!r.saveToFile(dir + "/" + shot.file))
+                return fail("couldn't write " + dir + "/" + shot.file)
             console.warn("snapshot: " + shot.file + " saved")
             next()
         })
+        if (!grabbing)
+            fail(shot.file + ": nothing to picture (window not shown?)")
+    }
+
+    function fail(why) {
+        settled.stop()
+        console.warn("snapshot failed at step " + step + ": " + why)
+        Qt.exit(1)
     }
 
     Connections {
@@ -113,6 +127,8 @@ Item {
         repeat: true
         onTriggered: {
             const shot = snapshotter.current
+            if (Date.now() - snapshotter.stepStarted > snapshotter.stepLimitMs)
+                return snapshotter.fail((shot.file || "setting up") + ": not ready or never settled")
             if (!shot.ready() || Date.now() - snapshotter.lastFrame < snapshotter.settleMs) return
             stop()
             if (shot.file) snapshotter.save()

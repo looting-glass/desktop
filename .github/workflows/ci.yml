@@ -73,9 +73,9 @@ jobs:
       - name: Build
         run: cargo build --locked
 
-      # Real Windows screenshots of the overlay, manual check and settings in light and dark
-      # mode: the app's snapshot mode renders the windows itself (no screen capture), with the
-      # mock API (no game, no network).
+      # Real Windows screenshots of the overlay, manual check, currency window and settings in
+      # light and dark mode: the app's snapshot mode renders the windows itself (no screen
+      # capture), with the mock API (no game, no network).
       - name: Take screenshots in light and dark mode
         shell: pwsh
         run: |
@@ -95,7 +95,10 @@ jobs:
             $env:QT_FORCE_STDERR_LOGGING = "1"
             $p = Start-Process target/debug/lootingglass.exe -PassThru -RedirectStandardError "shots/$mode.log"
             # Snapshot mode saves every window's pictures, then quits.
-            if (-not $p.WaitForExit(60000)) { Stop-Process $p -ErrorAction SilentlyContinue }
+            if (-not $p.WaitForExit(60000)) {
+              Stop-Process $p -ErrorAction SilentlyContinue
+              "${mode}: timed out"
+            }
             "${mode}: $((Get-ChildItem $out -Filter *.png).Name -join ', ')"
           }
           # The overlay, the manual check, the currency window and six Settings pages, per mode.
