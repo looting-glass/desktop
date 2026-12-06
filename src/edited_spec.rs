@@ -39,14 +39,17 @@ pub struct EditedSpec {
 }
 
 impl EditedSpec {
+    /// A newly checked item's spec, unedited.
     pub fn new(spec: Spec) -> EditedSpec {
         EditedSpec { start_status: spec.status, spec, edited: false, edited_since_search: false }
     }
 
+    /// The spec with its edits.
     pub fn spec(&self) -> &Spec {
         &self.spec
     }
 
+    /// Edited since the listings shown were found.
     pub fn edited(&self) -> bool {
         self.edited
     }
@@ -63,6 +66,8 @@ impl EditedSpec {
         self.edited = self.edited_since_search;
     }
 
+    /// Switch the filter in row `index` on or off. A row the spec doesn't have (from a stale row
+    /// on screen) changes nothing, as for every edit of a filter.
     pub fn toggle_filter(&mut self, index: usize) {
         self.edit_filter(index, |filter| {
             filter.enabled = !filter.enabled;
@@ -70,9 +75,14 @@ impl EditedSpec {
         });
     }
 
-    /// Typing a new min or max turns the filter on: a bound you set is one you want searched.
+    /// Typing a new min or max turns the filter on: a bound you set is one you want searched. An
+    /// edit that ends with the same value (clicking into a field and out again) changes nothing,
+    /// and so does one that isn't a number.
     pub fn set_bound(&mut self, index: usize, bound: Bound, value: f64) {
         self.edit_filter(index, |filter| {
+            if !value.is_finite() {
+                return false;
+            }
             let changed = bound.of(filter).replace(value) != Some(value);
             filter.enabled |= changed;
             changed
@@ -89,6 +99,7 @@ impl EditedSpec {
         self.edit(|spec| spec.use_base = !spec.use_base);
     }
 
+    /// Search the next corrupted state: any, no, yes, and round again.
     pub fn step_corrupted_search(&mut self) {
         self.edit(|spec| spec.search_corrupted = spec.search_corrupted.next());
     }
@@ -262,5 +273,15 @@ mod tests {
     fn sellers_from_a_check_that_started_with_any_switch_to_the_default() {
         use ListingStatus::*;
         assert_eq!(sellers_after_clicks(Any), [Securable, Any, Securable]);
+    }
+
+    #[test]
+    fn a_bound_that_is_not_a_number_is_no_edit() {
+        // It would never equal itself, and the spec wouldn't serialize for the overlay.
+        let mut spec = edited();
+        spec.set_bound(1, Bound::Min, f64::NAN);
+        spec.set_bound(1, Bound::Max, f64::INFINITY);
+        assert_eq!(spec.spec(), &checked(ListingStatus::Securable));
+        assert!(!spec.edited());
     }
 }
