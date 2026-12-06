@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // Settings → Shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set
 // here, then the shortcuts in sections that fold away, with the player's own chat commands under
@@ -230,7 +231,7 @@ ColumnLayout {
         visible: text !== ""
         text: page.desktop ? page.desktop.summary : ""
         color: page.appTheme.secondaryText
-        font.pointSize: 8
+        font.pointSize: TextScale.points(8)
         wrapMode: Text.Wrap
         Layout.fillWidth: true
     }

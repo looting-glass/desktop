@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import dev.lootingglass
 import "json.js" as Json
+import "textScale.js" as TextScale
 
 // The currency window: pick what you have (and what you want) to see its price and the best
 // way to trade it, from GGG's Currency Exchange history; check a route on the bulk exchange.
@@ -73,7 +74,7 @@ ApplicationWindow {
             // Pinned trades: one click fills both fields.
             Rectangle {
                 color: win.palette.base
-                Layout.preferredWidth: 210
+                Layout.preferredWidth: TextScale.pixels(210)
                 Layout.fillHeight: true
 
                 ColumnLayout {
@@ -149,7 +150,7 @@ ApplicationWindow {
                 spacing: 8
 
                 RowLayout {
-                    Label { text: "Currency"; font.pointSize: Qt.application.font.pointSize * 1.35 }
+                    Label { text: "Currency"; font.pointSize: TextScale.points(13.5) }
                     Item { Layout.fillWidth: true }
                     Label { text: Backend.gameLabel; color: theme.secondaryText }
                 }
@@ -165,7 +166,7 @@ ApplicationWindow {
                         // A point for decimals in every locale, as Number() reads it.
                         validator: DoubleValidator { bottom: 0; locale: "C" }
                         horizontalAlignment: Text.AlignRight
-                        Layout.preferredWidth: 72
+                        Layout.preferredWidth: TextScale.pixels(72)
                         Accessible.name: "Amount"
                         onTextEdited: win.convertSoon()
                     }
@@ -225,7 +226,7 @@ ApplicationWindow {
                             text: win.better ? win.conversion.better_title : ""
                             color: theme.positive
                             font.bold: true
-                            font.pointSize: Qt.application.font.pointSize * 1.3
+                            font.pointSize: TextScale.points(13)
                         }
                         RouteLine {
                             points: win.better ? win.conversion.better : []

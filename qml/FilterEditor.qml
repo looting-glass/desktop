@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // The overlay's search filters: the whole-search options, then the filters in groups that fold
 // away, and a button that folds the lot. Edits go into `editable`, which searches only when asked.
@@ -48,7 +49,7 @@ ColumnLayout {
     Label {
         visible: editor.expanded
         text: "Click a row to include it in the search."
-        font.pointSize: 8
+        font.pointSize: TextScale.points(8)
         color: editor.appTheme.faintText
         wrapMode: Text.Wrap
         Layout.fillWidth: true

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // A global shortcut's keys, recorded: click, then press the combination. Escape stops without
 // a change, Backspace or Delete clears the keys, and a modifier alone only shows as held.
@@ -26,7 +27,7 @@ Button {
         return parts.length ? parts.join("+") + "+" : "Press keys"
     }
 
-    Layout.preferredWidth: 170
+    Layout.preferredWidth: TextScale.pixels(170)
     highlighted: recording
     text: recording ? modText(mods) + "…" : (keys || "None") + (changed ? " •" : "")
     font.bold: changed && !recording

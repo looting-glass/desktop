@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "textScale.js" as TextScale
 
 // Settings → Maps: the marked mods of the game picked on the Game page (PoE 1 maps, PoE 2
 // waystones), and the stash search they make. Edits stay here until Settings saves them: load()
@@ -111,10 +112,10 @@ ColumnLayout {
                     spacing: 8
                     Label {
                         text: markRow.deadly ? "DEADLY" : "ANNOYING"
-                        font.pointSize: 8
+                        font.pointSize: TextScale.points(8)
                         font.bold: true
                         color: markRow.deadly ? page.appTheme.danger : page.appTheme.caution
-                        Layout.preferredWidth: 70
+                        Layout.preferredWidth: TextScale.pixels(70)
                     }
                     Label { text: markRow.template; elide: Text.ElideRight; Layout.fillWidth: true }
                     ToolButton {
