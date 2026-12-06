@@ -2,13 +2,14 @@ import QtQuick
 import QtTest
 import "../../qml"
 
-// The overlay's filters: clicks edit the EditableSpec, groups fold away, and the whole list folds
-// behind one button.
+// The overlay's filters on a plain spec: clicks and typed bounds come out as edit signals, the rows
+// keep their delegates (and focus) when the edited spec comes back, groups fold away, and the whole
+// list folds behind one button.
 Item {
     width: 380
     height: 600
 
-    readonly property string sampleSpec: JSON.stringify({
+    readonly property var sampleSpec: ({
         class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
         search_corrupted: "any", status: "securable",
         filters: [
@@ -18,26 +19,62 @@ Item {
         ],
     })
 
-    EditableSpec { id: editable }
-
     FilterEditor {
         id: editor
         width: parent.width
         appTheme: TestTheme {}
-        editable: editable
+        spec: null
+        hasSpec: false
     }
 
+    // Plays Rust's part for the focus test: a bound set comes back as a new spec.
+    Connections {
+        id: applyBounds
+        target: editor
+        enabled: false
+        function onBoundSet(index, bound, value) {
+            edit(spec => {
+                spec.filters[index][bound] = value
+                spec.filters[index].enabled = true
+            })
+        }
+    }
+
+    SignalSpy { id: filterToggled; target: editor; signalName: "filterToggled" }
+    SignalSpy { id: boundSet; target: editor; signalName: "boundSet" }
+    SignalSpy { id: boundCleared; target: editor; signalName: "boundCleared" }
+    SignalSpy { id: baseToggled; target: editor; signalName: "baseToggled" }
     SignalSpy { id: corrupted; target: editor; signalName: "corruptedSearchClicked" }
+    SignalSpy { id: sellers; target: editor; signalName: "sellersClicked" }
+
+    // A new check's spec (null for none), set as the overlay sets it: the rows go first.
+    function show(spec) {
+        editor.hasSpec = false
+        editor.spec = spec === null ? null : JSON.parse(JSON.stringify(spec))
+        editor.hasSpec = spec !== null
+    }
+    // The spec after an edit, as Rust sets it again: a new object with the same rows.
+    function edit(change) {
+        const next = JSON.parse(JSON.stringify(editor.spec))
+        change(next)
+        editor.spec = next
+    }
+    function withSpec(change) {
+        const spec = JSON.parse(JSON.stringify(sampleSpec))
+        change(spec)
+        return spec
+    }
 
     TestCase {
         name: "FilterEditor"
         when: windowShown
 
         function init() {
-            editable.load(sampleSpec)
+            show(sampleSpec)
             editor.expanded = true
             editor.collapsed = {}
-            corrupted.clear()
+            applyBounds.enabled = false
+            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, sellers]) spy.clear()
             waitForRendering(editor)
         }
 
@@ -60,19 +97,68 @@ Item {
             walk(editor)
             return found[0]
         }
+        function clickRow(row) { mouseClick(row, 40, row.height / 2) }
+        // Type `text` into a row's empty "min" or "max" field, leaving the focus there.
+        function typeInto(row, bound, text) {
+            const field = findChild(row, bound + "Field")
+            mouseClick(field)
+            field.selectAll()
+            keyClick(Qt.Key_Delete)
+            for (const c of text) keyClick(c)
+            return field
+        }
 
         function test_hidden_until_there_is_a_spec() {
-            editable.load("")
+            show(null)
             verify(!editor.visible)
-            editable.load(sampleSpec)
+            show(sampleSpec)
             verify(editor.visible)
         }
 
-        function test_clicking_a_row_edits_the_spec() {
-            mouseClick(rows()[1], 40, rows()[1].height / 2)
-            verify(editable.spec.filters[1].enabled)
-            verify(editable.changed, "the listings are for the old filters now")
-            verify(rows()[1].on)
+        function test_clicking_a_row_asks_to_toggle_its_filter() {
+            clickRow(rows()[1])
+            compare(filterToggled.count, 1)
+            compare(filterToggled.signalArguments[0][0], 1)
+            verify(!rows()[1].on, "the spec says what's on, and it hasn't changed")
+        }
+
+        function test_a_typed_bound_is_set_when_the_field_is_left() {
+            typeInto(rows()[1], "min", "25")
+            compare(boundSet.count, 0, "nothing while typing")
+            keyClick(Qt.Key_Tab)
+            compare(boundSet.count, 1)
+            compare(boundSet.signalArguments[0][0], 1)
+            compare(boundSet.signalArguments[0][1], "min")
+            compare(boundSet.signalArguments[0][2], 25)
+        }
+
+        function test_an_emptied_bound_is_cleared() {
+            typeInto(rows()[1], "max", "")
+            keyClick(Qt.Key_Tab)
+            compare(boundSet.count, 0)
+            compare(boundCleared.count, 1)
+            compare(boundCleared.signalArguments[0][0], 1)
+            compare(boundCleared.signalArguments[0][1], "max")
+        }
+
+        function test_an_edited_spec_keeps_the_rows_and_shows_the_edit() {
+            const before = rows()
+            edit(spec => spec.filters[1].enabled = true)
+            const after = rows()
+            compare(after.length, before.length)
+            for (let i = 0; i < after.length; i++)
+                verify(after[i] === before[i], "row " + i + " is the same delegate")
+            verify(after[1].on)
+        }
+
+        function test_tab_from_a_min_to_its_max_keeps_the_focus_as_the_spec_changes() {
+            applyBounds.enabled = true
+            const row = rows()[1]
+            typeInto(row, "min", "25")
+            keyClick(Qt.Key_Tab)
+            verify(row.on, "the edit came back")
+            compare(findChild(row, "minField").text, "25")
+            verify(findChild(row, "maxField").activeFocus, "focus moved on to the max")
         }
 
         function test_a_group_folds_away_with_its_count_kept() {
@@ -81,7 +167,7 @@ Item {
             mouseClick(mods)
             compare(visibleRows().length, 1, "only the totals' row is left")
             verify(mods.visible, "the heading stays, to unfold it again")
-            mouseClick(rows()[0], 40, rows()[0].height / 2)
+            edit(spec => spec.filters[0].enabled = false)
             compare(sectionHeader("Totals (pseudo stats)").detail, "0 of 1")
         }
 
@@ -98,59 +184,44 @@ Item {
 
         function test_folded_stays_folded_for_the_next_item() {
             mouseClick(findChild(editor, "foldButton"))
-            editable.load(sampleSpec)
+            show(sampleSpec)
             compare(visibleRows().length, 0)
         }
 
         function test_folded_with_no_filters_shows_nothing() {
             mouseClick(findChild(editor, "foldButton"))
-            const spec = JSON.parse(sampleSpec)
-            spec.filters = []
-            editable.load(JSON.stringify(spec))
+            show(withSpec(spec => spec.filters = []))
             verify(!editor.visible, "no gap where the filters would be")
         }
 
-        function test_the_base_option_switches_to_the_base_type() {
+        function test_the_base_option_shows_what_is_searched_and_asks_to_switch() {
             const base = findChild(editor, "baseOption")
             compare(base.text, "Any Boots (click for Slink Boots only)")
             mouseClick(base)
-            verify(editable.spec.use_base)
+            compare(baseToggled.count, 1)
+            edit(spec => spec.use_base = true)
             compare(base.text, "Base: Slink Boots")
+            verify(base.on)
         }
 
-        function test_sellers_show_the_status_searched_and_switch_to_any_and_back() {
-            const sellers = findChild(editor, "sellersOption")
-            compare(sellers.text, "Sellers: instant buyout")
-            mouseClick(sellers)
-            compare(editable.spec.status, "any")
-            compare(sellers.text, "Sellers: any")
-            mouseClick(sellers)
-            compare(editable.spec.status, "securable")
+        function test_sellers_show_the_status_searched_and_ask_to_switch() {
+            const option = findChild(editor, "sellersOption")
+            compare(option.text, "Sellers: instant buyout")
+            mouseClick(option)
+            compare(sellers.count, 1)
+            edit(spec => spec.status = "any")
+            compare(option.text, "Sellers: any")
+            show(withSpec(spec => spec.status = "available"))
+            compare(option.text, "Sellers: instant buyout and in person")
         }
 
-        function test_sellers_switch_back_to_the_status_the_check_started_with() {
-            const spec = JSON.parse(sampleSpec)
-            spec.status = "available"
-            editable.load(JSON.stringify(spec))
-            const sellers = findChild(editor, "sellersOption")
-            compare(sellers.text, "Sellers: instant buyout and in person")
-            mouseClick(sellers)
-            mouseClick(sellers)
-            compare(editable.spec.status, "available")
-        }
-
-        function test_sellers_from_a_check_on_any_switch_to_instant_buyout() {
-            const spec = JSON.parse(sampleSpec)
-            spec.status = "any"
-            editable.load(JSON.stringify(spec))
-            mouseClick(findChild(editor, "sellersOption"))
-            compare(editable.spec.status, "securable")
-        }
-
-        function test_corrupted_asks_for_its_next_state() {
-            mouseClick(findChild(editor, "corruptedOption"))
+        function test_corrupted_shows_the_state_searched_and_asks_for_the_next() {
+            const option = findChild(editor, "corruptedOption")
+            compare(option.text, "Corrupted: any")
+            mouseClick(option)
             compare(corrupted.count, 1)
-            compare(corrupted.signalArguments[0][0], "any")
+            edit(spec => spec.search_corrupted = "no")
+            compare(option.text, "Corrupted: no")
         }
     }
 }

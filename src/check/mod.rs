@@ -7,6 +7,7 @@ mod current;
 
 use crate::bridge::{q, ui};
 use crate::config::Config;
+use crate::edited_spec::EditedSpec;
 use crate::item::{self, Item};
 use crate::overlay_view::OverlayView;
 use crate::platform::{Copied, Desktop, GameWindow, Platform, clipboard_turn};
@@ -185,7 +186,7 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
         Ok(s) => s,
         Err(e) => return show_if(ticket, move |view| view.fail(format!("{e:#}"))),
     };
-    let shown = spec.clone();
+    let shown = EditedSpec::new(spec.clone());
     update_if(ticket, |view| view.spec = Some(shown));
     run_search(ticket, spec).await;
 }

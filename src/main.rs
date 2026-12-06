@@ -9,6 +9,7 @@ mod config;
 mod detect;
 mod dev;
 mod devcache;
+mod edited_spec;
 mod exchange;
 mod game_paste;
 mod http;
@@ -50,8 +51,8 @@ use std::time::Duration;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     PriceCheck,
-    /// Re-run a search with a spec edited in the overlay (JSON), for the check the overlay showed.
-    Search(String, check::Ticket),
+    /// Re-run a search with a spec edited in the overlay, for the check the overlay showed.
+    Search(trade::Spec, check::Ticket),
     ToggleGame,
     SetGame(Game),
     OpenSettings,
@@ -164,10 +165,7 @@ fn show_error(msg: String) {
 async fn handle(ev: Event) {
     match ev {
         Event::PriceCheck => check::price_check().await,
-        Event::Search(json, item) => match serde_json::from_str::<trade::Spec>(&json) {
-            Ok(spec) => check::search(item, spec).await,
-            Err(e) => log::error!("bad spec from overlay: {e}"),
-        },
+        Event::Search(spec, item) => check::search(item, spec).await,
         Event::ToggleGame => {
             set_game(Config::current().game.other()).await;
         }

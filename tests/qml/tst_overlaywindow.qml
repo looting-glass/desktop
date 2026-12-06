@@ -5,7 +5,7 @@ import "../../qml"
 import "warnings.js" as Warnings
 
 // The overlay as a whole window, on the Backend stand-in: it opens and shows a price check's
-// result without warnings.
+// result without warnings, sends the filters' edits to Backend, and searches once per press.
 Item {
     width: 100
     height: 100
@@ -28,7 +28,38 @@ Item {
         }
         function cleanup() {
             Backend.overlayVisible = false
+            Backend.overlayState = ""
+            Backend.spec = ""
+            Backend.check = 0
+            Backend.edited = false
+            Backend.specEdits = []
+            Backend.searches = 0
             Listings.clear()
+        }
+
+        // A check of the boots whose listings are in.
+        function showResult() {
+            Backend.overlayVisible = true
+            Backend.spec = spec
+            Backend.check++
+            Backend.overlayState = "result"
+            // The card's size, as cpp/main.cpp gives the window where it's the card (Windows), so
+            // clicks land where a player's would.
+            overlay.width = overlay.cardRect.width
+            overlay.height = overlay.cardRect.height
+            waitForRendering(overlay.contentItem)
+        }
+        function searchButton() { return findChild(overlay.contentItem, "searchButton") }
+        function filterRow() {
+            const walk = item => {
+                if (item.filter !== undefined && item.boundEdited !== undefined) return item
+                for (const child of item.children) {
+                    const row = walk(child)
+                    if (row) return row
+                }
+                return null
+            }
+            return walk(overlay.contentItem)
         }
 
         function test_a_result_shows() {
@@ -44,6 +75,44 @@ Item {
             compare(Listings.count, 1)
             verify(overlay.hasSpec)
             verify(overlay.cardRect.height > 0, "the card has its height")
+        }
+
+        function test_search_is_lit_while_the_spec_is_edited() {
+            showResult()
+            verify(!searchButton().highlighted)
+            Backend.edited = true
+            verify(searchButton().highlighted)
+        }
+
+        function test_a_filter_click_goes_to_backend() {
+            showResult()
+            const row = filterRow()
+            mouseClick(row, 40, row.height / 2)
+            compare(Backend.specEdits, [["toggleFilter", 0]])
+        }
+
+        function test_search_pressed_during_a_search_goes_out_once_it_is_done() {
+            showResult()
+            Backend.overlayState = "loading"
+            mouseClick(searchButton())
+            verify(overlay.searchWaiting, "the press is held")
+            compare(Backend.searches, 0, "not while one runs")
+            Backend.edited = true
+            Backend.overlayState = "result"
+            compare(Backend.searches, 1, "an edit meanwhile keeps the press")
+            Backend.overlayState = "loading"
+            Backend.overlayState = "result"
+            compare(Backend.searches, 1, "once per press")
+        }
+
+        function test_search_pressed_during_a_search_is_dropped_for_a_new_item() {
+            showResult()
+            Backend.overlayState = "loading"
+            mouseClick(searchButton())
+            verify(overlay.searchWaiting, "the press is held")
+            Backend.check++
+            Backend.overlayState = "result"
+            compare(Backend.searches, 0, "the press was for the item before")
         }
     }
 }
