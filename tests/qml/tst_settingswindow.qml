@@ -35,6 +35,7 @@ Item {
             for (const name of ["Game", "Trade", "Appearance", "Shortcuts", "Maps", "About"]) {
                 settings.showPage(name)
                 waitForRendering(settings.contentItem)
+                verify(settings.listedPages.find(p => p.title === name).visible, name + " is the page shown")
             }
             settings.showAbout()
             waitForRendering(settings.contentItem)

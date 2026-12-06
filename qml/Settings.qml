@@ -236,7 +236,7 @@ ApplicationWindow {
                         const shown = win.listedPages[nav.currentIndex]
                         for (let i = 0; i < children.length; i++)
                             if (children[i] === shown) return i
-                        return 0
+                        return -1
                     }
 
                     GamePage {
