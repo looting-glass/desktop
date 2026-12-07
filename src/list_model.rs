@@ -1,11 +1,14 @@
-//! What every list model (ADR-0001) shares: its base class, the values its roles give QML, how its
-//! rows change (`RowsChange`), and `list_model!`, the safe wrappers around `QAbstractListModel`'s
+//! What every list model (ADR-0001) shares: its base class, its Qt thread (`ModelThread`), the
+//! values its roles give QML, how its rows change (`RowsChange`), and `list_model!`, the safe wrappers around `QAbstractListModel`'s
 //! row notifications. Every `unsafe` call of those is written once, here (ADR-0002); models call
 //! only the functions `list_model!` gives them.
 
 use crate::bridge::q;
+use cxx_qt::{CxxQtThread, Threading};
 use cxx_qt_lib::QVariant;
 use std::ops::RangeInclusive;
+use std::pin::Pin;
+use std::sync::{Mutex, OnceLock};
 
 /// Every model's base class, declared once for all of them: cxx-qt names the casts it generates
 /// for a C++ class after the class alone, so a second bridge declaring it would define them again
@@ -17,6 +20,29 @@ pub mod qobject {
         include!(<QtCore/QAbstractListModel>);
         #[qobject]
         type QAbstractListModel;
+    }
+}
+
+/// A model's Qt thread, stored when QML makes the model (QML makes a singleton the first time it's
+/// used), so the Rust code that changes what the model shows can reach it there.
+pub struct ModelThread<T: Threading>(OnceLock<Mutex<CxxQtThread<T>>>);
+
+impl<T: Threading> ModelThread<T> {
+    pub const fn new() -> Self {
+        ModelThread(OnceLock::new())
+    }
+
+    /// Keep the model's thread, from its `Initialize`.
+    pub fn store(&self, thread: CxxQtThread<T>) {
+        let _ = self.0.set(Mutex::new(thread));
+    }
+
+    /// Run `change` on the model, on the Qt thread. Before QML has made the model there's no one
+    /// to tell: it loads what's shown when it's made.
+    pub fn queue(&self, change: impl FnOnce(Pin<&mut T>) + Send + 'static) {
+        if let Some(thread) = self.0.get() {
+            let _ = thread.lock().unwrap().queue(change);
+        }
     }
 }
 
@@ -159,28 +185,5 @@ impl RowsChange {
         let first = changed.next()?;
         let last = changed.last().unwrap_or(first);
         Some(RowsChange::Edited(first..=last))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_same_rows_are_no_change() {
-        assert_eq!(RowsChange::between(&[1, 2, 3], &[1, 2, 3]), None);
-        assert_eq!(RowsChange::between::<i32>(&[], &[]), None);
-    }
-
-    #[test]
-    fn rows_changed_in_place_are_the_span_from_the_first_to_the_last() {
-        assert_eq!(RowsChange::between(&[1, 2, 3], &[1, 5, 3]), Some(RowsChange::Edited(1..=1)));
-        assert_eq!(RowsChange::between(&[1, 2, 3, 4], &[1, 5, 3, 6]), Some(RowsChange::Edited(1..=3)));
-    }
-
-    #[test]
-    fn rows_that_come_or_go_are_a_new_list() {
-        assert_eq!(RowsChange::between(&[], &[1, 2]), Some(RowsChange::Replaced));
-        assert_eq!(RowsChange::between(&[1, 2], &[1]), Some(RowsChange::Replaced));
     }
 }

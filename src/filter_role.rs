@@ -63,22 +63,23 @@ mod tests {
 
     #[test]
     fn each_role_reads_its_own_part_of_the_row() {
-        let rows = FilterRow::list(&spec_for(include_str!("../dev/sceptre-poe2.txt"), Game::Poe2).filters);
+        let rows = FilterRow::list(&spec_for(include_str!("../dev/boots.txt"), Game::Poe1).filters);
         assert_eq!(
-            FilterRole::ALL.map(|role| role.value(&rows[3])),
+            FilterRole::ALL.map(|role| role.value(&rows[4])),
             [
-                RoleValue::Text("explicit.stat_mock18"),
-                RoleValue::Text("Allies in your Presence deal 74% increased Damage"),
+                RoleValue::Text("explicit.stat_mock0"),
+                RoleValue::Text("+52 to maximum Life"),
                 RoleValue::Text("explicit"),
-                RoleValue::Flag(true),
-                RoleValue::Text("59"),
-                RoleValue::Text("89"),
-                RoleValue::Number(4),
-                RoleValue::Text("65–74"),
+                RoleValue::Flag(false),
+                RoleValue::Text("41"),
+                RoleValue::Text("63"),
+                RoleValue::Number(0),
+                RoleValue::Text(""),
                 RoleValue::Text("Mods"),
                 RoleValue::Flag(true),
-                RoleValue::Text("4 of 6"),
+                RoleValue::Text("1 of 5"),
             ]
         );
     }
+
 }

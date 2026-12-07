@@ -64,10 +64,9 @@ pub mod qobject {
 
 use crate::filter_role::FilterRole;
 use crate::filter_row::{FilterRow, enabled_count};
-use crate::list_model::{list_model, qt_count};
-use cxx_qt::{CxxQtThread, Threading};
+use crate::list_model::{ModelThread, list_model, qt_count};
+use cxx_qt::Threading;
 use std::pin::Pin;
-use std::sync::{Mutex, OnceLock};
 
 /// The model's state: the filters' rows, their number for QML's `count` and how many are on.
 #[derive(Default)]
@@ -79,29 +78,32 @@ pub struct SearchFiltersRust {
 
 list_model!(qobject::SearchFilters, rows: FilterRow, roles: FilterRole, edited in place);
 
-/// The model's Qt thread, stored when QML first uses `SearchFilters`.
-static MODEL: OnceLock<Mutex<CxxQtThread<qobject::SearchFilters>>> = OnceLock::new();
+static MODEL: ModelThread<qobject::SearchFilters> = ModelThread::new();
 
-/// Show `rows`, on the Qt thread. Before QML has made the model there's no one to tell: it loads
-/// the rows shown when it's made.
+/// Show a new item's filter rows: the views drop the rows before, and any focus in them.
+pub fn replace(rows: Vec<FilterRow>) {
+    MODEL.queue(move |model| model.show(rows, qobject::SearchFilters::replace_rows));
+}
+
+/// Show the rows of the same item's filters after an edit, changing only the rows that differ.
 pub fn update(rows: Vec<FilterRow>) {
-    if let Some(thread) = MODEL.get() {
-        let _ = thread.lock().unwrap().queue(move |model| model.show(rows));
-    }
+    MODEL.queue(move |model| model.show(rows, qobject::SearchFilters::update_rows));
 }
 
 impl qobject::SearchFilters {
-    /// Show `rows`, and how many of them are on.
-    fn show(mut self: Pin<&mut Self>, rows: Vec<FilterRow>) {
+    /// Show `rows` with `apply`, and how many of them are on.
+    fn show(mut self: Pin<&mut Self>, rows: Vec<FilterRow>, apply: fn(Pin<&mut Self>, Vec<FilterRow>)) {
         let enabled = qt_count(enabled_count(&rows));
-        self.as_mut().update_rows(rows);
+        apply(self.as_mut(), rows);
         self.set_enabled_count(enabled);
     }
 }
 
 impl cxx_qt::Initialize for qobject::SearchFilters {
     fn initialize(self: Pin<&mut Self>) {
-        let _ = MODEL.set(Mutex::new(self.qt_thread()));
-        self.show(crate::overlay::shown_filter_rows());
+        MODEL.store(self.qt_thread());
+        // Main.qml makes the model as it loads, before the overlay's first view is set: never
+        // while `overlay::set` holds the view this reads.
+        self.show(crate::overlay::shown_filter_rows(), qobject::SearchFilters::replace_rows);
     }
 }

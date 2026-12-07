@@ -99,7 +99,7 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     let _setting = Setting::start();
     let mut view = SHOWN.lock().unwrap();
     let listings_before = view.listings.clone();
-    let filter_rows_before = view.filter_rows();
+    let (check_before, filter_rows_before) = (view.check, view.filter_rows());
     let result = change(&mut view);
     b.as_mut().set_message(q(&view.message));
     b.as_mut().set_title(q(&view.title));
@@ -108,10 +108,12 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     b.as_mut().set_map_info(q(json.map_info));
     b.as_mut().set_spec(q(json.spec));
     b.as_mut().set_edited(view.edited());
-    // Queued, as the listings below are. An edit changes rows in place, so the delegates and the
-    // focus in them stay; a new item starts with no spec, so its filters come as a new list.
+    // Queued, as the listings below are. A new item's filters replace the rows; an edit changes
+    // them in place, so the delegates and the focus in them stay.
     let filter_rows = view.filter_rows();
-    if filter_rows != filter_rows_before {
+    if view.check != check_before {
+        search_filters::replace(filter_rows);
+    } else if filter_rows != filter_rows_before {
         search_filters::update(filter_rows);
     }
     b.as_mut().set_check(view.check.map_or(0, Ticket::number));
