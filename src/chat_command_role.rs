@@ -30,3 +30,21 @@ impl ChatCommandRole {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{ChatConfig, OwnCommand};
+    use crate::shortcut_list::ShortcutRow;
+
+    #[test]
+    fn each_role_reads_its_own_part_of_the_row() {
+        let chat = ChatConfig { commands: vec![OwnCommand { id: "chat-2".into(), line: "/afk back in 5".into() }], last_id: 2 };
+        let shortcuts = ShortcutRow::list(&chat.commands, |s| if s.id == "chat-2" { "F7".into() } else { String::new() });
+        let rows = ChatCommandRow::list(&chat, &shortcuts);
+        assert_eq!(
+            ChatCommandRole::ALL.map(|role| role.value(&rows[0])),
+            [RoleValue::Text("chat-2"), RoleValue::Text("/afk back in 5"), RoleValue::Text("F7")]
+        );
+    }
+}
