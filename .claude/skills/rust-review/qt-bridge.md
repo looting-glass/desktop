@@ -49,7 +49,10 @@ Rules to check:
 
 A list QML shows is a cxx-qt `QAbstractListModel` singleton (`#[base = QAbstractListModel]`,
 `#[qml_element]`, `#[qml_singleton]`), one per list in its own file, registered in `build.rs`'s
-`.files([…])` and declared in `main.rs`. The cxx-qt 0.10 example to follow is
+`.files([…])` and declared in `main.rs`. The base class is declared once, in `list_model.rs`'s
+bridge, and each model's bridge refers to it (`type QAbstractListModel =
+crate::list_model::qobject::QAbstractListModel;`): cxx-qt names the casts it generates for a C++
+class after the class alone, so declaring it in two bridges fails to link. The cxx-qt 0.10 example to follow is
 `examples/qml_features/rust/src/custom_base_class.rs` in KDAB/cxx-qt at `v0.10.0`.
 
 - **Reaching the model from Rust.** QML creates a singleton the first time it's used, so the
@@ -63,7 +66,9 @@ A list QML shows is a cxx-qt `QAbstractListModel` singleton (`#[base = QAbstract
   `unsafe` block anywhere else, a begin without its end on every path, or the data changed outside
   the begin/end pair.
 - **The smallest notification that's true**: `dataChanged` for one edited row, insert/remove for
-  added or removed rows, a reset only when the whole list is replaced. A reset where a row change
+  added or removed rows, a reset only when the whole list is replaced. A list whose rows are
+  edited gets `update_rows` (`list_model!(…, edited in place)`), which works out the change with
+  `RowsChange::between`. A reset where a row change
   would do throws away the delegates and the focus the model exists to keep.
 - **Roles** are named after the fields QML read before (`price`, `seller`, …), declared once
   (`role_names`), and `data` returns an empty `QVariant` for an unknown role or a row out of

@@ -4,13 +4,9 @@
 
 #[cxx_qt::bridge]
 pub mod qobject {
-    unsafe extern "C++Qt" {
-        include!(<QtCore/QAbstractListModel>);
-        #[qobject]
-        type QAbstractListModel;
-    }
-
     unsafe extern "C++" {
+        include!(<QtCore/QAbstractListModel>);
+        type QAbstractListModel = crate::list_model::qobject::QAbstractListModel;
         include!("cxx-qt-lib/qhash.h");
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
         include!("cxx-qt-lib/qmodelindex.h");

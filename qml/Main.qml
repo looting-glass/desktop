@@ -51,17 +51,17 @@ Window {
         Backend.saveOverlay()
     }
 
-    // The search spec (`trade::Spec`), as edited in the overlay. Rust owns it (`EditedSpec`):
-    // edits go to Backend, which sets `Backend.spec` again with each one.
+    // The search spec's single values (`SpecValues`), as edited in the overlay. Rust owns the spec
+    // (`EditedSpec`): edits go to Backend, which sets `Backend.spec` again with each one. Its
+    // filters are the `SearchFilters` model.
     property var spec: null
-    // Off while the spec changes to one with other filter rows (or none, or a new check's), so a
-    // binding guarded by it never reads into a null spec or a filter row the new spec doesn't
-    // have. A binding on `spec !== null` could run after the bindings it guards, which then read
-    // `filters` of null. An edit keeps the rows, so it stays on and the rows keep their delegates.
+    // Off while there's no spec: dropped before `spec` goes null and raised after it's set, so a
+    // binding guarded by it never reads into a null spec. A binding on `spec !== null` could run
+    // after the bindings it guards, which then read the fields of null.
     property bool hasSpec: false
     function loadSpec() {
         const next = Json.parse(Backend.spec, null, "search spec")
-        if (next === null || !hasSpec || next.filters.length !== spec.filters.length) hasSpec = false
+        if (next === null) hasSpec = false
         spec = next
         hasSpec = next !== null
     }
@@ -74,17 +74,11 @@ Window {
     property bool searchWaiting: false
     readonly property var exchange: Json.parse(Backend.exchange, null, "bulk exchange")
     readonly property var mapInfo: Json.parse(Backend.mapInfo, null, "map check")
-    readonly property int enabledStats: hasSpec ? spec.filters.filter(f => f.enabled).length : 0
 
     Connections {
         target: Backend
-        // A new item: a Search pressed for the previous one's filters no longer applies, and its
-        // filter rows start afresh.
-        function onCheckChanged() {
-            win.searchWaiting = false
-            win.hasSpec = false
-            win.loadSpec()
-        }
+        // A new item: a Search pressed for the previous one's filters no longer applies.
+        function onCheckChanged() { win.searchWaiting = false }
         function onSpecChanged() { win.loadSpec() }
         function onOverlayStateChanged() {
             if (win.searchWaiting && win.canSearch()) {
@@ -213,7 +207,7 @@ Window {
                         muted: !corrupted
                         text: corrupted ? "Corrupted" : "Not corrupted"
                     }
-                    Chip { appTheme: theme; accent: true; text: win.enabledStats + " of " + (win.hasSpec ? win.spec.filters.length : 0) + " filters" }
+                    Chip { appTheme: theme; accent: true; text: SearchFilters.enabledCount + " of " + SearchFilters.count + " filters" }
                 }
                 Label {
                     visible: Backend.overlayState === "error" || Backend.overlayState === "searchError"
@@ -235,6 +229,7 @@ Window {
                     appTheme: theme
                     spec: win.spec
                     hasSpec: win.hasSpec
+                    filters: SearchFilters
                     Layout.fillWidth: true
                     onFilterToggled: index => Backend.toggleFilter(index)
                     onBoundSet: (index, bound, value) => Backend.setBound(index, bound, value)

@@ -3,11 +3,13 @@
 //! the view, so none can leave a field from the item before behind.
 
 use crate::check::Ticket;
+use crate::config::ListingStatus;
 use crate::edited_spec::EditedSpec;
 use crate::exchange::Exchange;
+use crate::filter_row::FilterRow;
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
-use crate::trade::{Listing, Spec};
+use crate::trade::{CorruptedSearch, Listing, Spec};
 use serde::Serialize;
 
 /// Which part of a check the overlay is showing.
@@ -52,6 +54,35 @@ pub struct OverlayView {
     pub trade_url: String,
     pub suggestion: String,
     pub price_note: String,
+}
+
+/// The spec's single values, which the overlay reads as JSON; its filters are rows of the
+/// `SearchFilters` model.
+#[derive(Debug, Serialize)]
+struct SpecValues<'a> {
+    class: &'a str,
+    base: Option<&'a str>,
+    use_base: bool,
+    category: Option<&'a str>,
+    item_level: Option<u32>,
+    corrupted: bool,
+    search_corrupted: CorruptedSearch,
+    status: ListingStatus,
+}
+
+impl<'a> From<&'a Spec> for SpecValues<'a> {
+    fn from(spec: &'a Spec) -> Self {
+        SpecValues {
+            class: &spec.class,
+            base: spec.base.as_deref(),
+            use_base: spec.use_base,
+            category: spec.category.as_deref(),
+            item_level: spec.item_level,
+            corrupted: spec.corrupted,
+            search_corrupted: spec.search_corrupted,
+            status: spec.status,
+        }
+    }
 }
 
 /// The view's values as the overlay reads them, JSON.
@@ -120,10 +151,15 @@ impl OverlayView {
         self.spec.as_mut().map(EditedSpec::searched)
     }
 
+    /// The rows of the spec's filters, none without a spec.
+    pub fn filter_rows(&self) -> Vec<FilterRow> {
+        self.spec.as_ref().map(|spec| FilterRow::list(&spec.spec().filters)).unwrap_or_default()
+    }
+
     /// The values as JSON for the overlay, which reads one that isn't there as empty.
     pub fn json(&self) -> OverlayJson {
         OverlayJson {
-            spec: json_or_empty(self.spec.as_ref().map(EditedSpec::spec)),
+            spec: json_or_empty(self.spec.as_ref().map(|spec| SpecValues::from(spec.spec())).as_ref()),
             map_info: json_or_empty(self.map_info.as_ref()),
             exchange: json_or_empty(self.exchange.as_ref()),
         }
@@ -333,7 +369,11 @@ mod tests {
             json.exchange,
             r#"{"offers":[],"best":"11 chaos","total":4,"url":"https://www.pathofexile.com/trade/exchange/Standard/abc"}"#
         );
-        assert!(json.spec.starts_with(r#"{"game":"poe1","league":"Standard","status":"securable","#), "{}", json.spec);
+        assert_eq!(
+            json.spec,
+            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","status":"securable"}"#,
+            "the filters are the SearchFilters model's rows"
+        );
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
     }
 }

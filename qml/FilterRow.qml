@@ -11,7 +11,8 @@ import "textScale.js" as TextScale
 // filter.
 ToggleRow {
     id: row
-    // The filter from the search spec (`trade::Filter` as JSON).
+    // The filter's row of the spec's filters, with its roles: id, label, tag, min and max (the
+    // fields' text), tier (0 for none) and range (`FilterRow` in Rust).
     required property var filter
     required property color faintText
     signal boundEdited(string bound, var value)
@@ -37,7 +38,7 @@ ToggleRow {
         opacity: row.valued ? 1 : 0
         enabled: row.valued
         horizontalAlignment: Text.AlignHCenter
-        text: row.filter[bound] != null ? row.filter[bound] : ""
+        text: row.filter[bound]
         // A number or nothing: empty ends the edit like a number does, so clearing a bound
         // applies, while a lone "-" or "," is still being typed.
         validator: RegularExpressionValidator { regularExpression: /(-?(\d+([.,]\d*)?|[.,]\d+))?/ }
@@ -72,14 +73,14 @@ ToggleRow {
                 }
                 // Advanced item text: tier and roll range, top tier highlighted.
                 Label {
-                    visible: row.filter.tier != null
+                    visible: row.filter.tier > 0
                     text: " · T" + row.filter.tier
                     font.pointSize: TextScale.points(7)
                     font.bold: row.filter.tier === 1
                     color: row.filter.tier === 1 ? row.accent : row.faintText
                 }
                 Label {
-                    visible: row.filter.range != null
+                    visible: row.filter.range !== ""
                     text: " · " + row.filter.range
                     font.pointSize: TextScale.points(7)
                     color: row.faintText

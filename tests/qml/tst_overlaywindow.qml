@@ -19,8 +19,11 @@ Item {
         readonly property string spec: JSON.stringify({
             class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
             search_corrupted: "any", status: "securable", item_level: 82, corrupted: false,
-            filters: [{ id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo",
-                        enabled: true, min: 41, max: 63 }],
+        })
+        readonly property var lifeFilter: ({
+            id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo", enabled: true,
+            min: "41", max: "63", tier: 0, range: "", section: "Totals (pseudo stats)",
+            firstInSection: true, sectionDetail: "1 of 1",
         })
 
         function init() {
@@ -35,6 +38,13 @@ Item {
             Backend.specEdits = []
             Backend.searches = 0
             Listings.clear()
+            SearchFilters.clear()
+            SearchFilters.enabledCount = 0
+        }
+        // The boots' filters, as the SearchFilters model's reset gives them.
+        function showFilters() {
+            SearchFilters.append(lifeFilter)
+            SearchFilters.enabledCount = 1
         }
 
         // A check of the boots whose listings are in.
@@ -42,6 +52,7 @@ Item {
             Backend.overlayVisible = true
             Backend.spec = spec
             Backend.check++
+            showFilters()
             Backend.overlayState = "result"
             // The card's size, as cpp/main.cpp gives the window where it's the card (Windows), so
             // clicks land where a player's would.
@@ -66,6 +77,7 @@ Item {
             Backend.overlayVisible = true
             Backend.overlayState = "loading"
             Backend.spec = spec
+            showFilters()
             Backend.title = "Havoc Stride — Slink Boots"
             Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
             Backend.message = "Matched: 1"

@@ -11,14 +11,18 @@ ColumnLayout {
     id: editor
     // The window's AppTheme, for the icon set and the faded colours.
     required property var appTheme
-    // The search spec (`trade::Spec` as JSON), set again after every edit.
+    // The search spec's single values (`SpecValues` in Rust, as JSON), set again after every edit.
     required property var spec
-    // Off while the spec changes to one with other filter rows, so no binding reads a row the new
-    // spec doesn't have.
+    // Off while there's no spec, so no binding reads into a null one.
     required property bool hasSpec
+    // The spec's filters, a list model with the roles id, label, tag, enabled, min and max (the
+    // fields' text), tier (0 for none), range, section, firstInSection and sectionDetail (the
+    // section's "2 of 6" on the row that opens it): `SearchFilters` (src/search_filters.rs) in the
+    // overlay.
+    required property var filters
     // The filters are shown; folded with the button below them, kept from one check to the next.
     property bool expanded: true
-    readonly property bool hasFilters: hasSpec && spec.filters.length > 0
+    readonly property bool hasFilters: hasSpec && filters.count > 0
     // The edits, a filter being its row `index` and a bound "min" or "max".
     signal filterToggled(int index)
     signal boundSet(int index, string bound, real value)
@@ -31,25 +35,12 @@ ColumnLayout {
     visible: hasSpec && (expanded || hasFilters)
     spacing: 6
 
-    // Heading for a filter's group in the list: item properties, pseudo totals, then the item's own mods.
-    function filterSection(tag) {
-        if (tag === "pseudo") return "Totals (pseudo stats)"
-        if (tag === "property" || tag === "weapon" || tag === "socket" || tag === "influence") return "Properties"
-        return "Mods"
-    }
-
     // Filter groups the user folded away, by heading; kept for the rest of the session.
     property var collapsed: ({})
     function toggleSection(section) {
         const c = Object.assign({}, collapsed)
         c[section] = !c[section]
         collapsed = c
-    }
-    // "2 of 6" ticked filters in a group, shown next to its heading.
-    function sectionCount(section) {
-        if (!hasSpec) return ""
-        const fs = spec.filters.filter(f => filterSection(f.tag) === section)
-        return fs.filter(f => f.enabled).length + " of " + fs.length
     }
 
     // Filters carry no checkbox, so say once what clicking them does.
@@ -109,40 +100,37 @@ ColumnLayout {
         }
     }
 
-    // Over the number of filters, not the list: the spec is set again on every edit, and a new
-    // list would rebuild every row, losing the focus of a min or max being typed in. The count
-    // stays the same, so the rows stay and read their filter afresh.
+    // An edit changes its rows in place, so the rows keep their delegates, and the focus of a min
+    // or max being typed in.
     Repeater {
-        model: editor.hasSpec && editor.expanded ? editor.spec.filters.length : 0
+        model: editor.expanded ? editor.filters : null
         delegate: ColumnLayout {
             id: group
             required property int index
-            readonly property var filter: editor.spec.filters[index]
-            readonly property string section: editor.filterSection(filter.tag)
-            readonly property bool first: index === 0
-                || editor.filterSection(editor.spec.filters[index - 1].tag) !== section
+            // The row's roles, read through `model`: `id` and `enabled` can't be properties of
+            // their own here.
+            required property var model
+            readonly property bool folded: editor.collapsed[model.section] === true
             Layout.fillWidth: true
             spacing: 2
-
-            readonly property bool folded: editor.collapsed[section] === true
             // Hide folded rows entirely, so they don't leave layout spacing behind.
-            visible: first || !folded
+            visible: model.firstInSection || !folded
 
             // Totals and the mods they sum get headings, so they don't blur together.
             SectionHeader {
-                visible: group.first
+                visible: group.model.firstInSection
                 Layout.fillWidth: true
                 Layout.topMargin: group.index === 0 ? 0 : 6
                 appTheme: editor.appTheme
-                title: group.section
-                detail: editor.sectionCount(group.section)
+                title: group.model.section
+                detail: group.model.sectionDetail
                 folded: group.folded
-                onToggled: editor.toggleSection(group.section)
+                onToggled: editor.toggleSection(group.model.section)
             }
             FilterRow {
                 visible: !group.folded
-                filter: group.filter
-                on: group.filter.enabled
+                filter: group.model
+                on: group.model.enabled
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText

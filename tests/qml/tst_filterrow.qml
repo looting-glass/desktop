@@ -26,17 +26,17 @@ Item {
         TestRow {
             id: life
             filter: ({ id: "explicit.stat_3299347043", label: "+52 to maximum Life", tag: "explicit",
-                       min: 46, max: 58, tier: 2, range: "50–59" })
+                       min: "46", max: "58", tier: 2, range: "50–59" })
         }
         TestRow {
             id: speed
             filter: ({ id: "explicit.stat_2250533757", label: "25% increased Movement Speed",
-                       tag: "explicit", min: 22, max: 28 })
+                       tag: "explicit", min: "22", max: "28", tier: 0, range: "" })
         }
         TestRow {
             id: fractured
             filter: ({ id: "flag:fractured", label: "Fractured", tag: "property",
-                       min: null, max: null })
+                       min: "", max: "", tier: 0, range: "" })
         }
     }
 
@@ -70,8 +70,8 @@ Item {
         function init() {
             for (const row of [life, speed, fractured]) {
                 row.on = true
-                field(row, "min").text = row.filter.min != null ? row.filter.min : ""
-                field(row, "max").text = row.filter.max != null ? row.filter.max : ""
+                field(row, "min").text = row.filter.min
+                field(row, "max").text = row.filter.max
             }
             root.forceActiveFocus()
             for (const spy of [lifeToggled, lifeBound, speedToggled]) spy.clear()
