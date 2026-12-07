@@ -100,9 +100,9 @@ fn bound_text(bound: Option<f64>) -> String {
 /// "2 of 6": how many of the filters in `section` are on, of how many. `sections` holds each
 /// filter's section.
 fn section_detail(filters: &[Filter], sections: &[FilterSection], section: FilterSection) -> String {
-    let in_section: Vec<_> = filters.iter().zip(sections).filter(|&(_, &of)| of == section).map(|(filter, _)| filter).collect();
-    let enabled = in_section.iter().filter(|filter| filter.enabled).count();
-    format!("{enabled} of {}", in_section.len())
+    let in_section = || filters.iter().zip(sections).filter(move |&(_, &of)| of == section).map(|(filter, _)| filter);
+    let enabled = in_section().filter(|filter| filter.enabled).count();
+    format!("{enabled} of {}", in_section().count())
 }
 
 #[cfg(test)]
