@@ -67,6 +67,8 @@ fn main() {
         "src/search_filters.rs",
         "src/shortcut_rows_model.rs",
         "src/chat_commands_model.rs",
+        "src/pinned_trades_model.rs",
+        "src/checked_route_model.rs",
     ])
     // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE. In the
     // module's resources at their paths here, beside the QML files, so QML names them relative to

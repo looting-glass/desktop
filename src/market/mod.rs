@@ -186,7 +186,7 @@ fn note(why: NoRoute) -> &'static str {
 }
 
 /// A route's step checked against the bulk exchange's current offers, as the window shows it.
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CheckedStep {
     /// "300 Exalted Orb → 16.7 Chaos Orb (18 exalted for 1, stock 400)", or why there's no offer.
     pub text: String,
