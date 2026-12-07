@@ -63,14 +63,19 @@ list_model!(qobject::CheckedRoute, rows: CheckedStep, roles: CheckedStepRole);
 
 static MODEL: ModelThread<qobject::CheckedRoute> = ModelThread::new();
 
-/// Show `steps`; none once the route they checked is gone.
+/// Show `steps`, the route just checked.
 pub fn replace(steps: Vec<CheckedStep>) {
     MODEL.queue(move |model| model.replace_rows(steps));
 }
 
+/// Show no steps: the route they checked is gone.
+pub fn clear() {
+    replace(Vec::new());
+}
+
 impl cxx_qt::Initialize for qobject::CheckedRoute {
-    // Nothing to load: a route is checked only when asked, in the currency window, and QML makes
-    // this model with the window.
+    // Nothing to load: QML makes this model with the currency window, and a route is checked only
+    // when asked there, so the model is there before its first rows are.
     fn initialize(self: Pin<&mut Self>) {
         MODEL.store(self.qt_thread());
     }

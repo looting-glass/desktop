@@ -70,8 +70,9 @@ pub fn replace(trades: Vec<PinnedTrade>) {
 }
 
 impl cxx_qt::Initialize for qobject::PinnedTrades {
-    // Nothing to load: the pins show once `Market` has loaded the items they're matched to, which
-    // it does as the currency window opens, and QML makes this model with the window.
+    // Nothing to load: the pins show once `Market` has loaded the items they're matched to. QML
+    // makes this model with the currency window, whose delegates bind to it, and `Market.load`
+    // starts only as the window opens, so the model is there before its first rows are.
     fn initialize(self: Pin<&mut Self>) {
         MODEL.store(self.qt_thread());
     }

@@ -150,7 +150,7 @@ impl qobject::Market {
         let (have, want) = (have.to_string(), want.to_string());
         let items = self.items.clone();
         self.as_mut().run(Job::Convert, async move { market::convert(&scope, &items, &have, &want, amount).await }, |mut m, found| {
-            checked_route_model::replace(Vec::new());
+            checked_route_model::clear();
             match found {
                 Ok(converted) => {
                     m.as_mut().rust_mut().route = converted.route;
@@ -171,7 +171,7 @@ impl qobject::Market {
         self.as_mut().forget(Job::Check);
         self.as_mut().rust_mut().route = None;
         self.as_mut().set_conversion(QString::default());
-        checked_route_model::replace(Vec::new());
+        checked_route_model::clear();
         self.as_mut().set_error(QString::default());
     }
 
@@ -211,8 +211,7 @@ impl qobject::Market {
     }
 
     fn item(&self, id: &QString) -> QString {
-        let id = id.to_string();
-        json(&self.items.iter().find(|item| item.id == id))
+        json(&market::listed_item(&self.items, &id.to_string()))
     }
 
     fn show_pins(self: Pin<&mut Self>) {

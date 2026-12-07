@@ -1,7 +1,8 @@
 //! What each part of a pinned trade's row in the currency window's sidebar reads from a
 //! `PinnedTrade`: the roles of the `PinnedTrades` model (`pinned_trades_model.rs`). Each item's
-//! values are roles of their own, as the QML tests' stand-in, a `ListModel`, would turn a nested
-//! item into a model of its own.
+//! values are roles of their own, plain values the delegate's `required property`s take, rather
+//! than the item as one object (which the QML tests' stand-in, a `ListModel`, would also turn into
+//! a model of its own).
 
 use crate::list_model::RoleValue;
 use crate::market::pins::PinnedTrade;

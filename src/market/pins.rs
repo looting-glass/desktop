@@ -1,6 +1,6 @@
 //! The trades pinned in the currency window, matched to the items traded right now.
 
-use super::Item;
+use super::{Item, listed_item};
 use crate::config::CurrencyPin;
 
 /// A pinned trade, with both its items.
@@ -13,7 +13,7 @@ pub struct PinnedTrade {
 /// The pinned trades, in the order they were pinned; a trade with an item not traded in this
 /// league right now is left out.
 pub fn pinned(items: &[Item], pins: &[CurrencyPin]) -> Vec<PinnedTrade> {
-    let find = |id: &str| items.iter().find(|item| item.id == id).cloned();
+    let find = |id: &str| listed_item(items, id).cloned();
     pins.iter().filter_map(|pin| Some(PinnedTrade { have: find(&pin.have)?, want: find(&pin.want)? })).collect()
 }
 
