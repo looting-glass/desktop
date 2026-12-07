@@ -49,7 +49,6 @@ pub mod qobject {
         #[qproperty(QString, info_label)]
         #[qproperty(QString, game_label)]
         #[qproperty(QString, desktop_info)]
-        #[qproperty(QString, shortcuts)]
         #[qproperty(QString, shortcut_error)]
         #[qproperty(QString, shortcut_check)]
         #[qproperty(QString, leagues)]
@@ -220,8 +219,6 @@ pub struct BackendRust {
     game_label: QString,
     /// How the app works with this desktop, as JSON (`platform::DesktopInfo`).
     desktop_info: QString,
-    /// Global shortcuts for the settings window, as JSON (`platform::ShortcutList`).
-    shortcuts: QString,
     /// Why the last shortcut change didn't apply (e.g. the key is taken), or empty.
     shortcut_error: QString,
     /// The last recorded key combination, checked for conflicts (JSON `platform::ShortcutCheck`).
@@ -606,8 +603,9 @@ fn shortcut_task(change: impl std::future::Future<Output = anyhow::Result<()>> +
     });
 }
 
+/// List the shortcuts anew, for Settings.
 async fn refresh_shortcuts() {
     let list = Desktop::shortcut_list().await;
-    let json = q(serde_json::to_string(&list).unwrap_or_default());
-    ui(move |b| b.set_shortcuts(json));
+    crate::chat_commands_model::show_keys(list.rows.clone());
+    crate::shortcut_rows_model::replace(list);
 }

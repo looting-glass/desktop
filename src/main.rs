@@ -4,6 +4,9 @@
 
 mod bridge;
 mod chat;
+mod chat_command_role;
+mod chat_command_row;
+mod chat_commands_model;
 mod check;
 mod config;
 mod detect;
@@ -39,6 +42,8 @@ mod renderer;
 mod search_filters;
 mod shared;
 mod shortcut_list;
+mod shortcut_role;
+mod shortcut_rows_model;
 mod stash_search;
 mod suggest;
 mod theme;

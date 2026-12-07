@@ -59,7 +59,15 @@ fn main() {
         "qml/ThemeTile.qml",
         "qml/ColorField.qml",
     ]))
-    .files(["src/bridge.rs", "src/market_bridge.rs", "src/list_model.rs", "src/listings_model.rs", "src/search_filters.rs"])
+    .files([
+        "src/bridge.rs",
+        "src/market_bridge.rs",
+        "src/list_model.rs",
+        "src/listings_model.rs",
+        "src/search_filters.rs",
+        "src/shortcut_rows_model.rs",
+        "src/chat_commands_model.rs",
+    ])
     // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE. In the
     // module's resources at their paths here, beside the QML files, so QML names them relative to
     // itself ("icons/close.svg") and the Qt Quick tests find the same files in the checkout.

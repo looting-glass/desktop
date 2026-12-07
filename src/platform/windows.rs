@@ -111,7 +111,7 @@ impl Platform for Windows {
     /// Windows hotkeys are edited as text in the settings window (`[shortcuts]` in the config).
     async fn shortcut_list() -> super::ShortcutList {
         let cfg = Config::current();
-        let rows = super::shortcut_rows(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
+        let rows = crate::shortcut_list::ShortcutRow::list(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
         super::ShortcutList {
             editable_here: true,
             game_only: true,

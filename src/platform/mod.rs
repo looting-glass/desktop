@@ -101,13 +101,13 @@ impl DesktopInfo {
 }
 
 /// Global shortcuts as the settings window shows them.
-#[derive(Debug, Clone, Default, serde::Serialize)]
+#[derive(Debug, Clone, Default)]
 pub struct ShortcutList {
     /// The keys can be changed in the settings window itself.
     pub editable_here: bool,
     /// How to bind the keys, from the shortcuts provider in use.
     pub bind_help: BindHelp,
-    pub rows: Vec<ShortcutRow>,
+    pub rows: Vec<crate::shortcut_list::ShortcutRow>,
     pub error: String,
     /// Hyprland: the file of binds Looting Glass writes, which the user's config sources.
     pub file: Option<ShortcutFile>,
@@ -152,56 +152,6 @@ pub struct ShortcutCheck {
     pub conflict: String,
     /// Why the key can't be used here, in words; empty when it can.
     pub refused: String,
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct ShortcutRow {
-    pub id: String,
-    pub description: String,
-    /// The part of *Settings → Shortcuts* it's listed in.
-    pub section: crate::shortcut_list::Section,
-    /// A built-in chat command's line ("/hideout"), or empty.
-    pub line: String,
-    /// "PoE 1" for a chat command only that game has, or empty.
-    pub only_in: String,
-    /// One of the player's own chat commands, which Settings lists from the config to edit.
-    pub own: bool,
-    /// It acts on the game (`Scope::Game`).
-    pub in_game: bool,
-    /// "Ctrl+D", or empty when unassigned.
-    pub keys: String,
-}
-
-impl ShortcutRow {
-    fn new(shortcut: crate::shortcut_list::Shortcut, keys: String) -> ShortcutRow {
-        use crate::shortcut_list::Kind;
-        let (line, only_in) = match shortcut.kind {
-            Kind::Chat { line, only_in } => (line, only_in.map(|game| game.short()).unwrap_or_default()),
-            Kind::App | Kind::OwnChat => ("", ""),
-        };
-        ShortcutRow {
-            own: shortcut.kind == Kind::OwnChat,
-            in_game: shortcut.scope == crate::shortcut_list::Scope::Game,
-            line: line.into(),
-            only_in: only_in.into(),
-            id: shortcut.id,
-            description: shortcut.description,
-            section: shortcut.section,
-            keys,
-        }
-    }
-}
-
-/// A row for each shortcut in settings order, the player's chat commands (`own`) included, with
-/// the keys `keys_of` gives it.
-fn shortcut_rows(own: &[crate::config::OwnCommand], keys_of: impl Fn(&crate::shortcut_list::Shortcut) -> String) -> Vec<ShortcutRow> {
-    crate::shortcut_list::all(own)
-        .into_iter()
-        .map(|shortcut| {
-            let keys = keys_of(&shortcut);
-            ShortcutRow::new(shortcut, keys)
-        })
-        .collect()
 }
 
 #[cfg(target_os = "linux")]

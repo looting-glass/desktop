@@ -1,24 +1,22 @@
 import QtQuick
 import QtTest
+import dev.lootingglass
 import "../../qml"
 
-// Settings → Shortcuts: sections that fold away, and the player's own chat commands.
+// Settings → Shortcuts on the stand-ins of the ShortcutRows and ChatCommands models: sections that
+// fold away and show only their own shortcuts, and the player's own chat commands, edited in place.
 Item {
     width: 700
     height: 600
 
-    function sampleList() {
-        return {
-            editable_here: true, game_only: true, file: null, error: "",
-            bind_help: { text: "Click a shortcut's keys to change them.", snippet: "", desktop_editor: false },
-            rows: [
-                { id: "price-check", section: "price-check", description: "Price check", line: "", only_in: "", in_game: true, keys: "Ctrl+D", own: false },
-                { id: "settings", section: "windows", description: "Open Settings", line: "", only_in: "", in_game: false, keys: "", own: false },
-                { id: "hideout", section: "chat-commands", description: "Go to your hideout", line: "/hideout", only_in: "", in_game: true, keys: "F5", own: false },
-                { id: "own-1", section: "chat-commands", description: "/afk", line: "/afk", only_in: "", in_game: true, keys: "F7", own: true },
-            ],
-        }
-    }
+    // The rows ShortcutRows gives, one of them the own command chat-1.
+    readonly property var sampleRows: [
+        { id: "price-check", section: "price-check", description: "Price check", line: "", onlyIn: "", inGame: true, keys: "Ctrl+D", own: false },
+        { id: "settings", section: "windows", description: "Open Settings", line: "", onlyIn: "", inGame: false, keys: "", own: false },
+        { id: "hideout", section: "chat-commands", description: "Go to your hideout", line: "/hideout", onlyIn: "", inGame: true, keys: "F5", own: false },
+        { id: "kingsmarch", section: "chat-commands", description: "Go to Kingsmarch", line: "/kingsmarch", onlyIn: "PoE 1", inGame: true, keys: "", own: false },
+        { id: "chat-1", section: "chat-commands", description: "/afk", line: "", onlyIn: "", inGame: true, keys: "F7", own: true },
+    ]
 
     ShortcutEdits { id: edits; mode: "record" }
 
@@ -27,7 +25,8 @@ Item {
         anchors.fill: parent
         appTheme: TestTheme {}
         edits: edits
-        shortcutList: sampleList()
+        shortcuts: ShortcutRows
+        commands: ChatCommands
     }
 
     TestCase {
@@ -35,8 +34,18 @@ Item {
         when: windowShown
 
         function init() {
+            ShortcutRows.clear()
+            for (const row of sampleRows)
+                ShortcutRows.append(row)
+            ShortcutRows.gameOnly = true
+            ShortcutRows.bindHelp = JSON.stringify({ text: "Click a shortcut's keys to change them.", snippet: "", desktop_editor: false })
+            ShortcutRows.error = ""
+            ChatCommands.clear()
+            ChatCommands.append({ id: "chat-1", line: "/afk", keys: "F7" })
+            edits.mode = "record"
+            edits.discardRecorded()
+            edits.discardTyped()
             page.folded = {}
-            page.commands = [{ id: "own-1", line: "/afk" }]
             page.error = ""
             waitForRendering(page)
         }
@@ -61,6 +70,27 @@ Item {
         function header(title) {
             return shownItems(page).find(i => i.title === title && i.folded !== undefined)
         }
+        // The texts shown under the header titled `title`, up to the next header.
+        function sectionTexts(title) {
+            const items = shownItems(page)
+            const start = items.indexOf(header(title))
+            const next = items.findIndex((i, n) => n > start && i.title !== undefined && i.folded !== undefined)
+            return items.slice(start + 1, next < 0 ? undefined : next).filter(i => typeof i.text === "string").map(i => i.text)
+        }
+        // The keys shown for shortcut `id`.
+        function boundKeys(id) {
+            return shownItems(page).find(i => i.shortcutId === id && i.keys !== undefined)
+        }
+
+        function test_each_section_shows_only_its_shortcuts() {
+            const priceCheck = sectionTexts("Price check")
+            verify(priceCheck.includes("Price check") && !priceCheck.includes("Open Settings"), priceCheck)
+            const windows = sectionTexts("Windows")
+            verify(windows.includes("Open Settings") && !windows.includes("Price check"), windows)
+            const chat = sectionTexts("Chat commands")
+            verify(chat.includes("Go to your hideout") && chat.includes("PoE 1"), chat)
+            verify(!chat.includes("Open Settings") && !chat.includes("Price check"), chat)
+        }
 
         function test_sections_fold_away() {
             verify(visibleTexts().includes("Open Settings"))
@@ -68,6 +98,9 @@ Item {
             waitForRendering(page)
             verify(!visibleTexts().includes("Open Settings"))
             verify(visibleTexts().includes("Price check"), "the other sections stay")
+            mouseClick(header("Chat commands"))
+            waitForRendering(page)
+            compare(commandFields().length, 0, "the own commands fold with their section")
         }
 
         function test_own_commands_are_listed_apart() {
@@ -80,8 +113,8 @@ Item {
         function test_a_new_command_waits_for_save_to_get_keys() {
             mouseClick(shown("addCommand")[0])
             waitForRendering(page)
-            compare(page.commands.length, 2)
-            compare(page.commands[1].id, "")
+            compare(ChatCommands.count, 2)
+            compare(ChatCommands.get(1).id, "")
             verify(visibleTexts().includes("Save, then set its keys"))
         }
 
@@ -91,25 +124,67 @@ Item {
             const field = commandFields()[1]
             mouseClick(field)
             for (const key of [Qt.Key_Slash, Qt.Key_O, Qt.Key_O, Qt.Key_S]) keyClick(key)
-            compare(page.commands[1].line, "/oos")
+            compare(ChatCommands.get(1).line, "/oos")
             verify(commandFields()[1].activeFocus)
         }
 
-        function test_a_command_can_be_deleted() {
-            page.addCommand()
-            page.setCommandLine(1, "/remaining")
+        function test_a_line_keeps_the_focus_while_other_commands_come_and_go() {
+            const field = commandFields()[0]
+            mouseClick(field)
+            keyClick(Qt.Key_Space)
+            ChatCommands.add()
             waitForRendering(page)
+            compare(commandFields().length, 2)
+            verify(commandFields()[0] === field && field.activeFocus, "added after it")
+            ChatCommands.remove(1)
+            waitForRendering(page)
+            compare(commandFields().length, 1)
+            verify(commandFields()[0] === field && field.activeFocus, "removed after it")
+            keyClick(Qt.Key_X)
+            compare(ChatCommands.get(0).line, "/afk x")
+        }
+
+        function test_deleting_a_command_removes_its_row_alone() {
+            ChatCommands.add()
+            ChatCommands.setLine(1, "/remaining")
+            waitForRendering(page)
+            const remaining = commandFields()[1]
             // Its left edge: the scroll bar can lie over the right one.
             mouseClick(shown("deleteCommand")[0], 2, 10)
-            compare(page.commands, [{ id: "", line: "/remaining" }])
+            compare(ChatCommands.commands(), JSON.stringify([{ id: "", line: "/remaining" }]))
             waitForRendering(page)
             compare(commandFields().map(f => f.text), ["/remaining"])
+            verify(commandFields()[0] === remaining, "the other command keeps its field")
+        }
+
+        function test_recorded_keys_show_on_their_row() {
+            compare(boundKeys("chat-1").keys, "F7", "an own command's saved keys")
+            compare(boundKeys("hideout").keys, "F5")
+            edits.stage("chat-1", 0x1000035, "F8", "")
+            edits.stage("settings", 0x4000049, "Ctrl+I", "")
+            waitForRendering(page)
+            compare(boundKeys("chat-1").keys, "F8")
+            compare(boundKeys("settings").keys, "Ctrl+I")
+            compare(boundKeys("hideout").keys, "F5", "the others keep theirs")
+        }
+
+        function test_typed_keys_show_on_their_row() {
+            edits.mode = "type"
+            edits.type("kingsmarch", "Ctrl+K")
+            waitForRendering(page)
+            verify(sectionTexts("Chat commands").includes("Ctrl+K"))
+            compare(boundKeys("kingsmarch").typedKeys, "Ctrl+K")
+            compare(boundKeys("hideout").typedKeys, undefined, "typed for its row only")
         }
 
         function test_an_error_shows() {
             page.error = "Ctrl+D is taken by Spectacle"
             waitForRendering(page)
             verify(visibleTexts().includes("Ctrl+D is taken by Spectacle"))
+            page.error = ""
+            ShortcutRows.error = "The portal isn't running"
+            waitForRendering(page)
+            verify(visibleTexts().includes("The portal isn't running"), "the list's own error")
         }
     }
 }
