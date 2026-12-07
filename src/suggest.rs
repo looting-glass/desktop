@@ -95,7 +95,7 @@ fn median(amounts: &[f64]) -> f64 {
 /// to beat. A search that takes in-person sellers can't tell their listings apart from instant
 /// buyout ones, so any old listing there may be an AFK seller's.
 pub fn is_stale(listed: DateTime<Utc>, status: ListingStatus, now: DateTime<Utc>) -> bool {
-    status != ListingStatus::Securable && now - listed > STALE_AFTER
+    status.takes_in_person() && now - listed > STALE_AFTER
 }
 
 #[cfg(test)]
@@ -147,7 +147,8 @@ mod tests {
 
     #[test]
     fn old_instant_buyout_listings_count() {
-        // The PoE 2 boots in #198: 75 matches, and all ten shown listed 40–91 days before.
+        // Ages like the PoE 2 boots in #198, whose ten shown were listed 40–91 days before; the
+        // prices are made up.
         let listings: Vec<Asking> = [(1.0, 40), (1.0, 52), (2.0, 55), (2.0, 61), (3.0, 64), (3.0, 70), (5.0, 91)]
             .map(|(amount, days)| asking(amount, "exalted", days * 24))
             .to_vec();
