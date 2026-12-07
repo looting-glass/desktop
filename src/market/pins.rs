@@ -4,7 +4,7 @@ use super::Item;
 use crate::config::CurrencyPin;
 
 /// A pinned trade, with both its items.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct PinnedTrade {
     pub have: Item,
     pub want: Item,
