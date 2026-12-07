@@ -275,7 +275,7 @@ async fn run_search(item: Ticket, spec: trade::Spec) {
             // elsewhere (currency, cards, gems) get neither.
             let now = chrono::Utc::now();
             if spec.suggest_price {
-                trade::mark_stale(&mut r.listings, now);
+                trade::mark_stale(&mut r.listings, spec.status, now);
             }
             let asking: Vec<suggest::Asking> = r.listings.iter().filter_map(|l| l.asking.clone()).collect();
             let (listings, total, url) = (r.listings, r.total, r.url);
@@ -308,5 +308,5 @@ async fn suggest_price(
         .await
         .inspect_err(|e| log::warn!("exchange rates for the suggested price: {e:#}"))
         .ok();
-    suggest::suggest(asking, |from, to| rates.as_ref()?.rate(from, to), now)
+    suggest::suggest(asking, spec.status, |from, to| rates.as_ref()?.rate(from, to), now)
 }

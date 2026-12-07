@@ -58,8 +58,9 @@ seller.
 _Avoid_: result, offer
 
 **Stale listing**:
-A listing older than a week: shown dimmed, and left out of the suggested price, since it most
-likely won't sell.
+A listing older than a week, from a search that takes sellers who trade in person: shown dimmed,
+and left out of the suggested price, since it most likely won't sell. An instant-buyout search
+has none, since its listings can be bought with their sellers away.
 
 **Suggested price**:
 The price to list the item at, the middle of the cheapest fresh listings.

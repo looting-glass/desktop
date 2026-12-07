@@ -6,7 +6,8 @@ import "colors.js" as Colors
 import "textScale.js" as TextScale
 
 // The listings a search found, cheapest first: price, item level, how long ago it was listed and
-// the seller. Listings over a week old are faint, and left out of the suggested price.
+// the seller. Stale listings (over a week old, in a search that takes in-person sellers) are
+// faint, and left out of the suggested price.
 ColumnLayout {
     id: table
     // The window's AppTheme, for the faded and warning colours.
