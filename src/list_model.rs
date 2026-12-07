@@ -55,6 +55,12 @@ pub fn qt_count(count: usize) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }
 
+/// Row `index` of `list` as QML gives it, counting from 0; none, logged, for a negative one, which
+/// would be a bug in the QML.
+pub fn qml_row(index: i32, list: &str) -> Option<usize> {
+    usize::try_from(index).inspect_err(|_| log::error!("row {index} of {list} from QML")).ok()
+}
+
 /// What one role of a row gives QML, which a delegate reads as a `required property`.
 #[derive(Debug, PartialEq)]
 pub enum RoleValue<'a> {
@@ -114,7 +120,7 @@ macro_rules! list_model {
                 match edit {
                     RowEdit::Update(..) => {
                         edit.apply(&mut cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows);
-                        self.rows_edited(at..=at);
+                        self.as_mut().rows_edited(at..=at);
                     }
                     RowEdit::Insert(..) => {
                         // SAFETY: the insertion begun here is ended right below, with nothing in
@@ -124,8 +130,6 @@ macro_rules! list_model {
                         edit.apply(&mut cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows);
                         // SAFETY: ends the insertion begun above.
                         unsafe { self.as_mut().end_insert_rows() };
-                        let count = self.row_count(&root);
-                        self.set_count(count);
                     }
                     RowEdit::Remove(_) => {
                         // SAFETY: as for an insertion: ended right below, and exactly the one row
@@ -134,10 +138,11 @@ macro_rules! list_model {
                         edit.apply(&mut cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows);
                         // SAFETY: ends the removal begun above.
                         unsafe { self.as_mut().end_remove_rows() };
-                        let count = self.row_count(&root);
-                        self.set_count(count);
                     }
                 }
+                // Unchanged for an update, which the setter lets pass without a signal.
+                let count = self.row_count(&root);
+                self.set_count(count);
             }
         }
     };

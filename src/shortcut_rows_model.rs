@@ -58,7 +58,7 @@ pub mod qobject {
     impl cxx_qt::Initialize for ShortcutRows {}
 }
 
-use crate::bridge::q;
+use crate::bridge::{json, q};
 use crate::list_model::{ModelThread, list_model};
 use crate::platform::ShortcutList;
 use crate::shortcut_list::ShortcutRow;
@@ -100,11 +100,6 @@ impl qobject::ShortcutRows {
         self.as_mut().set_error(q(&list.error));
         self.replace_rows(list.rows);
     }
-}
-
-/// A single value as JSON for QML, which can't fail for these plain structs of text and flags.
-fn json(value: &impl serde::Serialize) -> QString {
-    q(serde_json::to_string(value).unwrap_or_default())
 }
 
 impl cxx_qt::Initialize for qobject::ShortcutRows {

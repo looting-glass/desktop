@@ -179,6 +179,7 @@ pub mod qobject {
 
 use crate::config::{Config, Game};
 use crate::edited_spec::{Bound, EditedSpec};
+use crate::list_model::qml_row;
 use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
 use crate::{Event, config, overlay, placement, rt, send_event};
@@ -273,6 +274,12 @@ extern "C" fn lootingglass_user_agent(buf: *mut u8, len: usize) -> usize {
 
 pub fn q(s: impl AsRef<str>) -> QString {
     QString::from(s.as_ref())
+}
+
+/// A single value as JSON text for QML. Our values serialize without fail (plain structs, string
+/// keys), so an empty string would only ever stand in for a bug.
+pub fn json(value: &impl serde::Serialize) -> QString {
+    q(serde_json::to_string(value).unwrap_or_default())
 }
 
 fn to_screen(size: &QSizeF) -> placement::ScreenSize {
@@ -543,7 +550,7 @@ impl qobject::Backend {
     }
 
     fn toggle_filter(self: Pin<&mut Self>, index: i32) {
-        if let Some(row) = filter_row(index) {
+        if let Some(row) = qml_row(index, "the overlay's filters") {
             overlay::edit(self, move |spec| spec.toggle_filter(row));
         }
     }
@@ -558,7 +565,7 @@ impl qobject::Backend {
 
     /// Edit the bound QML names, `bound` ("min" or "max") of the filter in row `index`.
     fn edit_bound(self: Pin<&mut Self>, index: i32, bound: &QString, edit: impl FnOnce(&mut EditedSpec, usize, Bound) + Send + 'static) {
-        let Some(row) = filter_row(index) else { return };
+        let Some(row) = qml_row(index, "the overlay's filters") else { return };
         // From QML: a panic in an invokable would take the whole app down.
         match bound.to_string().parse::<Bound>() {
             Ok(bound) => overlay::edit(self, move |spec| edit(spec, row, bound)),
@@ -584,11 +591,6 @@ impl qobject::Backend {
             None => log::error!("measure: unknown mark {mark}"),
         }
     }
-}
-
-/// The overlay's filter row `index`, which QML counts from 0; none, logged, for a negative one.
-fn filter_row(index: i32) -> Option<usize> {
-    usize::try_from(index).inspect_err(|_| log::error!("filter row {index} from the overlay")).ok()
 }
 
 /// Run a change to the shortcuts, then show its error, if any, and the updated list.

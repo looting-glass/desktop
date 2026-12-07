@@ -86,11 +86,11 @@ pub mod qobject {
     impl cxx_qt::Initialize for ChatCommands {}
 }
 
-use crate::bridge::q;
+use crate::bridge::json;
 use crate::chat_command_role::ChatCommandRole;
 use crate::chat_command_row::{self, ChatCommandRow};
 use crate::config::Config;
-use crate::list_model::{ModelThread, list_model};
+use crate::list_model::{ModelThread, list_model, qml_row};
 use crate::shortcut_list::ShortcutRow;
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
@@ -119,11 +119,6 @@ pub fn show_keys(shortcuts: Vec<ShortcutRow>) {
     });
 }
 
-/// The row `index` from QML, which counts from 0; none, logged, for a negative one.
-fn row(index: i32) -> Option<usize> {
-    usize::try_from(index).inspect_err(|_| log::error!("chat command row {index} from Settings")).ok()
-}
-
 impl qobject::ChatCommands {
     fn load(self: Pin<&mut Self>) {
         let rows = ChatCommandRow::list(&Config::current().chat, &self.shortcuts);
@@ -136,19 +131,20 @@ impl qobject::ChatCommands {
     }
 
     fn remove(self: Pin<&mut Self>, index: i32) {
-        if let Some(edit) = row(index).and_then(|at| chat_command_row::remove(&self.rows, at)) {
+        if let Some(edit) = qml_row(index, "the chat commands").and_then(|at| chat_command_row::remove(&self.rows, at)) {
             self.edit_row(edit);
         }
     }
 
     fn set_line(self: Pin<&mut Self>, index: i32, line: &QString) {
-        if let Some(edit) = row(index).and_then(|at| chat_command_row::set_line(&self.rows, at, &line.to_string())) {
+        if let Some(edit) = qml_row(index, "the chat commands").and_then(|at| chat_command_row::set_line(&self.rows, at, &line.to_string()))
+        {
             self.edit_row(edit);
         }
     }
 
     fn commands(&self) -> QString {
-        q(serde_json::to_string(&chat_command_row::commands(&self.rows)).unwrap_or_default())
+        json(&chat_command_row::commands(&self.rows))
     }
 }
 
