@@ -90,7 +90,8 @@ ApplicationWindow {
         tradePage.store(c)
         c.appearance = appearancePage.appearance()
         aboutPage.store(c)
-        c.chat.commands = JSON.parse(ChatCommands.commands())
+        // If they can't be read, the commands loaded are saved: an empty list would delete them.
+        c.chat.commands = Json.parse(ChatCommands.commands(), c.chat.commands, "chat commands")
         for (const id in shortcutEdits.typed)
             c.shortcuts[id] = shortcutEdits.typed[id].trim()
         const err = Backend.saveConfig(JSON.stringify(c))
