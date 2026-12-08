@@ -7,10 +7,10 @@ use chrono::{DateTime, TimeDelta, Utc};
 /// A listing this old in a search that takes in-person sellers most likely won't sell: an AFK
 /// seller, or a price set to bait.
 const STALE_AFTER: TimeDelta = TimeDelta::days(7);
-/// How many of the cheapest fresh listings the suggestion is the middle of: enough that one
+/// How many of the cheapest listings that aren't stale the suggestion is the middle of: enough that one
 /// undercutter or mistyped price can't set it, few enough to stay at the low end, where items sell.
 const CHEAPEST: usize = 5;
-/// Fewer fresh listings than this say too little about the price.
+/// Fewer listings than this, stale ones left out, say too little about the price.
 const ENOUGH: usize = 3;
 
 /// A listing's asking price and when it was listed, as the trade API gives them.
@@ -25,7 +25,7 @@ pub struct Asking {
 /// What to list the item at.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Suggestion {
-    /// About `amount` of `currency`, from that many fresh `listings`.
+    /// About `amount` of `currency`, from that many `listings`.
     ListAt { amount: f64, currency: String, listings: usize },
     /// Too few listings, in currencies it could compare, to say.
     TooFew,
@@ -61,8 +61,10 @@ impl Suggestion {
 /// 0.005).
 pub fn suggest(listings: &[Asking], status: ListingStatus, rate: impl Fn(&str, &str) -> Option<f64>, now: DateTime<Utc>) -> Suggestion {
     let stale = |l: &Asking| is_stale(l.listed, status, now);
-    let too_few = if listings.iter().any(stale) { Suggestion::TooFewRecent } else { Suggestion::TooFew };
-    let cheapest: Vec<&Asking> = listings.iter().filter(|l| !stale(l)).take(CHEAPEST).collect();
+    // The rows down to the fifth that counts: a stale listing further down was never in the way.
+    let looked_at = listings.iter().enumerate().filter(|(_, l)| !stale(l)).nth(CHEAPEST - 1).map_or(listings, |(i, _)| &listings[..=i]);
+    let too_few = if looked_at.iter().any(stale) { Suggestion::TooFewRecent } else { Suggestion::TooFew };
+    let cheapest: Vec<&Asking> = looked_at.iter().filter(|l| !stale(l)).collect();
     let Some(currency) = most_common_currency(&cheapest) else {
         return too_few;
     };
@@ -116,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn median_of_the_cheapest_five_fresh_listings() {
+    fn median_of_the_cheapest_five_listings() {
         let listings: Vec<Asking> = [2.0, 3.0, 4.0, 5.0, 6.0, 50.0].map(|a| asking(a, "chaos", 5)).to_vec();
         let expected = Suggestion::ListAt { amount: 4.0, currency: "chaos".into(), listings: 5 };
         assert_eq!(suggest(&listings, ListingStatus::Securable, no_rates, now()), expected);
@@ -146,14 +148,35 @@ mod tests {
     }
 
     #[test]
+    fn a_stale_listing_past_the_cheapest_five_leaves_age_out_of_it() {
+        // Five fresh listings, too mixed to compare without rates; the stale one after them would
+        // never have been among the cheapest five.
+        let mut listings: Vec<Asking> =
+            [(1.0, "chaos"), (2.0, "chaos"), (1.0, "divine"), (1.0, "mirror"), (1.0, "exalted")].map(|(a, c)| asking(a, c, 1)).to_vec();
+        listings.push(asking(3.0, "chaos", 10 * 24));
+        assert_eq!(suggest(&listings, ListingStatus::Any, no_rates, now()), Suggestion::TooFew);
+    }
+
+    #[test]
     fn old_instant_buyout_listings_count() {
-        // Ages like the PoE 2 boots in #198, whose ten shown were listed 40–91 days before; the
-        // prices are made up.
-        let listings: Vec<Asking> = [(1.0, 40), (1.0, 52), (2.0, 55), (2.0, 61), (3.0, 64), (3.0, 70), (5.0, 91)]
-            .map(|(amount, days)| asking(amount, "exalted", days * 24))
-            .to_vec();
-        let expected = Suggestion::ListAt { amount: 2.0, currency: "exalted".into(), listings: 5 };
+        // The PoE 2 boots in #198 as recorded: all ten shown listed 40–91 days before.
+        let listings: Vec<Asking> =
+            [(1.0, 40), (1.0, 57), (1.0, 90), (2.0, 83), (2.0, 91), (3.0, 63), (4.0, 63), (5.0, 90), (5.0, 68), (5.0, 59)]
+                .map(|(amount, days)| asking(amount, "exalted", days * 24))
+                .to_vec();
+        let expected = Suggestion::ListAt { amount: 1.0, currency: "exalted".into(), listings: 5 };
         assert_eq!(suggest(&listings, ListingStatus::Securable, no_rates, now()), expected);
+    }
+
+    #[test]
+    fn old_listings_count_on_instant_buyout_only() {
+        // The PoE 1 boots in #198 as recorded: 3 alch listed half a day before, then nine at
+        // 1 chaos listed 8–22 days before.
+        let mut listings = vec![asking(3.0, "alch", 12)];
+        listings.extend([516, 490, 480, 206, 526, 540, 499, 523, 528].map(|hours| asking(1.0, "chaos", hours)));
+        let expected = Suggestion::ListAt { amount: 1.0, currency: "chaos".into(), listings: 4 };
+        assert_eq!(suggest(&listings, ListingStatus::Securable, no_rates, now()), expected);
+        assert_eq!(suggest(&listings, ListingStatus::Available, no_rates, now()), Suggestion::TooFewRecent);
     }
 
     /// PoE 2's going rate: 200 exalted to a divine.

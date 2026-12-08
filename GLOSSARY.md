@@ -63,7 +63,7 @@ and left out of the suggested price, since it most likely won't sell. An instant
 has none, since its listings can be bought with their sellers away.
 
 **Suggested price**:
-The price to list the item at, the middle of the cheapest fresh listings.
+The price to list the item at, the middle of the cheapest listings that aren't stale.
 _Avoid_: estimate, valuation
 
 **Price note**:

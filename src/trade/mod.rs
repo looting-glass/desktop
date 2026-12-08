@@ -820,13 +820,13 @@ pub(crate) mod tests {
 
     #[test]
     fn instant_buyout_listings_are_never_marked_stale() {
-        // The PoE 1 boots in #198: nine of the ten shown were listed 8–22 days before.
+        // The PoE 1 boots in #198 as recorded: nine of the ten shown were listed 8–22 days before.
         let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
-        let days_ago = |days: i64| {
-            let indexed = (now - chrono::TimeDelta::days(days)).to_rfc3339();
-            listing(&json!({ "listing": { "price": { "amount": 20.0, "currency": "chaos" }, "indexed": indexed } }), now)
+        let hours_ago = |hours: i64| {
+            let indexed = (now - chrono::TimeDelta::hours(hours)).to_rfc3339();
+            listing(&json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": indexed } }), now)
         };
-        let mut listings: Vec<Listing> = [1, 8, 9, 11, 12, 14, 15, 17, 20, 22].map(days_ago).to_vec();
+        let mut listings: Vec<Listing> = [12, 516, 490, 480, 206, 526, 540, 499, 523, 528].map(hours_ago).to_vec();
         mark_stale(&mut listings, ListingStatus::Securable, now);
         assert!(listings.iter().all(|l| !l.stale));
     }
