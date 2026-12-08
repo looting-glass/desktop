@@ -14,19 +14,21 @@ FocusScope {
     property string placeholder: "Search currency"
     // The window's AppTheme, for its text colours.
     required property var appTheme
-    property var results: []
+    // The items matching what's typed, as rows with itemId, name, icon, price and change.
+    readonly property ItemSearch results: ItemSearch {}
 
     implicitHeight: field.implicitHeight
     implicitWidth: TextScale.pixels(240)
 
     function search(query) {
-        results = Json.parse(Market.search(query), [], "item search")
+        results.search(query)
         list.currentIndex = 0
         popup.open()
     }
 
-    function choose(chosen) {
-        item = chosen
+    // Picks the item with exchange id `id`, whole, as the window's other fields take it.
+    function choose(id) {
+        item = Json.parse(Market.item(id), null, "item")
         popup.close()
         field.selectAll()
     }
@@ -64,7 +66,7 @@ FocusScope {
             picker.showPicked()
             selectAll()
         }
-        onAccepted: if (popup.opened && picker.results.length > 0) picker.choose(picker.results[list.currentIndex])
+        onAccepted: if (popup.opened && list.currentItem) picker.choose(list.currentItem.model.itemId)
 
         ItemIcon {
             id: icon
@@ -91,7 +93,7 @@ FocusScope {
         Label {
             id: empty
             objectName: "noMatches"
-            visible: picker.results.length === 0
+            visible: picker.results.count === 0
             text: Market.busy ? "Loading…" : "No matches"
             color: picker.appTheme.secondaryText
             padding: 8
@@ -108,26 +110,27 @@ FocusScope {
 
             delegate: ItemDelegate {
                 id: row
-                required property var modelData
-                required property int index
+                // The row's roles, read as `model.<role>`: a property named after the `icon` role
+                // couldn't be declared, as it would override the button's own.
+                required property var model
                 width: ListView.view.width
                 highlighted: ListView.isCurrentItem
                 // Taking focus from the field would close the list before the click lands.
                 focusPolicy: Qt.NoFocus
-                onClicked: picker.choose(modelData)
-                Accessible.name: modelData.name + (modelData.price !== "" ? ", " + modelData.price : "")
+                onClicked: picker.choose(model.itemId)
+                Accessible.name: model.name + (model.price !== "" ? ", " + model.price : "")
 
                 contentItem: RowLayout {
                     spacing: 8
-                    ItemIcon { source: row.modelData.icon }
+                    ItemIcon { source: row.model.icon }
                     Label {
-                        text: row.modelData.name
+                        text: row.model.name
                         color: row.highlighted ? palette.highlightedText : palette.windowText
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
                     Label {
-                        text: row.modelData.price
+                        text: row.model.price
                         color: row.highlighted ? palette.highlightedText : picker.appTheme.secondaryText
                     }
                 }

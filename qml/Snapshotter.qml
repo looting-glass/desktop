@@ -34,7 +34,7 @@ Item {
     // `window` is set up by `prepare` and pictured once `ready()` and settled: `item` saved as
     // `file` (no file: a step that only sets up).
     function plan() {
-        const first = q => Json.parse(Market.search(q), [], "item search")[0] || null
+        const first = q => Json.parse(Market.bestMatch(q), null, "item")
         const settingsShot = (file, page, height, appearance) => ({
             window: settingsWindow.window(), item: settingsWindow.window().content, file: file,
             prepare: () => {

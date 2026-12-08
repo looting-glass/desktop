@@ -22,7 +22,7 @@ Item {
 
         readonly property var divine: ({ id: "divine", name: "Divine Orb", icon: "", price: "180 chaos", change: "" })
         readonly property var chaos: ({ id: "chaos", name: "Chaos Orb", icon: "", price: "", change: "" })
-        readonly property var exalted: ({ id: "exalted", name: "Exalted Orb", icon: "", price: "12 chaos", change: "" })
+        readonly property var exalted: ({ id: "exalted", name: "Exalted Orb", icon: "exalted.png", price: "12 chaos", change: "+3%" })
 
         function init() {
             Market.items = [divine, chaos, exalted]
@@ -33,16 +33,21 @@ Item {
 
         function field() { return findChild(picker, "searchField") }
         function list() { return findChild(picker, "results") }
+        function resultIds() {
+            const ids = []
+            for (let i = 0; i < picker.results.count; ++i) ids.push(picker.results.get(i).itemId)
+            return ids
+        }
 
         function test_focusing_lists_everything() {
             mouseClick(field())
-            compare(picker.results.length, 3)
+            compare(resultIds(), ["divine", "chaos", "exalted"])
         }
 
         function test_typing_narrows_and_enter_picks_the_first() {
             mouseClick(field())
             for (const key of [Qt.Key_C, Qt.Key_H]) keyClick(key)
-            compare(picker.results.map(r => r.id), ["chaos"])
+            compare(resultIds(), ["chaos"])
             keyClick(Qt.Key_Return)
             compare(picker.item.id, "chaos")
             compare(field().text, "Chaos Orb")
@@ -63,6 +68,16 @@ Item {
             mouseClick(list().itemAtIndex(2))
             compare(picker.item.id, "exalted")
             compare(field().text, "Exalted Orb")
+        }
+
+        function test_a_chosen_entry_is_the_whole_item() {
+            // A field no role carries, so only Market.item can give it.
+            const listed = Object.assign({ detail: "listed" }, exalted)
+            Market.items = [divine, chaos, listed]
+            mouseClick(field())
+            for (const key of [Qt.Key_E, Qt.Key_X]) keyClick(key)
+            keyClick(Qt.Key_Return)
+            compare(picker.item, listed)
         }
 
         function test_escape_goes_back_to_the_picked_item() {
