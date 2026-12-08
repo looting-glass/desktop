@@ -113,6 +113,27 @@ the tray keeps working while it runs. Without `--offscreen`, every run opens rea
 screen and its overlay takes the keyboard while it's open, as the real one does: start it when
 you can leave the desktop alone.
 
+### What holds the memory
+
+`measure.py` says how much memory there is; heaptrack says who asked for it, by call stack.
+Record a measuring run, which quits by itself after its sequence:
+
+```bash
+cargo build --release
+LOOTINGGLASS_MOCK=1 LOOTINGGLASS_MEASURE=dev/boots.txt XDG_CONFIG_HOME=$(mktemp -d) \
+  QT_QPA_PLATFORM=offscreen LOOTINGGLASS_ALLOW_X11=1 \
+  heaptrack --record-only -o /tmp/lootingglass target/release/lootingglass
+heaptrack_gui /tmp/lootingglass.zst
+```
+
+`heaptrack_gui` (or `heaptrack_print` in a terminal) shows the heap at its peak and what was still
+allocated when the run ended, from Qt, the fonts and Rust alike. Rust's frames show with their
+mangled names (`_RNv…lootingglass…`). heaptrack sees only the heap: shared libraries, the data
+they relocate at load time, and thread stacks are in `/proc/<pid>/smaps` instead, where
+`Private_Dirty` is the memory only this process holds and can't drop. Loading a library shows
+there, not in heaptrack: an image format plugin Qt never uses costs memory without one heap
+allocation.
+
 ## Source layout
 
 | Path | What |
