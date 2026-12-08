@@ -19,7 +19,6 @@ install -m755 install.sh "dist/$name/install.sh"
 install -m644 data/dev.lootingglass.LootingGlass.desktop "dist/$name/data/"
 install -m644 data/icons/dev.lootingglass.LootingGlass.svg "dist/$name/data/icons/"
 install -m644 LICENSE.md README.md "dist/$name/"
-strip "dist/$name/lootingglass" 2>/dev/null || true
 
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
