@@ -2,6 +2,7 @@ module dev.lootingglass
 singleton Backend 1.0 Backend.qml
 singleton ChatCommands 1.0 ChatCommands.qml
 singleton CheckedRoute 1.0 CheckedRoute.qml
+ItemSearch 1.0 ItemSearch.qml
 singleton Listings 1.0 Listings.qml
 singleton Market 1.0 Market.qml
 singleton PinnedTrades 1.0 PinnedTrades.qml

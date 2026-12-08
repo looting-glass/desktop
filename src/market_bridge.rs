@@ -26,9 +26,6 @@ pub mod qobject {
         /// Load the items traded in the current game's league (kept for the hour).
         #[qinvokable]
         fn load(self: Pin<&mut Market>);
-        /// The items matching `query` (JSON `[Item]`), most traded first.
-        #[qinvokable]
-        fn search(self: &Market, query: &QString) -> QString;
         /// Work out the ways to trade `amount` of `have` into `want` (exchange ids).
         #[qinvokable]
         fn convert(self: Pin<&mut Market>, have: &QString, want: &QString, amount: f64);
@@ -47,6 +44,10 @@ pub mod qobject {
         /// The item with exchange id `id` (JSON `Item`), or `null` for one not traded right now.
         #[qinvokable]
         fn item(self: &Market, id: &QString) -> QString;
+        /// The item that best fits `query` (JSON `Item`), or `null` for none: what a picker's
+        /// search would list first.
+        #[qinvokable]
+        fn best_match(self: &Market, query: &QString) -> QString;
 
         /// The pinned trades changed (`PinnedTrades` shows them): `isPinned` may answer otherwise.
         #[qsignal]
@@ -63,10 +64,17 @@ use crate::{checked_route_model, pinned_trades_model, rt};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 
-/// Search results shown in a dropdown.
-const SHOWN: usize = 50;
+/// What `Market.load` found last. Kept here rather than on the `Market` object so that each
+/// picker's `ItemSearch` reads the same list: `Market` replaces it whole, and a reader holds its
+/// own `Arc` of the list it got, never a copy.
+static LISTED: LazyLock<Mutex<Arc<Vec<Item>>>> = LazyLock::new(Mutex::default);
+
+/// The items traded right now, as `Market.load` found them, for searching, pins and the fields.
+pub fn listed_items() -> Arc<Vec<Item>> {
+    LISTED.lock().unwrap().clone()
+}
 
 /// The window's jobs. Each has its own latest request, so a newer one of the same job wins
 /// while different jobs don't cancel each other.
@@ -111,8 +119,6 @@ pub struct MarketRust {
     conversion: QString,
     error: QString,
     busy: bool,
-    /// What `load` found, for searching, pins and the fields.
-    items: Arc<Vec<Item>>,
     /// The route shown, which `check` checks.
     route: Option<Route>,
     jobs: Jobs,
@@ -132,14 +138,10 @@ impl qobject::Market {
                 Ok(items) => (items, QString::default()),
                 Err(e) => (Vec::new(), shown(&e)),
             };
-            m.as_mut().rust_mut().items = Arc::new(items);
+            *LISTED.lock().unwrap() = Arc::new(items);
             m.as_mut().set_error(error);
             m.show_pins();
         });
-    }
-
-    fn search(&self, query: &QString) -> QString {
-        json(&search::search(&self.items, &query.to_string(), SHOWN))
     }
 
     fn convert(mut self: Pin<&mut Self>, have: &QString, want: &QString, amount: f64) {
@@ -148,7 +150,7 @@ impl qobject::Market {
         self.as_mut().rust_mut().route = None;
         let scope = Scope::of(&Config::current());
         let (have, want) = (have.to_string(), want.to_string());
-        let items = self.items.clone();
+        let items = listed_items();
         self.as_mut().run(Job::Convert, async move { market::convert(&scope, &items, &have, &want, amount).await }, |mut m, found| {
             checked_route_model::clear();
             match found {
@@ -211,12 +213,16 @@ impl qobject::Market {
     }
 
     fn item(&self, id: &QString) -> QString {
-        json(&market::listed_item(&self.items, &id.to_string()))
+        json(&market::listed_item(&listed_items(), &id.to_string()))
+    }
+
+    fn best_match(&self, query: &QString) -> QString {
+        json(&search::search(&listed_items(), &query.to_string(), 1).first())
     }
 
     fn show_pins(self: Pin<&mut Self>) {
         let cfg = Config::current();
-        pinned_trades_model::replace(pins::pinned(&self.items, &cfg.game_cfg(cfg.game).currency_pins));
+        pinned_trades_model::replace(pins::pinned(&listed_items(), &cfg.game_cfg(cfg.game).currency_pins));
         self.pinned_trades_changed();
     }
 

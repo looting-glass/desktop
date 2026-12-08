@@ -130,7 +130,7 @@ you can leave the desktop alone.
 | `src/bridge.rs` | cxx-qt `Backend` object the QML binds to |
 | `src/listings_model.rs` | cxx-qt `Listings` list model of the overlay's listings |
 | `src/shortcut_rows_model.rs`, `src/chat_commands_model.rs` | cxx-qt list models of *Settings → Shortcuts*: the shortcuts, and the own chat commands being edited |
-| `src/pinned_trades_model.rs`, `src/checked_route_model.rs` | cxx-qt list models of the currency window: the pinned trades, and the route last checked on the exchange |
+| `src/pinned_trades_model.rs`, `src/checked_route_model.rs`, `src/item_search_model.rs` | cxx-qt list models of the currency window: the pinned trades, the route last checked on the exchange, and each item picker's search results |
 | `src/list_model.rs` | What every list model shares: role values and the safe row-notification wrappers |
 | `qml/` | Overlay, manual check, currency and settings views |
 | `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, layer-shell setup |

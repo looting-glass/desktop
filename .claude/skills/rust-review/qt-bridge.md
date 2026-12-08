@@ -56,6 +56,10 @@ is declared once, in `list_model.rs`'s bridge, and each model's bridge refers to
 casts it generates for a C++ class after the class alone, so declaring it in two bridges fails to
 link.
 
+A list each instance of a QML component keeps for itself (each item picker's `ItemSearch`) is the
+one kind that isn't a singleton: a plain `#[qml_element]` that QML makes per instance, filled by an
+invokable on the Qt thread when QML asks, so it needs no `ModelThread` and no `Initialize`.
+
 - **Reaching the model from Rust.** QML creates a singleton the first time it's used, so the
   model's `Initialize` stores its `qt_thread()` in its own `OnceLock` (as `Backend` does for
   `UI`) and loads the state shown at that moment. Rust code updates the model by queuing on that
