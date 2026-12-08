@@ -101,9 +101,8 @@ impl qobject::SearchFilters {
 
 impl cxx_qt::Initialize for qobject::SearchFilters {
     fn initialize(self: Pin<&mut Self>) {
-        MODEL.store(self.qt_thread());
-        // Main.qml makes the model as it loads, before the overlay's first view is set: never
-        // while `overlay::set` holds the view this reads.
-        self.show(crate::overlay::shown_filter_rows(), qobject::SearchFilters::replace_rows);
+        MODEL.store_and_load(self.qt_thread(), |model| {
+            model.show(crate::overlay::shown_filter_rows(), qobject::SearchFilters::replace_rows)
+        });
     }
 }

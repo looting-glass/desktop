@@ -37,6 +37,15 @@ impl<T: Threading> ModelThread<T> {
         let _ = self.0.set(Mutex::new(thread));
     }
 
+    /// Keep the model's thread, from its `Initialize`, and fill the model with `load` once the
+    /// event that made it is done. QML can make a model while the code that changes what it shows
+    /// holds the lock `load` takes (`overlay::set`, as a property it sets brings in new QML), and
+    /// a thread that locks a `Mutex` it holds already hangs or panics.
+    pub fn store_and_load(&self, thread: CxxQtThread<T>, load: impl FnOnce(Pin<&mut T>) + Send + 'static) {
+        self.store(thread);
+        self.queue(load);
+    }
+
     /// Run `change` on the model, on the Qt thread. Before QML has made the model there's no one
     /// to tell: it loads what's shown when it's made.
     pub fn queue(&self, change: impl FnOnce(Pin<&mut T>) + Send + 'static) {

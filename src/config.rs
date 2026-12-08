@@ -293,10 +293,9 @@ impl ShortcutsConfig {
 }
 
 /// Which sellers' listings a search asks for, by the trade site's own ids (the same in both games).
-/// Written and read by name: strictly in a `Spec`, leniently in the config (`read`), as
-/// `TradeConfig` does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(into = "&'static str", try_from = "String")]
+/// Written by name, and read leniently in the config (`read`), as `TradeConfig` does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(into = "&'static str")]
 pub enum ListingStatus {
     /// Instant buyout from the seller's shop, whether they're there or not: how nearly everyone
     /// trades now.

@@ -37,6 +37,7 @@ mod named_enum;
 mod ninja;
 mod number;
 mod overlay;
+mod overlay_lists;
 mod overlay_view;
 mod pinned_trade_role;
 mod pinned_trades_model;
