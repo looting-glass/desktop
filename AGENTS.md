@@ -209,10 +209,19 @@ that shape the code. See `docs/agents/domain.md`.
 `/implement #<n>` on a fresh branch builds a ticket test-first (`/tdd`) at the seams the ticket
 lists, then reviews it (`/code-review`). The seams in a ticket are agreed already: a test at any
 other seam needs the maintainer's yes first. Everything in *Code quality* and *Verifying changes*
-still applies; the ticket says which of the slower checks (memory, screenshots) it needs.
+still applies, and so does *Reviewing before a push*; the ticket says which of the slower checks
+(memory, screenshots) it needs.
 
 ### Reviewing before a push
 
-`/code-review` on everything since `origin/main`, plus `/rust-review` (`.claude/skills/`) when the
-branch touches Rust: the project's senior Rust review, written as lessons for a reader learning
-Rust. For QML, the Qt Group's *Qt Development Skills* plugin adds `qt-qml-review`.
+Before every push, run all three on everything since `origin/main`, and fix what they find or say
+in the PR why a finding was left:
+
+- `/mattpocock-skills:code-review`: the branch against the coding standards and its issue.
+- `/rust-review` (`.claude/skills/`): the project's senior Rust review, written as lessons for a
+  reader learning Rust.
+- `/qt-development-skills:qt-qml-review`: the Qt Group's QML review, from their *Qt Development
+  Skills* plugin.
+
+Run each one even when the branch seems not to need it: one with nothing in its language to
+review says so and stops.
