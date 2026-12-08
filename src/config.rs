@@ -324,6 +324,15 @@ impl ListingStatus {
             }),
         })
     }
+
+    /// Whether a search for this status finds sellers who trade in person, whose old listings
+    /// may be an AFK seller's (`suggest::is_stale`).
+    pub fn takes_in_person(self) -> bool {
+        match self {
+            Self::Securable => false,
+            Self::Available | Self::Any => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

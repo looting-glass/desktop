@@ -81,7 +81,7 @@ pathofexile.com.
 ### Suggested price
 
 Above the listings, Looting Glass suggests what to list your item at, such as *List at about
-4 exalted, from 5 recent listings*. *Copy price note* copies it as `~price 4 exalted`, ready
+4 exalted, from 5 listings*. *Copy price note* copies it as `~price 4 exalted`, ready
 for a premium stash tab or the item's note. Currency, divination cards and gems get none: they
 sell in stacks or by level, and poe.ninja and the bulk exchange price them already.
 
@@ -89,17 +89,21 @@ The suggestion comes from the listings the price check already fetched, with no 
 to the trade site. Only the currency rates are fetched, from GGG's public Currency Exchange
 history, at most once an hour:
 
-- **Stale listings are left out.** A listing more than a week old most likely won't sell: an
-  AFK seller, or a price set as bait. It stays in the list, faint, and hovering it says why.
-- **The middle of the five cheapest.** Of the fresh listings, cheapest first, the suggestion
+- **Stale listings are left out, when sellers can be in person.** An instant-buyout listing can
+  be bought whether its seller is there or not, so however old it is, it's still the price to
+  beat, and it counts. A search for *Instant buyout and in person* or *Any* can't tell which
+  listings are in person, so there a listing more than a week old is left out: it most likely
+  won't sell, from an AFK seller or a price set as bait. It stays in the list, faint, and
+  hovering it says why.
+- **The middle of the five cheapest.** Of the listings that count, cheapest first, the suggestion
   is the median of the first five, so one undercutter or mistyped price can't set it, and it
   stays at the low end, where items sell.
 - **In the most common currency.** It's in the currency most of those five ask in. The others
   are converted at the Currency Exchange's rates for the latest hour; one in a currency
   without a rate is left out.
 - **Rounded** to two significant figures: 12.4 becomes 12, and 1,234 becomes 1,200.
-- **Too few to say.** With fewer than three fresh listings to compare, it says so instead of
-  guessing.
+- **Too few to say.** With fewer than three listings to compare, it says so instead of
+  guessing, and says *from the past week* when stale listings were left out.
 
 ## Manual check
 

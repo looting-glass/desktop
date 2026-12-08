@@ -186,7 +186,7 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
             .filter_map(|id| id.strip_prefix("mock")?.parse::<usize>().ok())
             .map(|i| {
                 let (amount, currency) = PRICES[i % PRICES.len()];
-                // The cheapest was listed long ago, like an AFK seller's or a bait price.
+                // The cheapest was listed long ago: stale in a search that takes in-person sellers.
                 let age = if i == 0 { chrono::Duration::days(84) } else { chrono::Duration::hours(7 * i as i64 + 3) };
                 let indexed = now - age;
                 json!({

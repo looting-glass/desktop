@@ -243,11 +243,11 @@ fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
     }
 }
 
-/// Mark the listings listed so long ago that they're faint and left out of the suggested price
-/// (`suggest::is_stale`), as of `now`.
-pub fn mark_stale(listings: &mut [Listing], now: DateTime<Utc>) {
+/// Mark the listings a search for `status` found that were listed so long ago that they're faint
+/// and left out of the suggested price (`suggest::is_stale`), as of `now`.
+pub fn mark_stale(listings: &mut [Listing], status: ListingStatus, now: DateTime<Utc>) {
     for listing in listings {
-        listing.stale = listing.asking.as_ref().is_some_and(|a| crate::suggest::is_stale(a.listed, now));
+        listing.stale = listing.asking.as_ref().is_some_and(|a| crate::suggest::is_stale(a.listed, status, now));
     }
 }
 
@@ -808,14 +808,27 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn listings_over_a_week_old_are_marked_stale() {
+    fn listings_over_a_week_old_are_marked_stale_where_sellers_can_be_in_person() {
         let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
         let at = |listed: &str| json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": listed } });
         let mut listings =
             vec![listing(&at("2026-11-20T12:00:00Z"), now), listing(&at("2026-12-04T12:00:00Z"), now), listing(&json!({}), now)];
-        mark_stale(&mut listings, now);
+        mark_stale(&mut listings, ListingStatus::Available, now);
         let stale: Vec<bool> = listings.iter().map(|l| l.stale).collect();
         assert_eq!(stale, [true, false, false], "15 days, 1 day, no listed time");
+    }
+
+    #[test]
+    fn instant_buyout_listings_are_never_marked_stale() {
+        // The PoE 1 boots in #198 as recorded: nine of the ten shown were listed 8–22 days before.
+        let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
+        let hours_ago = |hours: i64| {
+            let indexed = (now - chrono::TimeDelta::hours(hours)).to_rfc3339();
+            listing(&json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": indexed } }), now)
+        };
+        let mut listings: Vec<Listing> = [12, 516, 490, 480, 206, 526, 540, 499, 523, 528].map(hours_ago).to_vec();
+        mark_stale(&mut listings, ListingStatus::Securable, now);
+        assert!(listings.iter().all(|l| !l.stale));
     }
 
     #[test]
