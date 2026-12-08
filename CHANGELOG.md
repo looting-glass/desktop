@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased
+## [0.12.1](https://github.com/looting-glass/desktop/compare/v0.12.0...v0.12.1) (2026-12-08)
 
 ### Upgrading
 
 * Price checks in both games now search instant buyout listings, which you can buy from the seller's shop whether they're there or not. Configs that searched online sellers (the old default) switch to instant buyout. To include sellers who trade in person, pick *Instant buyout and in person* in Settings → Trade.
+
+### Features
+
+* search the instant-buyout listings players trade with, in both games ([#197](https://github.com/looting-glass/desktop/pull/197))
+
+### Bug Fixes
+
+* old instant-buyout listings count toward the suggested price ([#207](https://github.com/looting-glass/desktop/pull/207))
+* bundled icons for the overlay's grip and warning, and for buttons without one ([#181](https://github.com/looting-glass/desktop/pull/181))
+* size the text and its columns from the desktop's font ([#180](https://github.com/looting-glass/desktop/pull/180))
+* **overlay:** a drag doesn't throw while the overlay's monitor is unlisted ([#185](https://github.com/looting-glass/desktop/pull/185))
+* **windows:** delete the tray menu on quitting, and keep its action typed ([#186](https://github.com/looting-glass/desktop/pull/186))
+* **overlay:** keep the pin when the app restarts ([#189](https://github.com/looting-glass/desktop/pull/189))
 
 ## [0.12.0](https://github.com/looting-glass/desktop/compare/v0.11.1...v0.12.0) (2026-12-06)
 
