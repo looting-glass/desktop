@@ -1,7 +1,11 @@
 // Minimal Qt bootstrap. Lives in C++ only because KDE's Breeze style for Qt Quick
-// (org.kde.desktop) needs a QApplication, which cxx-qt-lib does not wrap.
+// (org.kde.desktop) needs a QApplication, which cxx-qt-lib does not wrap, and the image providers
+// it registers subclass Qt classes, which cxx-qt can't.
 // LOOTINGGLASS_LAYER_SHELL (set by build.rs on Linux) enables the Wayland layer-shell overlay.
 // LOOTINGGLASS_QT_TRAY (set on Windows) adds a QSystemTrayIcon; Linux uses an SNI tray from Rust.
+#include "bundled_svgs.h"
+#include "item_icons.h"
+
 #ifdef LOOTINGGLASS_LAYER_SHELL
 #include <LayerShellQt/Window>
 #endif
@@ -18,7 +22,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QQmlApplicationEngine>
-#include <QQmlNetworkAccessManagerFactory>
 #include <QQmlProperty>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -277,8 +280,7 @@ static void makeToolWindowOverlay(QWindow *w)
 // buf, returning the size it needs with the NUL.
 extern "C" size_t lootingglass_user_agent(char *buf, size_t len);
 
-// What QML loads from the network (item icons, from GGG's image server) says who it is, like
-// every other request to GGG.
+// Item icons, from GGG's image server, say who is asking, like every other request to GGG.
 class UserAgentNetwork : public QNetworkAccessManager
 {
 public:
@@ -298,12 +300,6 @@ protected:
         tagged.setHeader(QNetworkRequest::UserAgentHeader, agent);
         return QNetworkAccessManager::createRequest(op, tagged, data);
     }
-};
-
-class UserAgentNetworkFactory : public QQmlNetworkAccessManagerFactory
-{
-public:
-    QNetworkAccessManager *create(QObject *parent) override { return new UserAgentNetwork(parent); }
 };
 
 // Called from Rust (any thread): end the event loop with exit code `code`, so
@@ -352,8 +348,11 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
 #endif
 
     QQmlApplicationEngine engine;
-    static UserAgentNetworkFactory network;
-    engine.setNetworkAccessManagerFactory(&network);
+    // Every image comes from a provider: an image loaded by URL would load every installed
+    // image format plugin (bundled_svgs.h).
+    const QString module = QStringLiteral(":/qt/qml/dev/lootingglass");
+    engine.addImageProvider(QStringLiteral("bundled"), new BundledSvgs(module));
+    engine.addImageProvider(QStringLiteral("item-icons"), new ItemIcons(new UserAgentNetwork(&engine)));
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/dev/lootingglass/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

@@ -37,7 +37,7 @@ jobs:
       # the overlay and clicks miss their buttons.
       - name: Install build dependencies
         run: |
-          pacman -Syu --noconfirm --needed base-devel git rust \
+          pacman -Syu --noconfirm --needed base-devel git rust cmake \
             qt6-base qt6-declarative layer-shell-qt kirigami qqc2-desktop-style ttf-dejavu
       - uses: actions/checkout@v7
       # Own cache key: release builds (build.yml) use the same job names but other artifacts.
@@ -53,7 +53,10 @@ jobs:
         run: cargo test --locked
       # Clicks and typing on the QML components, off screen (tests/qml).
       - name: Test QML
-        run: QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml -import tests/qml/imports
+        run: |
+          cmake -S tests/qml -B target/qmltests
+          cmake --build target/qmltests
+          QT_QPA_PLATFORM=offscreen target/qmltests/qmltests
 
   windows:
     runs-on: windows-latest

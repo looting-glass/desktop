@@ -7,13 +7,7 @@ Item {
     width: 400
     height: 80
 
-    // Stands in for the window's AppTheme.
-    QtObject {
-        id: looks
-        property bool desktopIcons: false
-        property color faintText: "lightgray"
-        property color caution: "orange"
-    }
+    TestTheme { id: looks }
 
     ShortcutKeys {
         id: keys

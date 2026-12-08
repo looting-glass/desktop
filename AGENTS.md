@@ -147,8 +147,8 @@ changed code meets these; existing code is brought up to them when you touch it.
 
 ## Verifying changes
 
-- `cargo test` for the parser and hotkey logic; `qmltestrunner` for QML interaction
-  (`docs/development.md` has the command).
+- `cargo test` for the parser and hotkey logic; the Qt Quick Test runner in `tests/qml` for QML
+  interaction (`docs/development.md` has the commands).
 - `LOOTINGGLASS_DEMO=dev/<item>.txt cargo run` price-checks a sample without the game; add a
   `dev/` sample for any new item type you handle.
 - UI changes: compare before/after with `LOOTINGGLASS_SNAPSHOT=<dir>` (writes the

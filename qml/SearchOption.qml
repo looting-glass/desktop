@@ -30,7 +30,8 @@ ToggleRow {
             // A check only when on: a faint one would still read as checked.
             visible: option.cycles || option.on
             anchors.verticalCenter: parent.verticalCenter
-            source: option.cycles ? "icons/refresh.svg" : "icons/check.svg"
+            source: option.cycles ? "image://bundled/qml/icons/refresh.svg"
+                                  : "image://bundled/qml/icons/check.svg"
             sourceSize: Qt.size(12, 12)
             color: option.on ? option.accent : option.faintText
         }

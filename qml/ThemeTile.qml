@@ -52,7 +52,7 @@ AbstractButton {
             IconImage {
                 visible: tile.editable && !tile.swatches
                 anchors.centerIn: parent
-                source: "icons/edit.svg"
+                source: "image://bundled/qml/icons/edit.svg"
                 color: tile.ink
                 sourceSize: Qt.size(18, 18)
             }

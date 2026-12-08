@@ -151,7 +151,8 @@ ColumnLayout {
         text: editor.expanded ? "Collapse" : "Show filters"
         icon.name: !editor.appTheme.desktopIcons ? "" : editor.expanded ? "arrow-up" : "arrow-down"
         icon.color: editor.appTheme.iconTint
-        icon.source: editor.expanded ? "icons/arrow-up.svg" : "icons/arrow-down.svg"
+        icon.source: editor.appTheme.iconSource(editor.expanded ? "qml/icons/arrow-up.svg"
+                                                                : "qml/icons/arrow-down.svg")
         Layout.alignment: Qt.AlignHCenter
         onClicked: editor.expanded = !editor.expanded
     }

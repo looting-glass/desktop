@@ -17,11 +17,14 @@ cargo fmt
 
 Each module's unit tests sit in its `mod tests`, on real item text from `dev/*.txt` and canned
 API replies from `src/mock.rs`. How QML components respond to clicks and typing is tested with
-Qt Quick Test in `tests/qml`, off screen, with Qt 6's `qmltestrunner` (in `/usr/lib/qt6/bin` on
-Arch and Debian; other distributions may keep it elsewhere):
+Qt Quick Test in `tests/qml`, off screen. Their runner registers the app's image providers
+(`cpp/bundled_svgs.h`, `cpp/item_icons.h`), which Qt's `qmltestrunner` can't, so it is built with
+CMake first:
 
 ```bash
-QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml -import tests/qml/imports
+cmake -S tests/qml -B target/qmltests
+cmake --build target/qmltests
+QT_QPA_PLATFORM=offscreen target/qmltests/qmltests
 ```
 
 The tests run without the app, so `tests/qml/imports` stands in for its `dev.lootingglass` module:
@@ -154,7 +157,8 @@ allocation.
 | `src/pinned_trades_model.rs`, `src/checked_route_model.rs`, `src/item_search_model.rs` | cxx-qt list models of the currency window: the pinned trades, the route last checked on the exchange, and each item picker's search results |
 | `src/list_model.rs` | What every list model shares: role values and the safe row-notification wrappers |
 | `qml/` | Overlay, manual check, currency and settings views |
-| `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, layer-shell setup |
+| `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, layer-shell setup, image providers |
+| `cpp/bundled_svgs.*`, `cpp/item_icons.*` | Image providers for the bundled icons and GGG's item icons, so Qt loads no image plugins it doesn't need |
 | `docs/` | This documentation, also published on the website |
 
 ## Currency names

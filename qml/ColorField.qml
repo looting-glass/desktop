@@ -81,7 +81,7 @@ Rectangle {
             contentItem: Item {
                 IconImage {
                     anchors.centerIn: parent
-                    source: "icons/edit.svg"
+                    source: "image://bundled/qml/icons/edit.svg"
                     color: field.ink
                     sourceSize: Qt.size(16, 16)
                 }

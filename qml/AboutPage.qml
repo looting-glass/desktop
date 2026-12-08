@@ -10,7 +10,7 @@ ColumnLayout {
     id: page
     // In the Settings sidebar.
     readonly property string title: "About"
-    readonly property url navIcon: "icons/nav-about.svg"
+    readonly property url navIcon: "image://bundled/qml/icons/nav-about.svg"
     // The window's AppTheme, for the faded colours and the icon set.
     required property var appTheme
     property string version
@@ -81,7 +81,7 @@ ColumnLayout {
                     enabled: !page.updateBusy
                     text: "Install update"
                     icon.name: page.appTheme.desktopIcons ? "system-software-update" : ""
-                    icon.source: "icons/download.svg"
+                    icon.source: page.appTheme.iconSource("qml/icons/download.svg")
                     highlighted: true
                     onClicked: page.installClicked()
                 }
@@ -90,14 +90,14 @@ ColumnLayout {
                     visible: page.updateReady
                     text: "Restart now"
                     icon.name: page.appTheme.desktopIcons ? "view-refresh" : ""
-                    icon.source: "icons/refresh.svg"
+                    icon.source: page.appTheme.iconSource("qml/icons/refresh.svg")
                     highlighted: true
                     onClicked: page.restartClicked()
                 }
                 Button {
                     text: "Release page"
                     icon.name: page.appTheme.desktopIcons ? "internet-services" : ""
-                    icon.source: "icons/external-link.svg"
+                    icon.source: page.appTheme.iconSource("qml/icons/external-link.svg")
                     onClicked: Qt.openUrlExternally(page.updateUrl)
                 }
             }

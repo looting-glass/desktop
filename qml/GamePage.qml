@@ -10,7 +10,7 @@ FormPage {
     id: page
     // In the Settings sidebar.
     readonly property string title: "Game"
-    readonly property url navIcon: "icons/nav-game.svg"
+    readonly property url navIcon: "image://bundled/qml/icons/nav-game.svg"
     // The leagues to pick from, by game: { poe1: [...], poe2: [...] }.
     property var leagues: ({})
     // Path of Exile 2 is picked.

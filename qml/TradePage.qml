@@ -9,7 +9,7 @@ import "textScale.js" as TextScale
 FormPage {
     // In the Settings sidebar.
     readonly property string title: "Trade"
-    readonly property url navIcon: "icons/nav-trade.svg"
+    readonly property url navIcon: "image://bundled/qml/icons/nav-trade.svg"
 
     function load(cfg) {
         status.currentIndex = Math.max(0, ListingStatus.names.indexOf(cfg.trade.status))

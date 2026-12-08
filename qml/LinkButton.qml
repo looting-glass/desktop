@@ -19,8 +19,7 @@ ResultButton {
         spacing: 4
         Label { text: linkBtn.label; color: linkBtn.labelColor }
         IconImage {
-            name: linkBtn.appTheme.desktopIcons ? "external-link-symbolic" : ""
-            source: "icons/external-link.svg"
+            source: "image://bundled/qml/icons/external-link.svg"
             color: linkBtn.labelColor
             sourceSize: Qt.size(14, 14)
             Layout.preferredWidth: 14

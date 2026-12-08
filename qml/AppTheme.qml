@@ -41,6 +41,15 @@ QtObject {
     onLookChanged: apply()
     Component.onCompleted: apply()
 
+    // A button's bundled icon (its `icon.source`), by its path in the QML module, such as
+    // "qml/icons/pin.svg". Breeze draws button icons itself, from the file. Fusion draws them with
+    // Qt Quick's own image item, which would load every installed image format plugin to read a
+    // file, so it gets them from the BundledSvgs provider (cpp/bundled_svgs.h), like every other
+    // icon in the app.
+    function iconSource(path) {
+        return desktopIcons ? Qt.resolvedUrl("../" + path) : "image://bundled/" + path
+    }
+
     // A theme's faded text colour (`theme::fade::Shade`), or for the System theme how far to fade
     // the desktop's text.
     function shade(s) {

@@ -297,14 +297,14 @@ ApplicationWindow {
                 Button {
                     text: "Save"
                     icon.name: theme.desktopIcons ? "document-save" : ""
-                    icon.source: "icons/save.svg"
+                    icon.source: theme.iconSource("qml/icons/save.svg")
                     highlighted: true
                     onClicked: win.save()
                 }
                 Button {
                     text: "Close"
                     icon.name: theme.desktopIcons ? "dialog-close" : ""
-                    icon.source: "icons/close.svg"
+                    icon.source: theme.iconSource("qml/icons/close.svg")
                     onClicked: win.close()
                 }
             }
