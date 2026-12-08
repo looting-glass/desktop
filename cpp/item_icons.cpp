@@ -3,9 +3,13 @@
 #include <QImageReader>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QPointer>
 #include <QQuickImageResponse>
 
 namespace {
+
+// Longest an icon may take: a stalled image server must not keep the download open for good.
+constexpr std::chrono::seconds TIMEOUT{30};
 
 // One icon's download. It lives on the network manager's thread, where its reply is.
 class ItemIconResponse : public QQuickImageResponse
@@ -18,12 +22,22 @@ public:
 
     void fetch(QNetworkAccessManager *network, const QUrl &url)
     {
-        QNetworkReply *reply = network->get(QNetworkRequest(url));
-        connect(reply, &QNetworkReply::finished, this, [this, reply] {
-            reply->deleteLater();
-            decode(reply);
+        QNetworkRequest request(url);
+        request.setTransferTimeout(TIMEOUT);
+        m_reply = network->get(request);
+        connect(m_reply, &QNetworkReply::finished, this, [this] {
+            m_reply->deleteLater();
+            decode(m_reply);
             emit finished();
         });
+    }
+
+    // The icon is no longer wanted (its list closed): stop the download. Aborting finishes the
+    // reply, which finishes the response as Qt requires.
+    void cancel() override
+    {
+        if (m_reply)
+            m_reply->abort();
     }
 
     QQuickTextureFactory *textureFactory() const override
@@ -49,6 +63,7 @@ private:
     }
 
     const QSize m_requestedSize;
+    QPointer<QNetworkReply> m_reply;
     QImage m_image;
     QString m_error;
 };
