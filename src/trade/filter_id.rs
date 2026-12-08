@@ -2,11 +2,9 @@
 //! property, `explicit.stat_3299347043` for a trade stat, and so on. `build_query` turns each
 //! kind into its part of the trade API's query.
 
-use serde::{Deserialize, Serialize};
 use std::fmt;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(into = "String", from = "String")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FilterId {
     /// One of the item's own filters, `key` in the trade API's terms (`prop:ar`).
     Item(ItemFilter, String),
@@ -82,12 +80,6 @@ impl fmt::Display for FilterId {
     }
 }
 
-impl From<FilterId> for String {
-    fn from(id: FilterId) -> Self {
-        id.to_string()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,12 +119,5 @@ mod tests {
             assert_eq!(FilterId::from(name).to_string(), name);
         }
         assert_eq!(FilterId::from("unknown:key"), FilterId::Stat("unknown:key".into()));
-    }
-
-    #[test]
-    fn ids_go_to_and_from_json_as_their_names() {
-        let id = FilterId::Item(ItemFilter::Socket, "links".into());
-        assert_eq!(serde_json::to_string(&id).unwrap(), r#""socket:links""#);
-        assert_eq!(serde_json::from_str::<FilterId>(r#""socket:links""#).unwrap(), id);
     }
 }

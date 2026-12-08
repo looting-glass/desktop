@@ -7,6 +7,7 @@ use crate::bridge::{q, qobject::Backend, ui};
 use crate::check::Ticket;
 use crate::edited_spec::EditedSpec;
 use crate::filter_row::FilterRow;
+use crate::overlay_lists::{FilterRowsChange, SentLists};
 use crate::overlay_view::OverlayView;
 use crate::trade::Listing;
 use crate::{Event, listings_model, search_filters, send_event};
@@ -14,9 +15,15 @@ use std::cell::Cell;
 use std::pin::Pin;
 use std::sync::{LazyLock, Mutex};
 
-/// The view as it's set on the Backend. Changed only on the Qt thread, in `ui`, so changes apply
-/// in the order they're made there.
-static SHOWN: LazyLock<Mutex<OverlayView>> = LazyLock::new(Mutex::default);
+/// The view as it's set on the Backend, and what its list models were sent of it. Changed only on
+/// the Qt thread, in `ui`, so changes apply in the order they're made there.
+static SHOWN: LazyLock<Mutex<Shown>> = LazyLock::new(Mutex::default);
+
+#[derive(Default)]
+struct Shown {
+    view: OverlayView,
+    lists: SentLists,
+}
 
 thread_local! {
     /// The view is being set on the Backend, on this (the Qt) thread, with `SHOWN` locked.
@@ -86,21 +93,21 @@ pub fn search(b: Pin<&mut Backend>) {
 
 /// The listings the overlay shows.
 pub fn shown_listings() -> Vec<Listing> {
-    SHOWN.lock().unwrap().listings.clone()
+    SHOWN.lock().unwrap().view.listings.clone()
 }
 
 /// The rows of the filters the overlay shows.
 pub fn shown_filter_rows() -> Vec<FilterRow> {
-    SHOWN.lock().unwrap().filter_rows()
+    SHOWN.lock().unwrap().view.filter_rows()
 }
 
 /// Change the view with `change` and set all of it on the Backend, returning what `change` does.
 fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) -> R {
     let _setting = Setting::start();
-    let mut view = SHOWN.lock().unwrap();
-    let listings_before = view.listings.clone();
-    let (check_before, filter_rows_before) = (view.check, view.filter_rows());
-    let result = change(&mut view);
+    let mut shown = SHOWN.lock().unwrap();
+    let Shown { view, lists } = &mut *shown;
+    let result = change(view);
+    let lists = lists.send(view);
     b.as_mut().set_message(q(&view.message));
     b.as_mut().set_title(q(&view.title));
     // Serialized here, once per change, so the view holds the values themselves.
@@ -108,13 +115,11 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     b.as_mut().set_map_info(q(json.map_info));
     b.as_mut().set_spec(q(json.spec));
     b.as_mut().set_edited(view.edited());
-    // Queued, as the listings below are. A new item's filters replace the rows; an edit changes
-    // them in place, so the delegates and the focus in them stay.
-    let filter_rows = view.filter_rows();
-    if view.check != check_before {
-        search_filters::replace(filter_rows);
-    } else if filter_rows != filter_rows_before {
-        search_filters::update(filter_rows);
+    // Queued, as the listings below are.
+    match lists.filter_rows {
+        Some(FilterRowsChange::Replace(rows)) => search_filters::replace(rows),
+        Some(FilterRowsChange::Update(rows)) => search_filters::update(rows),
+        None => {}
     }
     b.as_mut().set_check(view.check.map_or(0, Ticket::number));
     b.as_mut().set_info_url(q(&view.info_url));
@@ -123,8 +128,8 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     b.as_mut().set_exchange(q(json.exchange));
     // Queued, so the table's model hears of the listings one Qt event after these fields. Both
     // land before the next frame is drawn, which is soon enough.
-    if view.listings != listings_before {
-        listings_model::replace(view.listings.clone());
+    if let Some(listings) = lists.listings {
+        listings_model::replace(listings);
     }
     b.as_mut().set_trade_url(q(&view.trade_url));
     b.as_mut().set_suggestion(q(&view.suggestion));

@@ -61,10 +61,12 @@ one kind that isn't a singleton: a plain `#[qml_element]` that QML makes per ins
 invokable on the Qt thread when QML asks, so it needs no `ModelThread` and no `Initialize`.
 
 - **Reaching the model from Rust.** QML creates a singleton the first time it's used, so the
-  model's `Initialize` stores its `qt_thread()` in its own `OnceLock` (as `Backend` does for
-  `UI`) and loads the state shown at that moment. Rust code updates the model by queuing on that
-  handle, from the same place that changes the state it shows (for the listings, where
-  `overlay.rs` sets the view), so the model can't drift from its source.
+  model's `Initialize` stores its `qt_thread()` in its `ModelThread` (as `Backend` does for `UI`)
+  and loads the state shown at that moment, queued (`ModelThread::store_and_load`): QML can make
+  the model while that state's lock is held, and taking it again on the Qt thread hangs or
+  panics. Rust code updates the model by queuing on that handle, from the same place that
+  changes the state it shows (for the listings, where `overlay.rs` sets the view), so the model
+  can't drift from its source. Smell: an `Initialize` that locks shared state directly.
 - **Row notifications only through the wrappers** in `src/list_model.rs`: each begin is paired
   with its end in one safe function, around a change to the rows that matches what it announces
   (a reset replaces the whole list; an insert at `i` adds exactly the rows announced). Smell: an

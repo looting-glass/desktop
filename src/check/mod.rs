@@ -12,7 +12,7 @@ use crate::item::{self, Item};
 use crate::overlay_view::OverlayView;
 use crate::platform::{Copied, Desktop, GameWindow, Platform, clipboard_turn};
 use crate::{detect, exchange, links, map_check_ui, market, ninja, overlay, ratelimit, suggest, trade};
-use current::Current;
+pub(crate) use current::Current;
 pub use current::Ticket;
 use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};

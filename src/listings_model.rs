@@ -70,7 +70,6 @@ pub fn replace(listings: Vec<Listing>) {
 
 impl cxx_qt::Initialize for qobject::Listings {
     fn initialize(self: Pin<&mut Self>) {
-        MODEL.store(self.qt_thread());
-        self.replace_rows(crate::overlay::shown_listings());
+        MODEL.store_and_load(self.qt_thread(), |model| model.replace_rows(crate::overlay::shown_listings()));
     }
 }

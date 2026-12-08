@@ -48,7 +48,7 @@ pub struct PriceResult {
 }
 
 /// One toggleable search criterion shown in the overlay.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Filter {
     pub id: FilterId,
     pub label: String,
@@ -58,16 +58,14 @@ pub struct Filter {
     pub max: Option<f64>,
     /// Mod tier and possible roll range ("50–59"), shown next to stat filters from advanced
     /// item text (Ctrl+Alt+C).
-    #[serde(default)]
     pub tier: Option<u32>,
-    #[serde(default)]
     pub range: Option<String>,
 }
 
 /// The corrupted state a search asks for. Serialized as its [name](Self::name), which the
 /// overlay shows as is ("Corrupted: any").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(into = "&'static str", try_from = "String")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(into = "&'static str")]
 pub enum CorruptedSearch {
     Any,
     No,
@@ -101,14 +99,12 @@ impl CorruptedSearch {
     }
 }
 
-/// Everything needed to (re)run a search; round-trips through the overlay as JSON.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Everything needed to (re)run a search.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Spec {
     pub game: Game,
     pub league: String,
-    /// Which sellers' listings to search. Read from a spec's `online` too, as specs said it before
-    /// there was a status (`read_status`).
-    #[serde(alias = "online", deserialize_with = "read_status")]
+    /// Which sellers' listings to search.
     pub status: ListingStatus,
     pub name: Option<String>,
     pub base: Option<String>,
@@ -123,25 +119,8 @@ pub struct Spec {
     pub filters: Vec<Filter>,
     /// Whether the listings say what to list the item at (`suggest`). Not for currency,
     /// divination cards and gems: they sell in stacks or by level, and poe.ninja and the bulk
-    /// exchange price them already. Off in a spec without it.
-    #[serde(default)]
+    /// exchange price them already.
     pub suggest_price: bool,
-}
-
-/// A spec's listing status, or its `online` from before there was one: online sellers were the
-/// default then, not a choice, so they read as today's default.
-fn read_status<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<ListingStatus, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum StatusOrOnline {
-        Status(ListingStatus),
-        Online(bool),
-    }
-    Ok(match StatusOrOnline::deserialize(deserializer)? {
-        StatusOrOnline::Status(status) => status,
-        StatusOrOnline::Online(true) => ListingStatus::default(),
-        StatusOrOnline::Online(false) => ListingStatus::Any,
-    })
 }
 
 pub(crate) async fn send(req: reqwest::RequestBuilder) -> Result<Value> {
@@ -456,16 +435,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn corrupted_search_cycles_through_all_three_and_round_trips_as_its_label() {
+    fn corrupted_search_cycles_through_all_three_and_goes_by_its_label() {
         use CorruptedSearch::*;
         assert_eq!([Any.next(), No.next(), Yes.next()], [No, Yes, Any]);
         for (searched, label) in [(Any, "\"any\""), (No, "\"no\""), (Yes, "\"yes\"")] {
             assert_eq!(serde_json::to_string(&searched).unwrap(), label);
-            assert_eq!(serde_json::from_str::<CorruptedSearch>(label).unwrap(), searched);
             assert_eq!(searched.name().parse::<CorruptedSearch>().unwrap(), searched);
         }
         assert!("maybe".parse::<CorruptedSearch>().is_err());
-        assert!(serde_json::from_str::<CorruptedSearch>("\"Any\"").is_err(), "names are lowercase");
+        assert!("Any".parse::<CorruptedSearch>().is_err(), "names are lowercase");
     }
 
     #[test]
@@ -856,24 +834,5 @@ pub(crate) mod tests {
                 assert_eq!(build_query(&spec)["query"]["status"], json!({ "option": id }), "{game:?}");
             }
         }
-    }
-
-    #[test]
-    fn a_spec_from_before_the_listing_status_still_searches_sensibly() {
-        let legacy = |online: bool, securable: Option<bool>| {
-            let mut json = serde_json::to_value(spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2)).unwrap();
-            let fields = json.as_object_mut().unwrap();
-            fields.remove("status");
-            fields.insert("online".into(), json!(online));
-            if let Some(securable) = securable {
-                fields.insert("securable".into(), json!(securable));
-            }
-            let spec: Spec = serde_json::from_value(json).unwrap();
-            build_query(&spec)["query"]["status"]["option"].as_str().unwrap().to_string()
-        };
-        assert_eq!(legacy(true, None), "securable", "online sellers were the old default, not a choice");
-        assert_eq!(legacy(true, Some(false)), "securable");
-        assert_eq!(legacy(true, Some(true)), "securable");
-        assert_eq!(legacy(false, None), "any");
     }
 }

@@ -29,9 +29,9 @@ This skill reviews and reports; whoever called it applies the fixes.
    [idioms.md](idioms.md) for any non-trivial Rust in the diff, and
    [qt-bridge.md](qt-bridge.md) when the diff touches a `#[cxx_qt::bridge]`, `src/bridge.rs`,
    `src/market_bridge.rs`, `src/overlay.rs`, a list model, `build.rs`, threads, tasks or locks, or
-   a serde type that crosses to QML or disk as JSON or TOML (`Spec`, `Config`, `OverlayView`'s
-   parts). Done when each rule has been checked against each hunk, not when the first findings
-   turn up; the report's *Checked* line shows it.
+   a serde type that crosses to QML or disk as JSON or TOML (`SpecValues`, `Config`,
+   `OverlayView`'s parts). Done when each rule has been checked against each hunk, not when the
+   first findings turn up; the report's *Checked* line shows it.
 5. **Report** in the format below.
 
 ## What to look for
