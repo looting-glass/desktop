@@ -62,7 +62,7 @@ MouseArea {
     }
     IconImage {
         anchors.centerIn: parent
-        source: "icons/drag-handle.svg"
+        source: "image://bundled/qml/icons/drag-handle.svg"
         sourceSize: Qt.size(16, 16)
         color: handle.containsMouse || handle.pressed || handle.activeFocus ? handle.accent : handle.faintText
     }

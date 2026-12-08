@@ -140,18 +140,18 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     RowLayout {
                                         spacing: 4
-                                        ItemIcon { source: pinRow.haveIcon }
+                                        ItemIcon { url: pinRow.haveIcon }
                                         Label { text: pinRow.haveName; color: pinRow.textColor; elide: Text.ElideRight; Layout.fillWidth: true }
                                     }
                                     RowLayout {
                                         spacing: 4
-                                        ItemIcon { source: pinRow.wantIcon }
+                                        ItemIcon { url: pinRow.wantIcon }
                                         Label { text: "→ " + pinRow.wantName; color: pinRow.textColor; elide: Text.ElideRight; Layout.fillWidth: true }
                                     }
                                 }
                                 ToolButton {
                                     objectName: "unpin"
-                                    icon.source: "icons/close.svg"
+                                    icon.source: theme.iconSource("qml/icons/close.svg")
                                     icon.color: pinRow.textColor
                                     focusPolicy: Qt.TabFocus
                                     Accessible.name: "Unpin " + pinRow.haveName + " into " + pinRow.wantName
@@ -223,7 +223,7 @@ ApplicationWindow {
                     Button {
                         objectName: "pinTrade"
                         text: win.pinned ? "Unpin" : "Pin trade"
-                        icon.source: "icons/pin.svg"
+                        icon.source: theme.iconSource("qml/icons/pin.svg")
                         icon.color: win.pinned ? win.palette.highlight : win.palette.buttonText
                         enabled: have.item !== null && want.item !== null
                         ToolTip.visible: hovered
@@ -312,7 +312,7 @@ ApplicationWindow {
                         ToolButton {
                             objectName: "openStep"
                             visible: step.url !== ""
-                            icon.source: "icons/external-link.svg"
+                            icon.source: theme.iconSource("qml/icons/external-link.svg")
                             icon.color: win.palette.windowText
                             Accessible.name: "Open on the trade site"
                             ToolTip.visible: hovered

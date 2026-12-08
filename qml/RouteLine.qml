@@ -18,7 +18,7 @@ Flow {
             required property int index
             spacing: 6
             Label { visible: index > 0; text: "→"; color: line.arrowColor; anchors.verticalCenter: parent.verticalCenter }
-            ItemIcon { source: modelData.icon; visible: status === Image.Ready; anchors.verticalCenter: parent.verticalCenter }
+            ItemIcon { url: modelData.icon; visible: status === Image.Ready; anchors.verticalCenter: parent.verticalCenter }
             Label { text: modelData.text; font.bold: line.strong; anchors.verticalCenter: parent.verticalCenter }
         }
     }

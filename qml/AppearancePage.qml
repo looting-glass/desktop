@@ -14,7 +14,7 @@ RowLayout {
     id: page
     // In the Settings sidebar.
     readonly property string title: "Appearance"
-    readonly property url navIcon: "icons/nav-appearance.svg"
+    readonly property url navIcon: "image://bundled/qml/icons/nav-appearance.svg"
     spacing: 20
 
     // The Settings window's colours (AppTheme), for this page's own text.

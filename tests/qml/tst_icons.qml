@@ -3,9 +3,9 @@ import QtTest
 import "../../qml"
 import "images.js" as Images
 
-// The bundled icons: components name them relative to their own file ("icons/close.svg"), and they
-// load here from the checkout as they do in the app from the QML module's resources. Both ways a
-// component draws one are covered: an IconImage of its own, and a control's icon.source.
+// The bundled icons: components load them from the BundledSvgs image provider (cpp/bundled_svgs.h),
+// here from the checkout as in the app from the QML module's resources. Both ways a component draws
+// one are covered: an IconImage of its own, and a control's icon.source.
 Item {
     width: 400
     height: 300
@@ -37,8 +37,11 @@ Item {
         function test_icons_load(data) {
             const icons = Images.withSource(data.component)
             verify(icons.length > 0, "it draws an icon")
-            for (const icon of icons)
+            for (const icon of icons) {
+                // A file URL would load every installed image format plugin (cpp/bundled_svgs.h).
+                verify(icon.source.toString().startsWith("image://bundled/"), icon.source.toString())
                 tryCompare(icon, "status", Image.Ready, 1000, icon.source.toString())
+            }
         }
     }
 }

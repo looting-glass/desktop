@@ -32,7 +32,8 @@ Control {
                 anchors.centerIn: parent
                 sourceSize: Qt.size(16, 16)
                 color: header.palette.windowText
-                source: header.folded ? "icons/chevron-right.svg" : "icons/chevron-down.svg"
+                source: header.folded ? "image://bundled/qml/icons/chevron-right.svg"
+                                      : "image://bundled/qml/icons/chevron-down.svg"
             }
         }
         Label {

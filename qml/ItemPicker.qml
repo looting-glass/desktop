@@ -70,7 +70,7 @@ FocusScope {
 
         ItemIcon {
             id: icon
-            source: picker.item ? picker.item.icon : ""
+            url: picker.item ? picker.item.icon : ""
             visible: status === Image.Ready && !popup.opened
             anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
         }
@@ -122,7 +122,7 @@ FocusScope {
 
                 contentItem: RowLayout {
                     spacing: 8
-                    ItemIcon { source: row.model.icon }
+                    ItemIcon { url: row.model.icon }
                     Label {
                         text: row.model.name
                         color: row.highlighted ? palette.highlightedText : palette.windowText

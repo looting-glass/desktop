@@ -22,7 +22,7 @@ Item {
 
         readonly property var divine: ({ id: "divine", name: "Divine Orb", icon: "", price: "180 chaos", change: "" })
         readonly property var chaos: ({ id: "chaos", name: "Chaos Orb", icon: "", price: "", change: "" })
-        readonly property var exalted: ({ id: "exalted", name: "Exalted Orb", icon: "exalted.png", price: "12 chaos", change: "+3%" })
+        readonly property var exalted: ({ id: "exalted", name: "Exalted Orb", icon: Qt.resolvedUrl("item-icon.png").toString(), price: "12 chaos", change: "+3%" })
 
         function init() {
             Market.items = [divine, chaos, exalted]

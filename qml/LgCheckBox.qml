@@ -27,7 +27,7 @@ CheckBox {
             IconImage {
                 anchors.centerIn: parent
                 visible: control.checked
-                source: "icons/check.svg"
+                source: "image://bundled/qml/icons/check.svg"
                 color: control.palette.text
                 sourceSize: Qt.size(12, 12)
             }

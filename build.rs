@@ -72,8 +72,9 @@ fn main() {
         "src/item_search_model.rs",
     ])
     // Bundled icons: the app icon plus fallbacks for theme icons missing outside KDE. In the
-    // module's resources at their paths here, beside the QML files, so QML names them relative to
-    // itself ("icons/close.svg") and the Qt Quick tests find the same files in the checkout.
+    // module's resources at their paths here, so QML names them by the same path
+    // ("image://bundled/qml/icons/close.svg", cpp/bundled_svgs.h) and the Qt Quick tests read the
+    // same files from the checkout.
     .qrc_resources([
         "qml/icons/add.svg",
         "qml/icons/arrow-down.svg",
@@ -109,11 +110,11 @@ fn main() {
     .qt_module("Widgets");
     // Target OS, not host OS (build scripts run on the host).
     let linux = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux");
-    // SAFETY: only adds our bootstrap source and platform defines (plus the LayerShellQt include
-    // path on Linux).
+    // SAFETY: only adds our C++ sources (the bootstrap and the image providers) and platform
+    // defines (plus the LayerShellQt include path on Linux).
     let builder = unsafe {
         builder.cc_builder(|cc| {
-            cc.file("cpp/main.cpp");
+            cc.files(["cpp/main.cpp", "cpp/bundled_svgs.cpp", "cpp/item_icons.cpp"]);
             if linux {
                 cc.include("/usr/include").define("LOOTINGGLASS_LAYER_SHELL", None);
             } else {
@@ -126,6 +127,6 @@ fn main() {
     if linux {
         println!("cargo:rustc-link-lib=LayerShellQtInterface");
     }
-    println!("cargo:rerun-if-changed=cpp/main.cpp");
+    println!("cargo:rerun-if-changed=cpp");
     println!("cargo:rerun-if-changed=qml/icons");
 }

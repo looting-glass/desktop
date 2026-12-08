@@ -17,11 +17,14 @@ cargo fmt
 
 Each module's unit tests sit in its `mod tests`, on real item text from `dev/*.txt` and canned
 API replies from `src/mock.rs`. How QML components respond to clicks and typing is tested with
-Qt Quick Test in `tests/qml`, off screen, with Qt 6's `qmltestrunner` (in `/usr/lib/qt6/bin` on
-Arch and Debian; other distributions may keep it elsewhere):
+Qt Quick Test in `tests/qml`, off screen. Their runner registers the app's image providers
+(`cpp/bundled_svgs.h`, `cpp/item_icons.h`), which Qt's `qmltestrunner` can't, so it is built with
+CMake first:
 
 ```bash
-QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml -import tests/qml/imports
+cmake -S tests/qml -B target/qmltests
+cmake --build target/qmltests
+QT_QPA_PLATFORM=offscreen target/qmltests/qmltests
 ```
 
 The tests run without the app, so `tests/qml/imports` stands in for its `dev.lootingglass` module:
