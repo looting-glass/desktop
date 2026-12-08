@@ -2,9 +2,9 @@ import QtQuick
 import QtTest
 import "../../qml"
 
-// The overlay's filters on a plain spec: clicks and typed bounds come out as edit signals, the rows
-// keep their delegates (and focus) when the edited spec comes back, groups fold away, and the whole
-// list folds behind one button.
+// The overlay's filters on a plain spec and a model with the Rust SearchFilters model's roles:
+// clicks and typed bounds come out as edit signals, the rows keep their delegates (and focus) when
+// a row is edited, groups fold away, and the whole list folds behind one button.
 Item {
     width: 380
     height: 600
@@ -12,12 +12,21 @@ Item {
     readonly property var sampleSpec: ({
         class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
         search_corrupted: "any", status: "securable",
-        filters: [
-            { id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo", enabled: true, min: 41, max: 63 },
-            { id: "explicit.stat_1", label: "25% increased Movement Speed", tag: "explicit", enabled: false, min: 20, max: 30 },
-            { id: "explicit.stat_2", label: "+30% to Cold Resistance", tag: "explicit", enabled: false, min: 24, max: 38 },
-        ],
     })
+    // The rows SearchFilters gives for the sample's filters.
+    readonly property var sampleRows: [
+        { id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo", enabled: true,
+          min: "41", max: "63", tier: 0, range: "", section: "Totals (pseudo stats)",
+          firstInSection: true, sectionDetail: "1 of 1" },
+        { id: "explicit.stat_1", label: "25% increased Movement Speed", tag: "explicit", enabled: false,
+          min: "20", max: "30", tier: 0, range: "", section: "Mods", firstInSection: true,
+          sectionDetail: "0 of 2" },
+        { id: "explicit.stat_2", label: "+30% to Cold Resistance", tag: "explicit", enabled: false,
+          min: "24", max: "38", tier: 0, range: "", section: "Mods", firstInSection: false,
+          sectionDetail: "" },
+    ]
+
+    ListModel { id: filters }
 
     FilterEditor {
         id: editor
@@ -25,18 +34,17 @@ Item {
         appTheme: TestTheme {}
         spec: null
         hasSpec: false
+        filters: filters
     }
 
-    // Plays Rust's part for the focus test: a bound set comes back as a new spec.
+    // Plays Rust's part for the focus test: a bound set comes back as its row edited.
     Connections {
         id: applyBounds
         target: editor
         enabled: false
         function onBoundSet(index, bound, value) {
-            edit(spec => {
-                spec.filters[index][bound] = value
-                spec.filters[index].enabled = true
-            })
+            filters.setProperty(index, bound, String(value))
+            filters.setProperty(index, "enabled", true)
         }
     }
 
@@ -47,14 +55,17 @@ Item {
     SignalSpy { id: corrupted; target: editor; signalName: "corruptedSearchClicked" }
     SignalSpy { id: sellers; target: editor; signalName: "sellersClicked" }
 
-    // A new check's spec (null for none), set as the overlay sets it: the rows go first.
-    function show(spec) {
+    // A new check's spec (null for none) and filter rows, set as the overlay sets them: the spec
+    // with its guard, the rows as the model's reset gives them.
+    function show(spec, rows) {
         editor.hasSpec = false
         editor.spec = spec === null ? null : JSON.parse(JSON.stringify(spec))
         editor.hasSpec = spec !== null
+        filters.clear()
+        for (const row of rows) filters.append(row)
     }
-    // The spec after an edit, as Rust sets it again: a new object with the same rows.
-    function edit(change) {
+    // The spec after an edit of its options, as Rust sets it again: a new object.
+    function editSpec(change) {
         const next = JSON.parse(JSON.stringify(editor.spec))
         change(next)
         editor.spec = next
@@ -70,7 +81,7 @@ Item {
         when: windowShown
 
         function init() {
-            show(sampleSpec)
+            show(sampleSpec, sampleRows)
             editor.expanded = true
             editor.collapsed = {}
             applyBounds.enabled = false
@@ -109,9 +120,9 @@ Item {
         }
 
         function test_hidden_until_there_is_a_spec() {
-            show(null)
+            show(null, [])
             verify(!editor.visible)
-            show(sampleSpec)
+            show(sampleSpec, sampleRows)
             verify(editor.visible)
         }
 
@@ -119,7 +130,7 @@ Item {
             clickRow(rows()[1])
             compare(filterToggled.count, 1)
             compare(filterToggled.signalArguments[0][0], 1)
-            verify(!rows()[1].on, "the spec says what's on, and it hasn't changed")
+            verify(!rows()[1].on, "the model says what's on, and it hasn't changed")
         }
 
         function test_a_typed_bound_is_set_when_the_field_is_left() {
@@ -141,9 +152,9 @@ Item {
             compare(boundCleared.signalArguments[0][1], "max")
         }
 
-        function test_an_edited_spec_keeps_the_rows_and_shows_the_edit() {
+        function test_an_edited_row_keeps_every_delegate_and_shows_the_edit() {
             const before = rows()
-            edit(spec => spec.filters[1].enabled = true)
+            filters.setProperty(1, "enabled", true)
             const after = rows()
             compare(after.length, before.length)
             for (let i = 0; i < after.length; i++)
@@ -151,7 +162,15 @@ Item {
             verify(after[1].on)
         }
 
-        function test_tab_from_a_min_to_its_max_keeps_the_focus_as_the_spec_changes() {
+        function test_a_min_being_typed_keeps_the_focus_as_another_row_changes() {
+            const field = typeInto(rows()[1], "min", "25")
+            filters.setProperty(0, "enabled", false)
+            filters.setProperty(0, "sectionDetail", "0 of 1")
+            verify(field.activeFocus, "still typing")
+            compare(field.text, "25")
+        }
+
+        function test_tab_from_a_min_to_its_max_keeps_the_focus_as_its_row_changes() {
             applyBounds.enabled = true
             const row = rows()[1]
             typeInto(row, "min", "25")
@@ -161,14 +180,20 @@ Item {
             verify(findChild(row, "maxField").activeFocus, "focus moved on to the max")
         }
 
-        function test_a_group_folds_away_with_its_count_kept() {
+        function test_a_section_header_shows_its_detail() {
             const mods = sectionHeader("Mods")
             compare(mods.detail, "0 of 2")
+            filters.setProperty(1, "sectionDetail", "1 of 2")
+            compare(mods.detail, "1 of 2")
+        }
+
+        function test_a_group_folds_away_with_its_header_kept() {
+            const mods = sectionHeader("Mods")
             mouseClick(mods)
             compare(visibleRows().length, 1, "only the totals' row is left")
             verify(mods.visible, "the heading stays, to unfold it again")
-            edit(spec => spec.filters[0].enabled = false)
-            compare(sectionHeader("Totals (pseudo stats)").detail, "0 of 1")
+            mouseClick(mods)
+            compare(visibleRows().length, 3)
         }
 
         function test_the_button_folds_the_whole_list() {
@@ -184,13 +209,13 @@ Item {
 
         function test_folded_stays_folded_for_the_next_item() {
             mouseClick(findChild(editor, "foldButton"))
-            show(sampleSpec)
+            show(sampleSpec, sampleRows)
             compare(visibleRows().length, 0)
         }
 
         function test_folded_with_no_filters_shows_nothing() {
             mouseClick(findChild(editor, "foldButton"))
-            show(withSpec(spec => spec.filters = []))
+            show(sampleSpec, [])
             verify(!editor.visible, "no gap where the filters would be")
         }
 
@@ -199,7 +224,7 @@ Item {
             compare(base.text, "Any Boots (click for Slink Boots only)")
             mouseClick(base)
             compare(baseToggled.count, 1)
-            edit(spec => spec.use_base = true)
+            editSpec(spec => spec.use_base = true)
             compare(base.text, "Base: Slink Boots")
             verify(base.on)
         }
@@ -209,9 +234,9 @@ Item {
             compare(option.text, "Sellers: instant buyout")
             mouseClick(option)
             compare(sellers.count, 1)
-            edit(spec => spec.status = "any")
+            editSpec(spec => spec.status = "any")
             compare(option.text, "Sellers: any")
-            show(withSpec(spec => spec.status = "available"))
+            show(withSpec(spec => spec.status = "available"), sampleRows)
             compare(option.text, "Sellers: instant buyout and in person")
         }
 
@@ -220,7 +245,7 @@ Item {
             compare(option.text, "Corrupted: any")
             mouseClick(option)
             compare(corrupted.count, 1)
-            edit(spec => spec.search_corrupted = "no")
+            editSpec(spec => spec.search_corrupted = "no")
             compare(option.text, "Corrupted: no")
         }
     }

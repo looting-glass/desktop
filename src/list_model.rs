@@ -1,13 +1,59 @@
-//! What every list model (ADR-0001) shares: the values its roles give QML, and `list_model!`, the
-//! safe wrappers around `QAbstractListModel`'s row notifications. Every `unsafe` call of those is
-//! written once, here (ADR-0002); models call only the functions `list_model!` gives them.
+//! What every list model (ADR-0001) shares: its base class, its Qt thread (`ModelThread`), the
+//! values its roles give QML, how its rows change (`RowsChange`), and `list_model!`, the safe wrappers around `QAbstractListModel`'s
+//! row notifications. Every `unsafe` call of those is written once, here (ADR-0002); models call
+//! only the functions `list_model!` gives them.
 
 use crate::bridge::q;
+use cxx_qt::{CxxQtThread, Threading};
 use cxx_qt_lib::QVariant;
+use std::ops::RangeInclusive;
+use std::pin::Pin;
+use std::sync::{Mutex, OnceLock};
+
+/// Every model's base class, declared once for all of them: cxx-qt names the casts it generates
+/// for a C++ class after the class alone, so a second bridge declaring it would define them again
+/// and fail to link. A model's bridge refers to it as
+/// `type QAbstractListModel = crate::list_model::qobject::QAbstractListModel;`.
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++Qt" {
+        include!(<QtCore/QAbstractListModel>);
+        #[qobject]
+        type QAbstractListModel;
+    }
+}
+
+/// A model's Qt thread, stored when QML makes the model (QML makes a singleton the first time it's
+/// used), so the Rust code that changes what the model shows can reach it there.
+pub struct ModelThread<T: Threading>(OnceLock<Mutex<CxxQtThread<T>>>);
+
+impl<T: Threading> ModelThread<T> {
+    pub const fn new() -> Self {
+        ModelThread(OnceLock::new())
+    }
+
+    /// Keep the model's thread, from its `Initialize`.
+    pub fn store(&self, thread: CxxQtThread<T>) {
+        let _ = self.0.set(Mutex::new(thread));
+    }
+
+    /// Run `change` on the model, on the Qt thread. Before QML has made the model there's no one
+    /// to tell: it loads what's shown when it's made.
+    pub fn queue(&self, change: impl FnOnce(Pin<&mut T>) + Send + 'static) {
+        if let Some(thread) = self.0.get() {
+            let _ = thread.lock().unwrap().queue(change);
+        }
+    }
+}
 
 /// Qt's first role id for a model's own roles (`Qt::UserRole`); `list_model!` numbers a model's
 /// roles from it.
 pub const FIRST_ROLE_ID: i32 = 0x0100;
+
+/// A count or a row number for QML, which counts in `int`.
+pub fn qt_count(count: usize) -> i32 {
+    i32::try_from(count).unwrap_or(i32::MAX)
+}
 
 /// What one role of a row gives QML, which a delegate reads as a `required property`.
 #[derive(Debug, PartialEq)]
@@ -37,7 +83,35 @@ impl From<RoleValue<'_>> for QVariant {
 /// `Role` is a `named_enum!` (its names are the role names QML binds to) with a
 /// `fn value(self, &Row) -> RoleValue`. The bridge also declares the `count` property and
 /// `beginResetModel`/`endResetModel` as `#[inherit] unsafe fn begin_reset_model`/`end_reset_model`.
+///
+/// `list_model!(Model, rows: Row, roles: Role, edited in place)` also gives it `update_rows`, for
+/// a list whose rows are edited: it tells the views what `RowsChange::between` the rows shown and
+/// the new ones says. The bridge then also declares `index` (`#[inherit] fn index`) and the
+/// `dataChanged` signal (`#[inherit] #[qsignal] fn data_changed`).
 macro_rules! list_model {
+    ($model:ty, $rows:ident: $row:ty, roles: $role:ty, edited in place) => {
+        $crate::list_model::list_model!($model, $rows: $row, roles: $role);
+
+        impl $model {
+            /// Show `rows` with the smallest notification that's true: none for the same rows,
+            /// `dataChanged` over the rows edited, so the views keep their delegates (and the focus
+            /// in them), and a reset when rows came or went.
+            pub fn update_rows(mut self: std::pin::Pin<&mut Self>, rows: Vec<$row>) {
+                match $crate::list_model::RowsChange::between(&self.$rows, &rows) {
+                    None => {}
+                    Some($crate::list_model::RowsChange::Replaced) => self.replace_rows(rows),
+                    Some($crate::list_model::RowsChange::Edited(span)) => {
+                        cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows = rows;
+                        let root = cxx_qt_lib::QModelIndex::default();
+                        let index = |row: &usize| self.index($crate::list_model::qt_count(*row), 0, &root);
+                        let (first, last) = (index(span.start()), index(span.end()));
+                        // No roles named: any of an edited row's roles may have changed.
+                        self.data_changed(&first, &last, &cxx_qt_lib::QList::default());
+                    }
+                }
+            }
+        }
+    };
     ($model:ty, $rows:ident: $row:ty, roles: $role:ty) => {
         impl $model {
             /// The rows under `parent`: all of them under the root, none under a row, as a list
@@ -46,7 +120,7 @@ macro_rules! list_model {
                 if parent.is_valid() {
                     return 0;
                 }
-                i32::try_from(self.$rows.len()).unwrap_or(i32::MAX)
+                $crate::list_model::qt_count(self.$rows.len())
             }
 
             /// An empty value for a row out of range (Qt asks with -1 for no row) or a role that
@@ -88,3 +162,28 @@ macro_rules! list_model {
 }
 
 pub(crate) use list_model;
+
+/// How a list model's rows change from one list to the next, which says what its views are told.
+#[derive(Debug, PartialEq, Eq)]
+pub enum RowsChange {
+    /// Rows changed in place, from the first to the last of this span: `dataChanged`, so the views
+    /// keep their delegates.
+    Edited(RangeInclusive<usize>),
+    /// Rows came or went: a reset.
+    Replaced,
+}
+
+impl RowsChange {
+    /// What changed from `before` to `after`: nothing for the same rows, the span from the first
+    /// row that differs to the last when there are as many rows, a new list when there aren't.
+    pub fn between<T: PartialEq>(before: &[T], after: &[T]) -> Option<RowsChange> {
+        if before.len() != after.len() {
+            return Some(RowsChange::Replaced);
+        }
+        let differs = |(row, (before, after)): (usize, (&T, &T))| (before != after).then_some(row);
+        let mut changed = before.iter().zip(after).enumerate().filter_map(differs);
+        let first = changed.next()?;
+        let last = changed.last().unwrap_or(first);
+        Some(RowsChange::Edited(first..=last))
+    }
+}

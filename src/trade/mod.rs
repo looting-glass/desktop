@@ -381,7 +381,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     //! Run against `mock.rs` (always on in tests): no network, deterministic data.
     use super::*;
     use crate::edited_spec::{Bound, EditedSpec};
@@ -407,7 +407,8 @@ mod tests {
         Config { game, ..Config::default() }
     }
 
-    fn spec_for(sample: &str, game: Game) -> Spec {
+    /// The spec `prepare` makes for `sample`, an item text from `dev/`, with the default config.
+    pub(crate) fn spec_for(sample: &str, game: Game) -> Spec {
         let item = parse(sample).expect("sample parses");
         block(prepare(&item, &cfg(game))).expect("prepare")
     }

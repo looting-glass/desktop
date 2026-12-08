@@ -4,13 +4,9 @@
 
 #[cxx_qt::bridge]
 pub mod qobject {
-    unsafe extern "C++Qt" {
-        include!(<QtCore/QAbstractListModel>);
-        #[qobject]
-        type QAbstractListModel;
-    }
-
     unsafe extern "C++" {
+        include!(<QtCore/QAbstractListModel>);
+        type QAbstractListModel = crate::list_model::qobject::QAbstractListModel;
         include!("cxx-qt-lib/qhash.h");
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
         include!("cxx-qt-lib/qmodelindex.h");
@@ -50,12 +46,11 @@ pub mod qobject {
     impl cxx_qt::Initialize for Listings {}
 }
 
-use crate::list_model::list_model;
+use crate::list_model::{ModelThread, list_model};
 use crate::listing_role::ListingRole;
 use crate::trade::Listing;
-use cxx_qt::{CxxQtThread, Threading};
+use cxx_qt::Threading;
 use std::pin::Pin;
-use std::sync::{Mutex, OnceLock};
 
 /// The model's state: the listings it shows, and their number for QML's `count`.
 #[derive(Default)]
@@ -66,20 +61,16 @@ pub struct ListingsRust {
 
 list_model!(qobject::Listings, rows: Listing, roles: ListingRole);
 
-/// The model's Qt thread, stored when QML first uses `Listings`.
-static MODEL: OnceLock<Mutex<CxxQtThread<qobject::Listings>>> = OnceLock::new();
+static MODEL: ModelThread<qobject::Listings> = ModelThread::new();
 
-/// Show `listings`, on the Qt thread. Before QML has made the model there's no one to tell: it
-/// loads the listings shown when it's made.
+/// Show `listings`.
 pub fn replace(listings: Vec<Listing>) {
-    if let Some(thread) = MODEL.get() {
-        let _ = thread.lock().unwrap().queue(move |model| model.replace_rows(listings));
-    }
+    MODEL.queue(move |model| model.replace_rows(listings));
 }
 
 impl cxx_qt::Initialize for qobject::Listings {
     fn initialize(self: Pin<&mut Self>) {
-        let _ = MODEL.set(Mutex::new(self.qt_thread()));
+        MODEL.store(self.qt_thread());
         self.replace_rows(crate::overlay::shown_listings());
     }
 }

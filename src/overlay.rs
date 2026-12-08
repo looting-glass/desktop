@@ -6,9 +6,10 @@
 use crate::bridge::{q, qobject::Backend, ui};
 use crate::check::Ticket;
 use crate::edited_spec::EditedSpec;
+use crate::filter_row::FilterRow;
 use crate::overlay_view::OverlayView;
 use crate::trade::Listing;
-use crate::{Event, listings_model, send_event};
+use crate::{Event, listings_model, search_filters, send_event};
 use std::cell::Cell;
 use std::pin::Pin;
 use std::sync::{LazyLock, Mutex};
@@ -88,11 +89,17 @@ pub fn shown_listings() -> Vec<Listing> {
     SHOWN.lock().unwrap().listings.clone()
 }
 
+/// The rows of the filters the overlay shows.
+pub fn shown_filter_rows() -> Vec<FilterRow> {
+    SHOWN.lock().unwrap().filter_rows()
+}
+
 /// Change the view with `change` and set all of it on the Backend, returning what `change` does.
 fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) -> R {
     let _setting = Setting::start();
     let mut view = SHOWN.lock().unwrap();
     let listings_before = view.listings.clone();
+    let (check_before, filter_rows_before) = (view.check, view.filter_rows());
     let result = change(&mut view);
     b.as_mut().set_message(q(&view.message));
     b.as_mut().set_title(q(&view.title));
@@ -101,7 +108,14 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     b.as_mut().set_map_info(q(json.map_info));
     b.as_mut().set_spec(q(json.spec));
     b.as_mut().set_edited(view.edited());
-    // After the spec: QML takes a new check as the spec's rows changing too.
+    // Queued, as the listings below are. A new item's filters replace the rows; an edit changes
+    // them in place, so the delegates and the focus in them stay.
+    let filter_rows = view.filter_rows();
+    if view.check != check_before {
+        search_filters::replace(filter_rows);
+    } else if filter_rows != filter_rows_before {
+        search_filters::update(filter_rows);
+    }
     b.as_mut().set_check(view.check.map_or(0, Ticket::number));
     b.as_mut().set_info_url(q(&view.info_url));
     b.as_mut().set_ninja(q(&view.ninja));
