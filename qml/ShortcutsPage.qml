@@ -1,12 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "json.js" as Json
 import "textScale.js" as TextScale
 
 // Settings → Shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set
 // here, then the shortcuts in sections that fold away, with the player's own chat commands under
-// Chat commands. Key changes go into `edits`; the own commands are edited here, and Settings
-// saves both.
+// Chat commands. Key changes go into `edits`; the own commands are edited in `commands`, and
+// Settings saves both.
 ColumnLayout {
     id: page
     // In the Settings sidebar.
@@ -15,25 +16,28 @@ ColumnLayout {
     // The window's AppTheme, for the faded and signal colours and the icon set.
     required property var appTheme
     required property ShortcutEdits edits
-    // `platform::ShortcutList`, or null while it loads.
-    property var shortcutList: null
+    // The shortcuts, a list model with the roles id, section, description, line (a built-in chat
+    // command's), onlyIn ("PoE 1", or empty), inGame, keys and own (one of the player's chat
+    // commands, edited in `commands` instead), and the properties gameOnly, bindHelp and file (as
+    // JSON; file empty for none) and error: `ShortcutRows` (src/shortcut_rows_model.rs).
+    required property var shortcuts
+    // The player's own chat commands being edited, a list model with the roles id (empty until
+    // Save gives a new one its id), line and keys, and add(), remove(index) and
+    // setLine(index, line): `ChatCommands` (src/chat_commands_model.rs).
+    required property var commands
     // `platform::DesktopInfo`: { missing: [...], summary }, or null.
     property var desktop: null
     // Why the last change to the shortcuts failed, or empty.
     property string error
-    // The player's own chat commands ({ id, line }); a new one has no id until it's saved
-    // (`ChatConfig::assign_ids`).
-    property var commands: []
     // Hyprland: keep the binds in the file at `path`.
     signal useFile(string path)
     // Open the desktop's own shortcut editor.
     signal changeShortcutsClicked()
     spacing: 4
 
-    readonly property var rows: shortcutList ? shortcutList.rows : []
     // Game shortcuts take their keys only while the game is in front (KDE, Windows).
-    readonly property bool gameOnly: shortcutList ? shortcutList.game_only : false
-    readonly property var bindHelp: shortcutList ? shortcutList.bind_help : ({ text: "", snippet: "", desktop_editor: false })
+    readonly property bool gameOnly: shortcuts.gameOnly
+    readonly property var bindHelp: Json.parse(shortcuts.bindHelp, { text: "", snippet: "", desktop_editor: false }, "bind help")
     // The sections (`shortcut_list::Section`), and the ones folded away.
     readonly property var sections: [["price-check", "Price check"], ["windows", "Windows"], ["chat-commands", "Chat commands"]]
     property var folded: ({})
@@ -43,12 +47,6 @@ ColumnLayout {
         f[key] = !f[key]
         folded = f
     }
-
-    function addCommand() { commands = commands.concat([{ id: "", line: "" }]) }
-    function removeCommand(index) { commands = commands.filter((c, i) => i !== index) }
-    // In place, without a new list: the field being typed in would be made again, and lose the
-    // keyboard focus.
-    function setCommandLine(index, line) { commands[index].line = line }
 
     Repeater {
         model: page.desktop ? page.desktop.missing : []
@@ -65,14 +63,14 @@ ColumnLayout {
     // Hyprland: the file Looting Glass binds the keys in.
     Loader {
         id: fileBox
-        active: page.shortcutList !== null && page.shortcutList.file !== null
+        active: page.shortcuts.file !== ""
         visible: active
         Layout.fillWidth: true
         Layout.bottomMargin: 6
         sourceComponent: ShortcutFileBox {
             width: fileBox.width
             appTheme: page.appTheme
-            file: page.shortcutList.file
+            file: Json.parse(page.shortcuts.file, null, "shortcut file")
             onUseFile: path => page.useFile(path)
         }
     }
@@ -112,68 +110,74 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: section.index === 0 ? 0 : 8
                     }
+                    // Every section runs over all the shortcuts and shows its own: Qt Quick's
+                    // SortFilterProxyModel would filter them, but needs Qt 6.10, and Windows builds
+                    // with 6.8. The list is a few dozen rows.
                     Repeater {
-                        model: section.folded ? [] : page.rows.filter(r => r.section === section.key && !r.own)
+                        model: page.shortcuts
                         RowLayout {
                             id: entry
-                            required property var modelData
+                            required property var model
+                            visible: !section.folded && model.section === section.key && !model.own
                             Layout.fillWidth: true
                             spacing: 8
-                            Label { text: entry.modelData.description; elide: Text.ElideRight }
+                            Label { text: entry.model.description; elide: Text.ElideRight }
                             // A chat command's line, or the one game that has it.
                             Label {
-                                visible: text !== "" && entry.modelData.only_in === ""
-                                text: entry.modelData.line
+                                visible: text !== "" && entry.model.onlyIn === ""
+                                text: entry.model.line
                                 font.family: "monospace"
                                 color: page.appTheme.secondaryText
                             }
                             Tag {
                                 visible: text !== ""
-                                text: entry.modelData.only_in
+                                text: entry.model.onlyIn
                                 tint: page.appTheme.caution
                             }
-                            InGameTag { visible: page.gameOnly && entry.modelData.in_game }
+                            InGameTag { visible: page.gameOnly && entry.model.inGame }
                             Item { Layout.fillWidth: true }
                             BoundKeys {
                                 appTheme: page.appTheme
                                 edits: page.edits
-                                shortcutId: entry.modelData.id
-                                savedKeys: entry.modelData.keys
+                                shortcutId: entry.model.id
+                                savedKeys: entry.model.keys
                             }
                         }
                     }
+                    // Edited in place, so typing in a line, or adding or deleting another command,
+                    // keeps the line's field and its focus.
                     Repeater {
-                        model: section.folded || !section.chat ? [] : page.commands
+                        model: section.chat ? page.commands : null
                         RowLayout {
                             id: own
-                            required property var modelData
+                            required property var model
                             required property int index
-                            readonly property var row: page.rows.find(r => r.id === modelData.id)
+                            visible: !section.folded
                             Layout.fillWidth: true
                             spacing: 8
                             TextField {
                                 objectName: "commandLine"
-                                text: own.modelData.line
+                                text: own.model.line
                                 placeholderText: "/afk back in 5"
                                 font.family: "monospace"
-                                onTextEdited: page.setCommandLine(own.index, text)
+                                onTextEdited: page.commands.setLine(own.index, text)
                                 Layout.fillWidth: true
                             }
                             InGameTag { visible: page.gameOnly }
                             BoundKeys {
-                                visible: own.modelData.id !== ""
+                                visible: own.model.id !== ""
                                 appTheme: page.appTheme
                                 edits: page.edits
-                                shortcutId: own.modelData.id
-                                savedKeys: own.row ? own.row.keys : ""
+                                shortcutId: own.model.id
+                                savedKeys: own.model.keys
                                 action: deleteOwn
                             }
                             Label {
-                                visible: own.modelData.id === ""
+                                visible: own.model.id === ""
                                 text: "Save, then set its keys"
                                 color: page.appTheme.faintText
                             }
-                            Loader { active: own.modelData.id === ""; visible: active; sourceComponent: deleteOwn }
+                            Loader { active: own.model.id === ""; visible: active; sourceComponent: deleteOwn }
                             Component {
                                 id: deleteOwn
                                 ToolButton {
@@ -182,7 +186,7 @@ ColumnLayout {
                                     icon.source: "icons/delete.svg"
                                     ToolTip.visible: hovered
                                     ToolTip.text: "Delete this command"
-                                    onClicked: page.removeCommand(own.index)
+                                    onClicked: page.commands.remove(own.index)
                                 }
                             }
                         }
@@ -193,7 +197,7 @@ ColumnLayout {
                         text: "Add your own command"
                         icon.name: page.appTheme.desktopIcons ? "list-add" : ""
                         icon.source: "icons/add.svg"
-                        onClicked: page.addCommand()
+                        onClicked: page.commands.add()
                     }
                 }
             }
@@ -213,7 +217,7 @@ ColumnLayout {
         }
         Label {
             visible: text !== ""
-            text: page.error || (page.shortcutList ? page.shortcutList.error : "")
+            text: page.error || page.shortcuts.error
             color: page.appTheme.danger
             wrapMode: Text.Wrap
             Layout.fillWidth: true

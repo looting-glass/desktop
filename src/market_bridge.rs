@@ -50,13 +50,12 @@ pub mod qobject {
     impl cxx_qt::Threading for Market {}
 }
 
-use crate::bridge::q;
+use crate::bridge::{json, q};
 use crate::config::{Config, CurrencyPin};
 use crate::market::{self, Item, Latest, Route, Scope, pins, search};
 use crate::rt;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use serde::Serialize;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -113,10 +112,6 @@ pub struct MarketRust {
     /// The route shown, which `check` checks.
     route: Option<Route>,
     jobs: Jobs,
-}
-
-fn json(value: &impl Serialize) -> QString {
-    q(serde_json::to_string(value).unwrap_or_default())
 }
 
 /// The user's error message, with the details in the log.

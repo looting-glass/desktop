@@ -23,7 +23,6 @@ ApplicationWindow {
     DevRun { id: devRun }
     // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
     readonly property bool ownShortcuts: cfg.shortcuts !== undefined
-    readonly property var shortcutList: Json.parse(Backend.shortcuts, null, "shortcuts")
     // The saved config (`Config` as JSON), or the one loaded last should it be unreadable.
     function savedConfig() { return Json.parse(Backend.configJson(), cfg, "config") }
 
@@ -33,7 +32,7 @@ ApplicationWindow {
         // "type" where Looting Glass registers the keys itself (Windows), "record" where it edits
         // the desktop's (KDE) or writes them for it (Hyprland), "show" where the desktop's editor
         // or config does.
-        mode: win.ownShortcuts ? "type" : win.shortcutList && win.shortcutList.editable_here ? "record" : "show"
+        mode: win.ownShortcuts ? "type" : ShortcutRows.editableHere ? "record" : "show"
         onCheckRequested: (id, key) => Backend.checkShortcut(id, key)
         onRecordingToggled: on => {
             if (on) Backend.shortcutError = ""
@@ -49,7 +48,7 @@ ApplicationWindow {
         appearancePage.load(cfg.appearance)
         aboutPage.load(cfg)
         shortcutEdits.discardTyped()
-        shortcutsPage.commands = cfg.chat.commands
+        ChatCommands.load()
         saveStatus.text = ""
         Backend.refreshLeagues()
         Backend.refreshShortcuts()
@@ -91,7 +90,7 @@ ApplicationWindow {
         tradePage.store(c)
         c.appearance = appearancePage.appearance()
         aboutPage.store(c)
-        c.chat.commands = shortcutsPage.commands
+        c.chat.commands = JSON.parse(ChatCommands.commands())
         for (const id in shortcutEdits.typed)
             c.shortcuts[id] = shortcutEdits.typed[id].trim()
         const err = Backend.saveConfig(JSON.stringify(c))
@@ -100,7 +99,7 @@ ApplicationWindow {
             shortcutEdits.discardTyped()
             // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
             cfg.chat = savedConfig().chat
-            shortcutsPage.commands = cfg.chat.commands
+            ChatCommands.load()
         }
         // After the config, so a chat command added here is known by its id.
         const keys = shortcutEdits.recordedKeys()
@@ -254,7 +253,8 @@ ApplicationWindow {
                         id: shortcutsPage
                         appTheme: theme
                         edits: shortcutEdits
-                        shortcutList: win.shortcutList
+                        shortcuts: ShortcutRows
+                        commands: ChatCommands
                         desktop: Json.parse(Backend.desktopInfo, null, "desktop")
                         error: Backend.shortcutError
                         onUseFile: path => Backend.useShortcutFile(path)

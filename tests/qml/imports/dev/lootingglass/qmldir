@@ -1,5 +1,7 @@
 module dev.lootingglass
 singleton Backend 1.0 Backend.qml
+singleton ChatCommands 1.0 ChatCommands.qml
 singleton Listings 1.0 Listings.qml
 singleton Market 1.0 Market.qml
 singleton SearchFilters 1.0 SearchFilters.qml
+singleton ShortcutRows 1.0 ShortcutRows.qml

@@ -50,7 +50,6 @@ QtObject {
 
     // ── Settings ──────────────────────────────────────────────────────
     property string desktopInfo: ""
-    property string shortcuts: ""
     property string shortcutError: ""
     property string shortcutCheck: ""
     property string leagues: ""

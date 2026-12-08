@@ -4,8 +4,8 @@ import dev.lootingglass
 import "../../qml"
 import "warnings.js" as Warnings
 
-// Settings as a whole window, on the Backend stand-in: it opens and shows each page without
-// warnings, and Save writes the config back.
+// Settings as a whole window, on the stand-ins of the Rust objects: it opens and shows each page
+// without warnings, and Save writes the config back, the chat commands being edited with it.
 Item {
     width: 100
     height: 100
@@ -73,6 +73,18 @@ Item {
             const saved = JSON.parse(Backend.savedConfigs[0])
             compare(saved.poe1.league, "Standard")
             compare(saved.trade.max_results, 20)
+        }
+
+        function test_save_writes_the_chat_commands_back() {
+            Backend.config = Object.assign({}, Backend.config, { chat: { commands: [{ id: "chat-1", line: "/afk" }], last_id: 1 } })
+            settings.load()
+            compare(ChatCommands.count, 1, "loaded from the config")
+            ChatCommands.add()
+            ChatCommands.setLine(1, "/oos")
+            verify(settings.save())
+            const saved = JSON.parse(Backend.savedConfigs[0])
+            compare(saved.chat.commands, [{ id: "chat-1", line: "/afk" }, { id: "", line: "/oos" }])
+            compare(saved.chat.last_id, 1, "the ids are Rust's to give")
         }
     }
 }

@@ -1,7 +1,7 @@
 //! What every list model (ADR-0001) shares: its base class, its Qt thread (`ModelThread`), the
-//! values its roles give QML, how its rows change (`RowsChange`), and `list_model!`, the safe wrappers around `QAbstractListModel`'s
-//! row notifications. Every `unsafe` call of those is written once, here (ADR-0002); models call
-//! only the functions `list_model!` gives them.
+//! values its roles give QML, how its rows change (`RowsChange`), and `list_model!`, the safe
+//! wrappers around `QAbstractListModel`'s row notifications. Every `unsafe` call of those is
+//! written once, here (ADR-0002); models call only the functions `list_model!` gives them.
 
 use crate::bridge::q;
 use cxx_qt::{CxxQtThread, Threading};
@@ -55,6 +55,12 @@ pub fn qt_count(count: usize) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }
 
+/// Row `index` of `list` as QML gives it, counting from 0; none, logged, for a negative one, which
+/// would be a bug in the QML.
+pub fn qml_row(index: i32, list: &str) -> Option<usize> {
+    usize::try_from(index).inspect_err(|_| log::error!("row {index} of {list} from QML")).ok()
+}
+
 /// What one role of a row gives QML, which a delegate reads as a `required property`.
 #[derive(Debug, PartialEq)]
 pub enum RoleValue<'a> {
@@ -88,9 +94,61 @@ impl From<RoleValue<'_>> for QVariant {
 /// a list whose rows are edited: it tells the views what `RowsChange::between` the rows shown and
 /// the new ones says. The bridge then also declares `index` (`#[inherit] fn index`) and the
 /// `dataChanged` signal (`#[inherit] #[qsignal] fn data_changed`).
+///
+/// `list_model!(Model, rows: Row, roles: Role, edited row by row)` instead gives it `edit_row`,
+/// for a list whose rows are added, removed and edited one at a time: it makes a `RowEdit` and
+/// tells the views. The bridge then declares `index` and `dataChanged` as for `edited in place`,
+/// and `beginInsertRows`, `endInsertRows`, `beginRemoveRows` and `endRemoveRows` as
+/// `#[inherit] unsafe fn`s.
 macro_rules! list_model {
+    ($model:ty, $rows:ident: $row:ty, roles: $role:ty, edited row by row) => {
+        $crate::list_model::list_model!($model, $rows: $row, roles: $role);
+        $crate::list_model::list_model!(@rows_edited $model);
+
+        impl $model {
+            /// Make `edit` and tell the views: `dataChanged` for an updated row, an insertion or a
+            /// removal for a row that comes or goes. An edit that doesn't fit the rows changes
+            /// nothing.
+            pub fn edit_row(mut self: std::pin::Pin<&mut Self>, edit: $crate::list_model::RowEdit<$row>) {
+                use $crate::list_model::RowEdit;
+                if !edit.fits(&self.$rows) {
+                    return;
+                }
+                let at = edit.row();
+                let root = cxx_qt_lib::QModelIndex::default();
+                let row = $crate::list_model::qt_count(at);
+                match edit {
+                    RowEdit::Update(..) => {
+                        edit.apply(&mut cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows);
+                        self.as_mut().rows_edited(at..=at);
+                    }
+                    RowEdit::Insert(..) => {
+                        // SAFETY: the insertion begun here is ended right below, with nothing in
+                        // between that can return early or panic (the edit fits the rows), and
+                        // exactly the one row it announces goes in inside it, as Qt requires.
+                        unsafe { self.as_mut().begin_insert_rows(&root, row, row) };
+                        edit.apply(&mut cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows);
+                        // SAFETY: ends the insertion begun above.
+                        unsafe { self.as_mut().end_insert_rows() };
+                    }
+                    RowEdit::Remove(_) => {
+                        // SAFETY: as for an insertion: ended right below, and exactly the one row
+                        // it announces goes out inside it.
+                        unsafe { self.as_mut().begin_remove_rows(&root, row, row) };
+                        edit.apply(&mut cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows);
+                        // SAFETY: ends the removal begun above.
+                        unsafe { self.as_mut().end_remove_rows() };
+                    }
+                }
+                // Unchanged for an update, which the setter lets pass without a signal.
+                let count = self.row_count(&root);
+                self.set_count(count);
+            }
+        }
+    };
     ($model:ty, $rows:ident: $row:ty, roles: $role:ty, edited in place) => {
         $crate::list_model::list_model!($model, $rows: $row, roles: $role);
+        $crate::list_model::list_model!(@rows_edited $model);
 
         impl $model {
             /// Show `rows` with the smallest notification that's true: none for the same rows,
@@ -102,13 +160,22 @@ macro_rules! list_model {
                     Some($crate::list_model::RowsChange::Replaced) => self.replace_rows(rows),
                     Some($crate::list_model::RowsChange::Edited(span)) => {
                         cxx_qt::CxxQtType::rust_mut(self.as_mut()).$rows = rows;
-                        let root = cxx_qt_lib::QModelIndex::default();
-                        let index = |row: &usize| self.index($crate::list_model::qt_count(*row), 0, &root);
-                        let (first, last) = (index(span.start()), index(span.end()));
-                        // No roles named: any of an edited row's roles may have changed.
-                        self.data_changed(&first, &last, &cxx_qt_lib::QList::default());
+                        self.rows_edited(span);
                     }
                 }
+            }
+        }
+    };
+    // What both forms that edit rows in place tell the views with.
+    (@rows_edited $model:ty) => {
+        impl $model {
+            /// Tell the views the rows in `span` changed.
+            fn rows_edited(self: std::pin::Pin<&mut Self>, span: std::ops::RangeInclusive<usize>) {
+                let root = cxx_qt_lib::QModelIndex::default();
+                let index = |row: &usize| self.index($crate::list_model::qt_count(*row), 0, &root);
+                let (first, last) = (index(span.start()), index(span.end()));
+                // No roles named: any of an edited row's roles may have changed.
+                self.data_changed(&first, &last, &cxx_qt_lib::QList::default());
             }
         }
     };
@@ -171,6 +238,47 @@ pub enum RowsChange {
     Edited(RangeInclusive<usize>),
     /// Rows came or went: a reset.
     Replaced,
+}
+
+/// One row of a list model added, removed or put in place of another, which `list_model!`'s
+/// `edit_row` makes inside the notification that tells the views.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use = "an edit changes nothing until the model makes it (`edit_row`)"]
+pub enum RowEdit<Row> {
+    /// This row goes in at this index, which may be one past the last row.
+    Insert(usize, Row),
+    /// The row at this index goes.
+    Remove(usize),
+    /// This row takes the place of the one at this index.
+    Update(usize, Row),
+}
+
+impl<Row> RowEdit<Row> {
+    /// The index of the row it adds, removes or updates.
+    pub fn row(&self) -> usize {
+        match self {
+            RowEdit::Insert(at, _) | RowEdit::Remove(at) | RowEdit::Update(at, _) => *at,
+        }
+    }
+
+    /// Whether its index is one of `rows`' (or, for an insertion, just past them).
+    pub fn fits(&self, rows: &[Row]) -> bool {
+        match self {
+            RowEdit::Insert(at, _) => *at <= rows.len(),
+            RowEdit::Remove(at) | RowEdit::Update(at, _) => *at < rows.len(),
+        }
+    }
+
+    /// Make the edit on `rows`, which it fits.
+    pub fn apply(self, rows: &mut Vec<Row>) {
+        match self {
+            RowEdit::Insert(at, row) => rows.insert(at, row),
+            RowEdit::Remove(at) => {
+                rows.remove(at);
+            }
+            RowEdit::Update(at, row) => rows[at] = row,
+        }
+    }
 }
 
 impl RowsChange {

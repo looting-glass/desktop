@@ -4,15 +4,22 @@
 use crate::Event;
 use crate::chat;
 use crate::config::{Game, OwnCommand};
+use crate::named_enum::named_enum;
 
 /// A part of *Settings → Shortcuts*.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     PriceCheck,
     Windows,
     ChatCommands,
 }
+
+// The keys `ShortcutsPage.qml` lists its sections by.
+named_enum!(Section, "shortcut section", {
+    PriceCheck => "price-check",
+    Windows => "windows",
+    ChatCommands => "chat-commands",
+});
 
 /// One of our global shortcuts.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,6 +88,56 @@ pub fn all(own: &[OwnCommand]) -> Vec<Shortcut> {
     });
     let own = own.iter().map(|c| chat_shortcut(&c.id, &c.line, Kind::OwnChat));
     fixed.chain(built_in).chain(own).collect()
+}
+
+/// A shortcut as *Settings → Shortcuts* lists it, with its keys.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShortcutRow {
+    pub id: String,
+    pub description: String,
+    /// The part of *Settings → Shortcuts* it's listed in.
+    pub section: Section,
+    /// A built-in chat command's line ("/hideout"), or empty.
+    pub line: String,
+    /// "PoE 1" for a chat command only that game has, or empty.
+    pub only_in: String,
+    /// One of the player's own chat commands, which Settings lists from the config to edit.
+    pub own: bool,
+    /// It acts on the game (`Scope::Game`).
+    pub in_game: bool,
+    /// "Ctrl+D", or empty when unassigned.
+    pub keys: String,
+}
+
+impl ShortcutRow {
+    /// A row for each shortcut in settings order, the player's chat commands (`own`) included,
+    /// with the keys `keys_of` gives it.
+    pub fn list(own: &[OwnCommand], keys_of: impl Fn(&Shortcut) -> String) -> Vec<ShortcutRow> {
+        all(own)
+            .into_iter()
+            .map(|shortcut| {
+                let keys = keys_of(&shortcut);
+                ShortcutRow::new(shortcut, keys)
+            })
+            .collect()
+    }
+
+    fn new(shortcut: Shortcut, keys: String) -> ShortcutRow {
+        let (line, only_in) = match shortcut.kind {
+            Kind::Chat { line, only_in } => (line, only_in.map(|game| game.short()).unwrap_or_default()),
+            Kind::App | Kind::OwnChat => ("", ""),
+        };
+        ShortcutRow {
+            own: shortcut.kind == Kind::OwnChat,
+            in_game: shortcut.scope == Scope::Game,
+            line: line.into(),
+            only_in: only_in.into(),
+            id: shortcut.id,
+            description: shortcut.description,
+            section: shortcut.section,
+            keys,
+        }
+    }
 }
 
 fn chat_shortcut(id: &str, description: &str, kind: Kind) -> Shortcut {
@@ -234,6 +291,35 @@ mod tests {
         assert!(Scope::Game.active(true));
         assert!(!Scope::Game.active(false), "F5 reloads the web page then");
         assert!(Scope::Anywhere.active(true) && Scope::Anywhere.active(false));
+    }
+
+    #[test]
+    fn settings_lists_each_shortcut_with_its_keys_and_what_marks_it() {
+        let rows = ShortcutRow::list(&own(), |s| if s.id == "chat-3" { "F7".into() } else { String::new() });
+        let find = |id: &str| rows.iter().find(|row| row.id == id).unwrap();
+        assert_eq!(
+            find("kingsmarch"),
+            &ShortcutRow {
+                id: "kingsmarch".into(),
+                description: "Go to Kingsmarch".into(),
+                section: Section::ChatCommands,
+                line: "/kingsmarch".into(),
+                only_in: "PoE 1".into(),
+                own: false,
+                in_game: true,
+                keys: String::new(),
+            }
+        );
+        let afk = find("chat-3");
+        assert_eq!((afk.description.as_str(), afk.line.as_str(), afk.own, afk.keys.as_str()), ("/afk back in 5", "", true, "F7"));
+        let currency = find("currency");
+        assert_eq!((currency.section, currency.in_game, currency.own), (Section::Windows, false, false));
+        assert_eq!(rows.len(), all(&own()).len(), "one row per shortcut");
+    }
+
+    #[test]
+    fn sections_go_by_the_keys_settings_lists_them_by() {
+        assert_eq!(Section::ALL.map(Section::name), ["price-check", "windows", "chat-commands"]);
     }
 
     #[test]

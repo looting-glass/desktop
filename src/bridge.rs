@@ -49,7 +49,6 @@ pub mod qobject {
         #[qproperty(QString, info_label)]
         #[qproperty(QString, game_label)]
         #[qproperty(QString, desktop_info)]
-        #[qproperty(QString, shortcuts)]
         #[qproperty(QString, shortcut_error)]
         #[qproperty(QString, shortcut_check)]
         #[qproperty(QString, leagues)]
@@ -180,6 +179,7 @@ pub mod qobject {
 
 use crate::config::{Config, Game};
 use crate::edited_spec::{Bound, EditedSpec};
+use crate::list_model::qml_row;
 use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
 use crate::{Event, config, overlay, placement, rt, send_event};
@@ -220,8 +220,6 @@ pub struct BackendRust {
     game_label: QString,
     /// How the app works with this desktop, as JSON (`platform::DesktopInfo`).
     desktop_info: QString,
-    /// Global shortcuts for the settings window, as JSON (`platform::ShortcutList`).
-    shortcuts: QString,
     /// Why the last shortcut change didn't apply (e.g. the key is taken), or empty.
     shortcut_error: QString,
     /// The last recorded key combination, checked for conflicts (JSON `platform::ShortcutCheck`).
@@ -276,6 +274,12 @@ extern "C" fn lootingglass_user_agent(buf: *mut u8, len: usize) -> usize {
 
 pub fn q(s: impl AsRef<str>) -> QString {
     QString::from(s.as_ref())
+}
+
+/// A single value as JSON text for QML. Our values serialize without fail (plain structs, string
+/// keys), so an empty string would only ever stand in for a bug.
+pub fn json(value: &impl serde::Serialize) -> QString {
+    q(serde_json::to_string(value).unwrap_or_default())
 }
 
 fn to_screen(size: &QSizeF) -> placement::ScreenSize {
@@ -546,7 +550,7 @@ impl qobject::Backend {
     }
 
     fn toggle_filter(self: Pin<&mut Self>, index: i32) {
-        if let Some(row) = filter_row(index) {
+        if let Some(row) = qml_row(index, "the overlay's filters") {
             overlay::edit(self, move |spec| spec.toggle_filter(row));
         }
     }
@@ -561,7 +565,7 @@ impl qobject::Backend {
 
     /// Edit the bound QML names, `bound` ("min" or "max") of the filter in row `index`.
     fn edit_bound(self: Pin<&mut Self>, index: i32, bound: &QString, edit: impl FnOnce(&mut EditedSpec, usize, Bound) + Send + 'static) {
-        let Some(row) = filter_row(index) else { return };
+        let Some(row) = qml_row(index, "the overlay's filters") else { return };
         // From QML: a panic in an invokable would take the whole app down.
         match bound.to_string().parse::<Bound>() {
             Ok(bound) => overlay::edit(self, move |spec| edit(spec, row, bound)),
@@ -589,11 +593,6 @@ impl qobject::Backend {
     }
 }
 
-/// The overlay's filter row `index`, which QML counts from 0; none, logged, for a negative one.
-fn filter_row(index: i32) -> Option<usize> {
-    usize::try_from(index).inspect_err(|_| log::error!("filter row {index} from the overlay")).ok()
-}
-
 /// Run a change to the shortcuts, then show its error, if any, and the updated list.
 fn shortcut_task(change: impl std::future::Future<Output = anyhow::Result<()>> + Send + 'static) {
     rt().spawn(async move {
@@ -606,8 +605,9 @@ fn shortcut_task(change: impl std::future::Future<Output = anyhow::Result<()>> +
     });
 }
 
+/// List the shortcuts anew, for Settings.
 async fn refresh_shortcuts() {
     let list = Desktop::shortcut_list().await;
-    let json = q(serde_json::to_string(&list).unwrap_or_default());
-    ui(move |b| b.set_shortcuts(json));
+    crate::chat_commands_model::show_keys(list.rows.clone());
+    crate::shortcut_rows_model::replace(list);
 }
