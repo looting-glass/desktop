@@ -60,6 +60,11 @@ pub struct Item {
     pub worth: Option<f64>,
 }
 
+/// The item with exchange id `id` among `items`, which [`items`] listed.
+pub fn listed_item<'a>(items: &'a [Item], id: &str) -> Option<&'a Item> {
+    items.iter().find(|item| item.id == id)
+}
+
 /// The items traded in the league's latest hour on the exchange that have a name, most traded
 /// first (by worth, where poe.ninja knows it).
 pub async fn items(scope: &Scope) -> Result<Vec<Item>> {
@@ -155,7 +160,7 @@ fn converted(scope: &Scope, trades: &TradeHour, items: &[Item], have: &str, want
 /// what each step gets.
 fn route_points(scope: &Scope, items: &[Item], route: &Route) -> Vec<RoutePoint> {
     let point = |id: &str, amount: f64| RoutePoint {
-        icon: items.iter().find(|i| i.id == id).map(|i| i.icon.clone()).unwrap_or_default(),
+        icon: listed_item(items, id).map(|i| i.icon.clone()).unwrap_or_default(),
         text: format!("{} {}", number::short(amount), scope.name(id)),
     };
     let start = route.steps.first().map(|s| point(&s.from, s.amount));
@@ -186,7 +191,7 @@ fn note(why: NoRoute) -> &'static str {
 }
 
 /// A route's step checked against the bulk exchange's current offers, as the window shows it.
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CheckedStep {
     /// "300 Exalted Orb → 16.7 Chaos Orb (18 exalted for 1, stock 400)", or why there's no offer.
     pub text: String,

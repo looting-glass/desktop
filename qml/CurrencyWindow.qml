@@ -18,15 +18,31 @@ ApplicationWindow {
     visible: false
     AppTheme { id: theme; target: win.palette }
 
-    readonly property var pins: Json.parse(Market.pins, [], "pinned trades")
     readonly property var conversion: Json.parse(Market.conversion, null, "conversion")
-    readonly property var checked: Json.parse(Market.checked, [], "checked route")
     readonly property bool better: conversion !== null && conversion.better.length > 0
-    // Whether `pin` is the trade in the fields.
-    function inFields(pin) {
-        return have.item !== null && want.item !== null && pin.have.id === have.item.id && pin.want.id === want.item.id
+    // Whether the trade of `haveId` into `wantId` (exchange ids) is the one in the fields.
+    function inFields(haveId, wantId) {
+        return have.item !== null && want.item !== null && have.item.id === haveId && want.item.id === wantId
     }
-    readonly property bool pinned: pins.some(inFields)
+
+    // Whether the trade in the fields is pinned, asked again when a field or the pins change: the
+    // answer of an invokable isn't a property a binding could follow.
+    property bool pinned: false
+    function askPinned() {
+        pinned = have.item !== null && want.item !== null && Market.isPinned(have.item.id, want.item.id)
+    }
+    Connections {
+        target: Market
+        function onPinnedTradesChanged() { win.askPinned() }
+    }
+    // A field changed: whether it's pinned, and its conversion once typing settles.
+    function fieldChanged() {
+        askPinned()
+        convertSoon()
+    }
+
+    // Exchange item `id` as the fields hold it (`market::Item`), or null if it's not traded now.
+    function listed(id) { return Json.parse(Market.item(id), null, "item") }
 
     onVisibleChanged: if (visible) Market.load()
 
@@ -84,7 +100,8 @@ ApplicationWindow {
 
                     Label { text: "Pinned trades"; font.bold: true; Layout.margins: 4 }
                     Label {
-                        visible: win.pins.length === 0
+                        objectName: "pinHint"
+                        visible: PinnedTrades.count === 0
                         text: "Pick what you have and want, then pin the trade to keep it here."
                         color: theme.secondaryText
                         wrapMode: Text.Wrap
@@ -93,7 +110,7 @@ ApplicationWindow {
                     }
                     ListView {
                         objectName: "pinList"
-                        model: win.pins
+                        model: PinnedTrades
                         clip: true
                         spacing: 2
                         Layout.fillWidth: true
@@ -102,14 +119,19 @@ ApplicationWindow {
 
                         delegate: ItemDelegate {
                             id: pinRow
-                            required property var modelData
+                            required property string haveId
+                            required property string haveName
+                            required property string haveIcon
+                            required property string wantId
+                            required property string wantName
+                            required property string wantIcon
                             width: ListView.view.width
-                            highlighted: win.inFields(modelData)
+                            highlighted: win.inFields(haveId, wantId)
                             readonly property color textColor: highlighted ? win.palette.highlightedText : win.palette.windowText
-                            Accessible.name: modelData.have.name + " into " + modelData.want.name
+                            Accessible.name: haveName + " into " + wantName
                             onClicked: {
-                                have.item = modelData.have
-                                want.item = modelData.want
+                                have.item = win.listed(haveId)
+                                want.item = win.listed(wantId)
                             }
                             contentItem: RowLayout {
                                 spacing: 4
@@ -118,13 +140,13 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     RowLayout {
                                         spacing: 4
-                                        ItemIcon { source: pinRow.modelData.have.icon }
-                                        Label { text: pinRow.modelData.have.name; color: pinRow.textColor; elide: Text.ElideRight; Layout.fillWidth: true }
+                                        ItemIcon { source: pinRow.haveIcon }
+                                        Label { text: pinRow.haveName; color: pinRow.textColor; elide: Text.ElideRight; Layout.fillWidth: true }
                                     }
                                     RowLayout {
                                         spacing: 4
-                                        ItemIcon { source: pinRow.modelData.want.icon }
-                                        Label { text: "→ " + pinRow.modelData.want.name; color: pinRow.textColor; elide: Text.ElideRight; Layout.fillWidth: true }
+                                        ItemIcon { source: pinRow.wantIcon }
+                                        Label { text: "→ " + pinRow.wantName; color: pinRow.textColor; elide: Text.ElideRight; Layout.fillWidth: true }
                                     }
                                 }
                                 ToolButton {
@@ -132,10 +154,10 @@ ApplicationWindow {
                                     icon.source: "icons/close.svg"
                                     icon.color: pinRow.textColor
                                     focusPolicy: Qt.TabFocus
-                                    Accessible.name: "Unpin " + pinRow.modelData.have.name + " into " + pinRow.modelData.want.name
+                                    Accessible.name: "Unpin " + pinRow.haveName + " into " + pinRow.wantName
                                     ToolTip.visible: hovered
                                     ToolTip.text: "Unpin"
-                                    onClicked: Market.pin(pinRow.modelData.have.id, pinRow.modelData.want.id, false)
+                                    onClicked: Market.pin(pinRow.haveId, pinRow.wantId, false)
                                 }
                             }
                         }
@@ -176,7 +198,7 @@ ApplicationWindow {
                         placeholder: "Search what you have"
                         appTheme: theme
                         Layout.fillWidth: true
-                        onItemChanged: win.convertSoon()
+                        onItemChanged: win.fieldChanged()
                     }
                 }
                 // What poe.ninja says it's worth.
@@ -196,7 +218,7 @@ ApplicationWindow {
                         placeholder: "Search what you want"
                         appTheme: theme
                         Layout.fillWidth: true
-                        onItemChanged: win.convertSoon()
+                        onItemChanged: win.fieldChanged()
                     }
                     Button {
                         objectName: "pinTrade"
@@ -274,23 +296,28 @@ ApplicationWindow {
 
                 // The route at the cheapest offers right now.
                 Repeater {
-                    model: win.checked
+                    objectName: "checkedRoute"
+                    model: CheckedRoute
                     delegate: RowLayout {
-                        required property var modelData
+                        id: step
+                        required property string text
+                        required property string url
                         Layout.fillWidth: true
                         Label {
-                            text: modelData.text
+                            objectName: "stepText"
+                            text: step.text
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
                         }
                         ToolButton {
-                            visible: modelData.url !== ""
+                            objectName: "openStep"
+                            visible: step.url !== ""
                             icon.source: "icons/external-link.svg"
                             icon.color: win.palette.windowText
                             Accessible.name: "Open on the trade site"
                             ToolTip.visible: hovered
                             ToolTip.text: "Open on the trade site"
-                            onClicked: Qt.openUrlExternally(modelData.url)
+                            onClicked: Qt.openUrlExternally(step.url)
                         }
                     }
                 }

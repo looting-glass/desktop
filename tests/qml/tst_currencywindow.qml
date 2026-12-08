@@ -21,9 +21,10 @@ Item {
 
         function init() {
             Market.items = [divine, exalted]
-            Market.pins = ""
+            Market.pinned = []
+            PinnedTrades.clear()
             Market.conversion = ""
-            Market.checked = ""
+            CheckedRoute.clear()
             Market.error = ""
             Market.busy = false
             currency.show()
@@ -47,6 +48,12 @@ Item {
         function have() { return find("have") }
         function want() { return find("want") }
         function amount() { return find("amount") }
+        // Shows `exalted` into `divine` pinned, as the models' reset and Market's signal do.
+        function pinExaltedIntoDivine() {
+            PinnedTrades.append({ haveId: "exalted", haveName: "Exalted Orb", haveIcon: "", wantId: "divine", wantName: "Divine Orb", wantIcon: "" })
+            Market.pinned = ["exalted divine"]
+            Market.pinnedTradesChanged()
+        }
         function conversion(fields) {
             return JSON.stringify(Object.assign({ direct: [point], better: [], better_title: "", steps_to_check: 1, note: "", rates: "" }, fields))
         }
@@ -84,19 +91,49 @@ Item {
             Market.calls = []
             mouseClick(pin)
             compare(Market.calls, ["pin exalted divine true"])
-            Market.pins = JSON.stringify([{ have: exalted, want: divine }])
+            pinExaltedIntoDivine()
             compare(pin.text, "Unpin")
             mouseClick(pin)
             compare(Market.calls, ["pin exalted divine true", "pin exalted divine false"])
         }
 
+        function test_the_pin_button_follows_is_pinned() {
+            have().item = exalted
+            want().item = divine
+            const pin = find("pinTrade")
+            compare(pin.text, "Pin trade")
+            pinExaltedIntoDivine()
+            compare(pin.text, "Unpin", "Market says the pins changed")
+            want().item = exalted
+            compare(pin.text, "Pin trade", "another trade in the fields")
+            want().item = divine
+            compare(pin.text, "Unpin")
+            Market.pinned = []
+            Market.pinnedTradesChanged()
+            compare(pin.text, "Pin trade", "unpinned")
+        }
+
+        function test_pins_show_and_disappear() {
+            const hint = find("pinHint")
+            verify(hint.visible, "no pins: the hint says how to pin one")
+            pinExaltedIntoDivine()
+            const list = find("pinList")
+            compare(list.count, 1)
+            verify(!hint.visible)
+            waitForRendering(currency.contentItem)
+            compare(list.itemAtIndex(0).Accessible.name, "Exalted Orb into Divine Orb")
+            PinnedTrades.clear()
+            compare(list.count, 0)
+            verify(hint.visible)
+        }
+
         function test_a_pinned_trade_fills_both_fields_and_unpins() {
-            Market.pins = JSON.stringify([{ have: exalted, want: divine }])
+            pinExaltedIntoDivine()
             waitForRendering(currency.contentItem)
             const row = find("pinList").itemAtIndex(0)
             mouseClick(row, 20, 10)
-            compare(have().item.id, "exalted")
-            compare(want().item.id, "divine")
+            compare(have().item, exalted, "Market gives the whole item for the field")
+            compare(want().item, divine)
             tryCompare(Market, "calls", ["convert exalted divine 1"])
             Market.calls = []
             mouseClick(findChild(row, "unpin"))
@@ -117,6 +154,20 @@ Item {
             Market.calls = []
             mouseClick(check)
             compare(Market.calls, ["check"])
+        }
+
+        function test_the_checked_route_replaces_cleanly() {
+            const route = find("checkedRoute")
+            const shown = () => Array.from({ length: route.count }, (_, i) => findChild(route.itemAt(i), "stepText").text)
+            CheckedRoute.append({ text: "300 Exalted Orb → 16.7 Chaos Orb", url: "https://trade/1" })
+            CheckedRoute.append({ text: "16.7 Chaos Orb → 0.83 Divine Orb", url: "https://trade/2" })
+            compare(shown(), ["300 Exalted Orb → 16.7 Chaos Orb", "16.7 Chaos Orb → 0.83 Divine Orb"])
+            CheckedRoute.clear()
+            CheckedRoute.append({ text: "Exalted Orb → Divine Orb: nobody offers this right now", url: "" })
+            compare(shown(), ["Exalted Orb → Divine Orb: nobody offers this right now"])
+            verify(!findChild(route.itemAt(0), "openStep").visible, "no search to open")
+            CheckedRoute.clear()
+            compare(route.count, 0)
         }
 
         function test_a_market_error_shows() {

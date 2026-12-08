@@ -15,12 +15,8 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qml_singleton]
-        /// The pinned trades (JSON `[PinnedTrade]`), in pin order.
-        #[qproperty(QString, pins)]
         /// The ways to trade (JSON `ConversionView`), or "" with nothing to convert.
         #[qproperty(QString, conversion)]
-        /// The route checked on the exchange (JSON `[CheckedStep]`), or "" when not checked.
-        #[qproperty(QString, checked)]
         /// What went wrong, in plain words, or "".
         #[qproperty(QString, error)]
         /// Waiting for GGG, poe.ninja or the trade site.
@@ -45,6 +41,16 @@ pub mod qobject {
         /// Pin or unpin the trade of `have` into `want` (exchange ids).
         #[qinvokable]
         fn pin(self: Pin<&mut Market>, have: &QString, want: &QString, on: bool);
+        /// Whether the trade of `have` into `want` (exchange ids) is pinned.
+        #[qinvokable]
+        fn is_pinned(self: &Market, have: &QString, want: &QString) -> bool;
+        /// The item with exchange id `id` (JSON `Item`), or `null` for one not traded right now.
+        #[qinvokable]
+        fn item(self: &Market, id: &QString) -> QString;
+
+        /// The pinned trades changed (`PinnedTrades` shows them): `isPinned` may answer otherwise.
+        #[qsignal]
+        fn pinned_trades_changed(self: Pin<&mut Market>);
     }
 
     impl cxx_qt::Threading for Market {}
@@ -53,7 +59,7 @@ pub mod qobject {
 use crate::bridge::{json, q};
 use crate::config::{Config, CurrencyPin};
 use crate::market::{self, Item, Latest, Route, Scope, pins, search};
-use crate::rt;
+use crate::{checked_route_model, pinned_trades_model, rt};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::pin::Pin;
@@ -102,12 +108,10 @@ impl Jobs {
 
 #[derive(Default)]
 pub struct MarketRust {
-    pins: QString,
     conversion: QString,
-    checked: QString,
     error: QString,
     busy: bool,
-    /// What `load` found, for searching and pins.
+    /// What `load` found, for searching, pins and the fields.
     items: Arc<Vec<Item>>,
     /// The route shown, which `check` checks.
     route: Option<Route>,
@@ -146,7 +150,7 @@ impl qobject::Market {
         let (have, want) = (have.to_string(), want.to_string());
         let items = self.items.clone();
         self.as_mut().run(Job::Convert, async move { market::convert(&scope, &items, &have, &want, amount).await }, |mut m, found| {
-            m.as_mut().set_checked(QString::default());
+            checked_route_model::clear();
             match found {
                 Ok(converted) => {
                     m.as_mut().rust_mut().route = converted.route;
@@ -167,17 +171,17 @@ impl qobject::Market {
         self.as_mut().forget(Job::Check);
         self.as_mut().rust_mut().route = None;
         self.as_mut().set_conversion(QString::default());
-        self.as_mut().set_checked(QString::default());
+        checked_route_model::clear();
         self.as_mut().set_error(QString::default());
     }
 
     fn check(mut self: Pin<&mut Self>) {
         let Some(route) = self.route.clone() else { return };
         let scope = Scope::of(&Config::current());
-        self.as_mut().run(Job::Check, async move { market::check(&scope, &route).await }, |mut m, found| match found {
+        self.as_mut().run(Job::Check, async move { market::check(&scope, &route).await }, |m, found| match found {
             Ok(steps) => {
-                m.as_mut().set_error(QString::default());
-                m.set_checked(json(&steps));
+                checked_route_model::replace(steps);
+                m.set_error(QString::default());
             }
             Err(e) => m.set_error(shown(&e)),
         });
@@ -201,11 +205,19 @@ impl qobject::Market {
         });
     }
 
+    fn is_pinned(&self, have: &QString, want: &QString) -> bool {
+        let cfg = Config::current();
+        pins::is_pinned(&cfg.game_cfg(cfg.game).currency_pins, &have.to_string(), &want.to_string())
+    }
+
+    fn item(&self, id: &QString) -> QString {
+        json(&market::listed_item(&self.items, &id.to_string()))
+    }
+
     fn show_pins(self: Pin<&mut Self>) {
         let cfg = Config::current();
-        let pins = &cfg.game_cfg(cfg.game).currency_pins;
-        let shown = json(&pins::pinned(&self.items, pins));
-        self.set_pins(shown);
+        pinned_trades_model::replace(pins::pinned(&self.items, &cfg.game_cfg(cfg.game).currency_pins));
+        self.pinned_trades_changed();
     }
 
     /// Run `work` for `job` on the async runtime, then hand its result to `done` on the Qt
