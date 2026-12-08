@@ -33,7 +33,7 @@ pub async fn list() -> Result<Vec<(String, String, Vec<i32>)>> {
         .call_method(Some(SERVICE), "/kglobalaccel", Some(IFACE), "getComponent", &(COMPONENT,))
         .await
         .context("kglobalaccel getComponent")?;
-    let path: ashpd::zbus::OwnedObjectPath = reply.body().deserialize()?;
+    let path: ashpd::zbus::zvariant::OwnedObjectPath = reply.body().deserialize()?;
     let reply = c
         .call_method(Some(SERVICE), path.as_str(), Some("org.kde.kglobalaccel.Component"), "allShortcutInfos", &())
         .await

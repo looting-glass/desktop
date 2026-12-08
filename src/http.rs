@@ -6,7 +6,11 @@ use reqwest::{IntoUrl, RequestBuilder, header::USER_AGENT};
 use std::sync::LazyLock;
 
 fn client() -> &'static reqwest::Client {
-    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| reqwest::Client::builder().build().expect("http client"));
+    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+        // reqwest's TLS takes the process's default crypto provider (Cargo.toml says why ring).
+        rustls::crypto::ring::default_provider().install_default().expect("only the HTTP client installs a TLS provider");
+        reqwest::Client::builder().build().expect("http client")
+    });
     &CLIENT
 }
 

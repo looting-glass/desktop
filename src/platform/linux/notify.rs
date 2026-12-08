@@ -4,7 +4,7 @@
 
 use crate::Event;
 use anyhow::Result;
-use ashpd::zbus::{Connection, Proxy, Variant};
+use ashpd::zbus::{Connection, Proxy, zvariant::Value};
 use futures_util::StreamExt;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -33,9 +33,9 @@ async fn try_show(summary: &str, body: &str, on_click: Option<Event>) -> Result<
         None => None,
     };
     let actions: Vec<&str> = if on_click.is_some() { vec!["default", "Open"] } else { vec![] };
-    let mut hints: HashMap<&str, Variant> = HashMap::new();
+    let mut hints: HashMap<&str, Value> = HashMap::new();
     // Groups it under Looting Glass in the desktop's notification settings and history.
-    hints.insert("desktop-entry", Variant::from(super::APP_ID));
+    hints.insert("desktop-entry", Value::from(super::APP_ID));
     let id: u32 = proxy.call("Notify", &("Looting Glass", 0u32, super::APP_ID, summary, body, actions, hints, -1i32)).await?;
     if let (Some(mut clicks), Some(ev)) = (clicks, on_click) {
         tokio::spawn(async move {

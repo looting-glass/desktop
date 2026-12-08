@@ -29,7 +29,7 @@ async fn open_keyboard() -> Result<Keyboard> {
     rd.select_devices(
         &session,
         SelectDevicesOptions::default()
-            .set_devices(DeviceType::KEYBOARD)
+            .set_devices(Some(DeviceType::Keyboard.into()))
             .set_persist_mode(PersistMode::ExplicitlyRevoked)
             .set_restore_token(token.as_deref()),
     )
