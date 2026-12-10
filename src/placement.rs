@@ -161,12 +161,12 @@ mod tests {
     #[test]
     fn width_stays_above_what_the_contents_need() {
         assert_eq!(dragged_width(24.0, 380.0, -500.0, Side::Left, SCREEN, 410), 410);
-        assert_eq!(dragged_width(2400.0, 160.0, 50.0, Side::Left, SCREEN, 410), 160, "less fits");
     }
 
     #[test]
     fn width_never_overflows_when_less_than_the_minimum_fits() {
         assert_eq!(dragged_width(2400.0, 160.0, 50.0, Side::Left, SCREEN, 0), 160);
+        assert_eq!(dragged_width(2400.0, 160.0, 50.0, Side::Left, SCREEN, 410), 160);
     }
 
     #[test]

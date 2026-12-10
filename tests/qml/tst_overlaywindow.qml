@@ -38,6 +38,9 @@ Item {
             Backend.specEdits = []
             Backend.searches = 0
             Backend.overlayWidth = 380
+            Backend.placed = []
+            Backend.ninja = ""
+            Backend.ninjaDetail = ""
             Listings.clear()
             SearchFilters.clear()
             SearchFilters.enabledCount = 0
@@ -105,6 +108,20 @@ Item {
             compare(overlay.overlayWidth, overlay.minimumCardWidth)
         }
 
+        function test_an_edge_drag_stops_at_what_the_buttons_need() {
+            showResult()
+            overlay.dragWidth(-1000)
+            compare(Backend.overlayWidth, overlay.minimumCardWidth)
+        }
+
+        function test_a_move_places_the_card_at_the_width_it_shows() {
+            Backend.overlayWidth = 100
+            showResult()
+            const header = findChild(overlay.contentItem, "closeButton").parent
+            header.moved(Qt.point(5, 5))
+            compare(Backend.placed, [{ corner: Qt.point(5, 5), width: overlay.overlayWidth }])
+        }
+
         function test_long_texts_are_cut_short_rather_than_widening_the_card() {
             const long = "Cryptic Leggings of the Most Excessively Long Base Name".repeat(3)
             showResult(JSON.stringify(Object.assign(JSON.parse(spec), { base: long })))
@@ -113,8 +130,14 @@ Item {
             waitForRendering(overlay.contentItem)
             verifyButtonsInside()
             compare(overlay.overlayWidth, 380, "as set")
-            Backend.ninja = ""
-            Backend.ninjaDetail = ""
+        }
+
+        function test_the_search_options_stay_inside_a_narrow_card() {
+            Backend.overlayWidth = 100
+            showResult(JSON.stringify(Object.assign(JSON.parse(spec), { status: "available" })))
+            const option = findChild(overlay.contentItem, "sellersOption")
+            option.text = "Sellers: " + "instant buyout and in person ".repeat(5)
+            tryVerify(() => option.mapToItem(null, option.width, 0).x <= overlay.cardRect.right)
         }
 
         function test_search_is_lit_while_the_spec_is_edited() {

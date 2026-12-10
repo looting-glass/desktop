@@ -74,10 +74,12 @@ ColumnLayout {
             onToggled: editor.baseToggled()
         }
         Flow {
+            id: optionFlow
             Layout.fillWidth: true
             spacing: 6
             SearchOption {
                 objectName: "corruptedOption"
+                width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
@@ -90,6 +92,7 @@ ColumnLayout {
             }
             SearchOption {
                 objectName: "sellersOption"
+                width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText

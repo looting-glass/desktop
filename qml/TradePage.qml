@@ -32,6 +32,7 @@ FormPage {
         id: status
         objectName: "listingStatus"
         model: ListingStatus.names.map(ListingStatus.title)
+        Layout.preferredWidth: TextScale.pixels(260)
     }
     FormLabel { text: "Stat tolerance (%):" }
     SpinBox {

@@ -60,7 +60,8 @@ pinned = false           # true = stay open when you click the game (close with 
 
 Moving the overlay (dragging its handle, or the arrow keys on it) and resizing it update these.
 The margins count from the screen's edges, over any panels. `side` is set only here: it's the
-edge the overlay keeps its distance from, and resizing moves the opposite edge.
+edge the overlay keeps its distance from, and resizing moves the opposite edge. The overlay shows
+wider than `width` when its buttons need more room, as they do in a large or wide desktop font.
 
 ## Appearance
 
