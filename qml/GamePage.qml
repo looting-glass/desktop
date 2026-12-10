@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "textScale.js" as TextScale
 
 // Settings → Game: the game to price check against, each game's league, where item info opens and
 // whether the map check is on. Edits stay here until Settings saves them: load() takes the
@@ -64,7 +63,7 @@ FormPage {
         id: game
         objectName: "game"
         model: ["Path of Exile", "Path of Exile 2"]
-        Layout.preferredWidth: TextScale.pixels(260)
+        Layout.preferredWidth: page.fieldWidth
         onActivated: page.gamePicked = true
     }
     FormLabel { text: "PoE 1 league:" }
@@ -73,9 +72,9 @@ FormPage {
         objectName: "league1"
         editable: true
         model: page.leagues.poe1 || []
+        Layout.preferredWidth: page.fieldWidth
         // A new list resets the box: back to the saved league, once the box has the list.
         onModelChanged: page.showLeague(this, page.savedLeagues.poe1)
-        Layout.preferredWidth: TextScale.pixels(260)
     }
     FormLabel { text: "PoE 2 league:" }
     ComboBox {
@@ -83,15 +82,15 @@ FormPage {
         objectName: "league2"
         editable: true
         model: page.leagues.poe2 || []
+        Layout.preferredWidth: page.fieldWidth
         onModelChanged: page.showLeague(this, page.savedLeagues.poe2)
-        Layout.preferredWidth: TextScale.pixels(260)
     }
     FormLabel { text: "Item info opens:" }
     ComboBox {
         id: infoSite
         // Per game: poedb.tw / poe2db.tw, poewiki.net / poe2wiki.net.
         model: ["poedb", "Community wiki"]
-        Layout.preferredWidth: TextScale.pixels(260)
+        Layout.preferredWidth: page.fieldWidth
     }
     FormLabel { text: "Map check:" }
     LgCheckBox {

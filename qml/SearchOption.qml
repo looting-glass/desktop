@@ -5,8 +5,8 @@ import QtQuick.Layouts
 
 // A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn as a
 // chip, outlined so it reads as something to click, with a mark before its text: a check when an
-// on/off option is on, circling arrows on one that steps through states. In a layout it's as wide
-// as its text, which is cut short when there's less room.
+// on/off option is on, circling arrows on one that steps through states. Its text is cut short
+// when there's no room for all of it.
 ToggleRow {
     id: option
     property alias text: optionLabel.text
@@ -16,8 +16,6 @@ ToggleRow {
     label: text
     implicitWidth: chip.implicitWidth + 16
     implicitHeight: chip.implicitHeight + 10
-    Layout.fillWidth: true
-    Layout.maximumWidth: Math.ceil(implicitWidth)
     Rectangle {
         anchors.fill: parent
         radius: 4

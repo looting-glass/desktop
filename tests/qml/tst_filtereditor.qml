@@ -6,6 +6,9 @@ import "../../qml"
 // clicks and typed bounds come out as edit signals, the rows keep their delegates (and focus) when
 // a row is edited, groups fold away, and the whole list folds behind one button.
 Item {
+    id: root
+    // The room the editor has; a test narrows it.
+    property int editorWidth: 380
     width: 380
     height: 600
 
@@ -30,7 +33,7 @@ Item {
 
     FilterEditor {
         id: editor
-        width: parent.width
+        width: root.editorWidth
         appTheme: TestTheme {}
         spec: null
         hasSpec: false
@@ -82,6 +85,7 @@ Item {
 
         function init() {
             show(sampleSpec, sampleRows)
+            root.editorWidth = 380
             editor.expanded = true
             editor.collapsed = {}
             applyBounds.enabled = false
@@ -238,6 +242,15 @@ Item {
             compare(option.text, "Sellers: any")
             show(withSpec(spec => spec.status = "available"), sampleRows)
             compare(option.text, "Sellers: instant buyout and in person")
+        }
+
+        function test_options_too_long_for_the_editor_are_cut_short() {
+            root.editorWidth = 150
+            show(withSpec(spec => spec.status = "available"), sampleRows)
+            for (const name of ["baseOption", "corruptedOption", "sellersOption"]) {
+                const option = findChild(editor, name)
+                tryVerify(() => option.mapToItem(editor, option.width, 0).x <= editor.width, 1000, name)
+            }
         }
 
         function test_corrupted_shows_the_state_searched_and_asks_for_the_next() {

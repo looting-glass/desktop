@@ -60,6 +60,8 @@ ColumnLayout {
         spacing: 6
         SearchOption {
             objectName: "baseOption"
+            Layout.fillWidth: true
+            Layout.maximumWidth: Math.ceil(implicitWidth)
             accent: editor.palette.highlight
             bar: editor.appTheme.selectionBar
             faintText: editor.appTheme.faintText

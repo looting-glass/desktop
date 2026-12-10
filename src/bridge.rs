@@ -145,7 +145,7 @@ pub mod qobject {
         #[qinvokable]
         fn overlay_height_limit(self: &Backend, top: i32, screen: &QSizeF) -> i32;
         #[qinvokable]
-        fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF, min_width: i32) -> i32;
+        fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF, content_width: i32) -> i32;
         #[qinvokable]
         fn dragged_height(self: &Backend, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32;
         #[qinvokable]
@@ -478,9 +478,9 @@ impl qobject::Backend {
     }
 
     /// The overlay's width for its free side edge dragged `dx` pixels, from `width` at `x`,
-    /// with contents that need `min_width`.
-    fn dragged_width(&self, x: f64, width: f64, dx: f64, screen: &QSizeF, min_width: i32) -> i32 {
-        placement::dragged_width(x, width, dx, config::Side::from_index(*self.side()), to_screen(screen), min_width)
+    /// at least the `content_width` its contents need.
+    fn dragged_width(&self, x: f64, width: f64, dx: f64, screen: &QSizeF, content_width: i32) -> i32 {
+        placement::dragged_width(x, width, dx, config::Side::from_index(*self.side()), to_screen(screen), content_width)
     }
 
     /// The overlay's height for its bottom edge dragged `dy` pixels, from `height` at `y`.

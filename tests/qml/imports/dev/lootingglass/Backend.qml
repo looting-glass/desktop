@@ -125,7 +125,7 @@ QtObject {
         return Qt.point(side === 1 ? marginSide : monitor.width - width - marginSide, marginTop)
     }
     function overlayHeightLimit(top, monitor) { return Math.max(0, monitor.height - top) }
-    function draggedWidth(x, width, dx, monitor, minWidth) { return Math.max(width + dx, minWidth) }
+    function draggedWidth(x, width, dx, monitor, contentWidth) { return Math.max(width + dx, contentWidth) }
     function draggedHeight(y, height, dy, monitor) { return height + dy }
 
     function configJson() { return JSON.stringify(config) }

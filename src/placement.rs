@@ -58,14 +58,14 @@ fn on_monitor(x: f64, y: f64, screen: ScreenSize, width: i32) -> (i32, i32) {
 
 /// The width for dragging the overlay's free side edge `dx` pixels, from `width` with its left
 /// edge at `x`. That's the edge away from its side, so a right-hand overlay grows to the left.
-/// `min_width` is what the overlay's contents need.
-pub fn dragged_width(x: f64, width: f64, dx: f64, side: Side, screen: ScreenSize, min_width: i32) -> i32 {
+/// It stays at least `content_width`, what the overlay's contents need.
+pub fn dragged_width(x: f64, width: f64, dx: f64, side: Side, screen: ScreenSize, content_width: i32) -> i32 {
     let (wanted, room) = match side {
         Side::Left => (width + dx, screen.width as f64 - x),
         Side::Right => (width - dx, x + width),
     };
     let room = room.round() as i32;
-    clamp(wanted, MIN_WIDTH.max(min_width).min(room), room)
+    clamp(wanted, MIN_WIDTH.max(content_width).min(room), room)
 }
 
 /// The height for dragging the overlay's bottom edge `dy` pixels, from `height` with its top at `y`.
@@ -159,8 +159,10 @@ mod tests {
     }
 
     #[test]
-    fn width_stays_above_what_the_contents_need() {
+    fn width_never_goes_below_what_the_contents_need() {
         assert_eq!(dragged_width(24.0, 380.0, -500.0, Side::Left, SCREEN, 410), 410);
+        assert_eq!(dragged_width(2156.0, 380.0, 500.0, Side::Right, SCREEN, 410), 410);
+        assert_eq!(dragged_width(24.0, 380.0, -500.0, Side::Left, SCREEN, 200), 300, "the overlay's own minimum is more");
     }
 
     #[test]

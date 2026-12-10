@@ -132,14 +132,6 @@ Item {
             compare(overlay.overlayWidth, 380, "as set")
         }
 
-        function test_the_search_options_stay_inside_a_narrow_card() {
-            Backend.overlayWidth = 100
-            showResult(JSON.stringify(Object.assign(JSON.parse(spec), { status: "available" })))
-            const option = findChild(overlay.contentItem, "sellersOption")
-            option.text = "Sellers: " + "instant buyout and in person ".repeat(5)
-            tryVerify(() => option.mapToItem(null, option.width, 0).x <= overlay.cardRect.right)
-        }
-
         function test_search_is_lit_while_the_spec_is_edited() {
             showResult()
             verify(!searchButton().highlighted)

@@ -13,11 +13,12 @@ Window {
     color: "transparent"
     // Read from C++ to place the window: its monitor, and on Windows its size and position.
     readonly property string overlayScreen: Backend.overlayScreen
-    // At least what the buttons need, which grows with the desktop's font: content wider than the
+    // The width it's set to, or what the buttons need where that's more: content wider than the
     // card would push every row's right end (Search, ✕) out of it.
     readonly property int overlayWidth: Math.max(Backend.overlayWidth, minimumCardWidth)
+    // Grows with the desktop's font.
     readonly property int minimumCardWidth: Math.ceil(col.Layout.minimumWidth + scroll.leftPadding + scroll.rightPadding)
-                                            + 2 * card.margin
+                                            + 2 * card.padding
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
     readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && !devRun.fitsContent ? Backend.overlayMaxHeight : card.implicitHeight,
                                                   Backend.overlayHeightLimit(cardY, monitorSize))
@@ -43,7 +44,7 @@ Window {
     // overlay grows.
     function dragWidth(dx) {
         const s = overlayDrag.start
-        Backend.overlayWidth = Backend.draggedWidth(s.x, s.width, dx, win.monitorSize, minimumCardWidth)
+        Backend.overlayWidth = Backend.draggedWidth(s.x, s.width, dx, win.monitorSize, win.minimumCardWidth)
     }
     function dragHeight(dy) {
         const s = overlayDrag.start
@@ -142,20 +143,20 @@ Window {
 
     Rectangle {
         id: card
-        // Around its content.
-        readonly property int margin: 12
+        // Between the card's edge and its content.
+        readonly property int padding: 12
         x: win.cardRect.x
         y: win.cardRect.y
         width: win.cardRect.width
         height: win.cardRect.height
-        implicitHeight: col.implicitHeight + 2 * margin
+        implicitHeight: col.implicitHeight + 2 * padding
         radius: 8
         color: pal.window
         border.color: pal.mid
 
         ScrollView {
             id: scroll
-            anchors { fill: parent; margins: card.margin }
+            anchors { fill: parent; margins: card.padding }
             contentWidth: availableWidth
 
             ColumnLayout {
