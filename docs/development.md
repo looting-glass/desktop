@@ -204,6 +204,8 @@ Releases are planned with milestones: one milestone is one release, and closing 
      ([Build workflow](../.github/workflows/build.yml)).
    - creates the GitHub release with those downloads attached. It's published only after they're
      uploaded, so the update check and the website never see a release without its downloads.
+   - updates the Arch package in `packaging/aur` to the new version, after checking that it
+     builds from the published download.
    - starts the website's deploy, so the site shows the new release right away.
 
 A milestone with open issues left isn't released: the run stops and says so. Close or move them,

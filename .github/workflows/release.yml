@@ -5,7 +5,8 @@ name: Release
 # 1. prepare: bump the version, add the notes to CHANGELOG.md and tag the result on main.
 # 2. build: package Linux and Windows (build.yml).
 # 3. publish: create the GitHub release with the downloads attached.
-# 4. website: refresh the website.
+# 4. arch-package: point the Arch package on main at the release.
+# 5. website: refresh the website.
 # If a job fails, re-run the failed jobs: each one picks up where the last try stopped. A manual run releases a version without a
 # milestone, such as a quick 0.10.1.
 on:
@@ -29,6 +30,7 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
+      version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
       notes: ${{ steps.release.outputs.notes }}
     steps:
@@ -54,33 +56,16 @@ jobs:
         env:
           NAME: ${{ github.event.milestone.title || inputs.version }}
 
-      # main only takes pull requests, so the bump goes in as one that this job merges itself.
-      # Its commit says [skip ci], and the squash on main gets the plain title: GitHub still
-      # starts CI for a pull request made with the workflow token, and this job merges it and
-      # deletes its branch before that run can check it out, which leaves a failed run. The bump
-      # needs no CI: it only changes the version and the changelog. A branch or PR left by a
-      # failed run is reused, and GitHub may need a moment to see the PR as mergeable.
+      # The bump needs no CI: it only changes the version and the changelog.
       - name: Merge the bump into main
         if: steps.release.outputs.bump == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
-          BRANCH: release/${{ steps.release.outputs.tag }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$BRANCH"
-          git commit -am "chore: release $VERSION [skip ci]"
-          git push --force origin "$BRANCH"
-          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" != OPEN ]; then
-            gh pr create --base main --title "chore: release $VERSION" \
-              --body "Version bump and changelog for $VERSION, made by the Release workflow."
-          fi
-          for attempt in 1 2 3 4 5; do
-            gh pr merge "$BRANCH" --squash --delete-branch --subject "chore: release $VERSION" && exit 0
-            sleep 5
-          done
-          exit 1
+          .github/scripts/merge-into-main.sh "release/$TAG" "chore: release $VERSION" \
+            "Version bump and changelog for $VERSION, made by the Release workflow."
 
       - name: Tag main
         env:
@@ -119,6 +104,51 @@ jobs:
           fi
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" dist/* --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest
+
+  # The PKGBUILD names the release's download and its checksum, so it's updated after both exist.
+  # makepkg then builds the package from the published download and writes .SRCINFO, in a
+  # container because it needs Arch; it refuses to run as root, hence the runner's own user.
+  arch-package:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      PACKAGE: packaging/aur/lootingglass-bin
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lootingglass-linux
+          path: dist
+
+      - name: Update the PKGBUILD
+        run: |
+          python3 .github/scripts/arch_package.py "$PACKAGE/PKGBUILD" "$VERSION" \
+            "dist/lootingglass-$VERSION-x86_64.tar.gz.sha256"
+
+      - name: Build the package and write .SRCINFO
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/$PACKAGE:/package" --workdir /package \
+            --env BUILDDIR=/tmp --env SRCDEST=/tmp --env PKGDEST=/tmp archlinux:base-devel \
+            sh -c 'makepkg --nodeps && makepkg --printsrcinfo > .SRCINFO'
+
+      # A re-run after the merge finds main up to date.
+      - name: Merge the update into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then
+            echo "::notice::The Arch package on main is already at $VERSION"
+            exit 0
+          fi
+          .github/scripts/merge-into-main.sh "arch-package/$VERSION" "build: package $VERSION for Arch" \
+            "Version and checksum of the Arch package for $VERSION, made by the Release workflow."
 
   # The website's download buttons and changelog come from the latest release. The token is a
   # fine-grained PAT with Actions read/write on looting-glass.github.io; without it this is
