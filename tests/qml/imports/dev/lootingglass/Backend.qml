@@ -108,7 +108,7 @@ QtObject {
         return checkError
     }
     function openSettingsWindow() { settingsOpened++ }
-    function placeOverlay(corner, monitorSize) { placed = placed.concat([corner]) }
+    function placeOverlay(corner, width, monitorSize) { placed = placed.concat([corner]) }
     function saveOverlay() { overlaySaves++ }
     function hideOverlay() { overlayVisible = false }
     function measureMark(mark) {}
@@ -125,7 +125,7 @@ QtObject {
         return Qt.point(side === 1 ? marginSide : monitor.width - width - marginSide, marginTop)
     }
     function overlayHeightLimit(top, monitor) { return Math.max(0, monitor.height - top) }
-    function draggedWidth(x, width, dx, monitor) { return width + dx }
+    function draggedWidth(x, width, dx, monitor, minimum) { return width + dx }
     function draggedHeight(y, height, dy, monitor) { return height + dy }
 
     function configJson() { return JSON.stringify(config) }

@@ -49,6 +49,7 @@ ColumnLayout {
                 : "No marked mods"
             font.bold: deadly + annoying > 0
             color: deadly > 0 ? view.appTheme.danger : annoying > 0 ? view.appTheme.caution : view.appTheme.faintText
+            elide: Text.ElideRight
             Layout.fillWidth: true
         }
         // A stash search for everything without your deadly mods (`stash_search.rs`).

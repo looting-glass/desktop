@@ -32,6 +32,8 @@ Control {
         }
         Label {
             text: box.detail
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
             color: box.detail.startsWith("▼") ? box.appTheme.danger : box.appTheme.positive
         }
     }

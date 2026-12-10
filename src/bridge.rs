@@ -139,13 +139,13 @@ pub mod qobject {
         #[qinvokable]
         fn save_overlay(self: &Backend);
         #[qinvokable]
-        fn place_overlay(self: Pin<&mut Backend>, corner: &QPointF, screen: &QSizeF);
+        fn place_overlay(self: Pin<&mut Backend>, corner: &QPointF, width: i32, screen: &QSizeF);
         #[qinvokable]
         fn overlay_corner(self: &Backend, side: i32, margin_side: i32, margin_top: i32, width: i32, screen: &QSizeF) -> QPointF;
         #[qinvokable]
         fn overlay_height_limit(self: &Backend, top: i32, screen: &QSizeF) -> i32;
         #[qinvokable]
-        fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF) -> i32;
+        fn dragged_width(self: &Backend, x: f64, width: f64, dx: f64, screen: &QSizeF, min_width: i32) -> i32;
         #[qinvokable]
         fn dragged_height(self: &Backend, y: f64, height: f64, dy: f64, screen: &QSizeF) -> i32;
         #[qinvokable]
@@ -453,10 +453,9 @@ impl qobject::Backend {
         });
     }
 
-    /// Move the overlay's top-left corner to `corner` on a monitor of the given size, kept on
-    /// it. Saving is left to the caller.
-    fn place_overlay(mut self: Pin<&mut Self>, corner: &QPointF, screen: &QSizeF) {
-        let width = *self.overlay_width();
+    /// Move the top-left corner of the overlay, shown `width` pixels wide, to `corner` on a
+    /// monitor of the given size, kept on it. Saving is left to the caller.
+    fn place_overlay(mut self: Pin<&mut Self>, corner: &QPointF, width: i32, screen: &QSizeF) {
         let side = config::Side::from_index(*self.side());
         let margins = placement::margins_at(corner.x(), corner.y(), side, to_screen(screen), width);
         self.as_mut().set_margin_top(margins.top);
@@ -478,9 +477,10 @@ impl qobject::Backend {
         placement::height_limit(top, to_screen(screen))
     }
 
-    /// The overlay's width for its free side edge dragged `dx` pixels, from `width` at `x`.
-    fn dragged_width(&self, x: f64, width: f64, dx: f64, screen: &QSizeF) -> i32 {
-        placement::dragged_width(x, width, dx, config::Side::from_index(*self.side()), to_screen(screen))
+    /// The overlay's width for its free side edge dragged `dx` pixels, from `width` at `x`,
+    /// with contents that need `min_width`.
+    fn dragged_width(&self, x: f64, width: f64, dx: f64, screen: &QSizeF, min_width: i32) -> i32 {
+        placement::dragged_width(x, width, dx, config::Side::from_index(*self.side()), to_screen(screen), min_width)
     }
 
     /// The overlay's height for its bottom edge dragged `dy` pixels, from `height` at `y`.

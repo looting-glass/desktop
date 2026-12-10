@@ -7,7 +7,7 @@ use crate::config::Side;
 
 /// How much of the overlay stays on the monitor when it's moved down, so its header can be grabbed.
 const MIN_VISIBLE_HEIGHT: i32 = 120;
-/// The overlay's smallest size when resized with its edges.
+/// The overlay's smallest size when resized with its edges, whatever it shows.
 const MIN_WIDTH: i32 = 300;
 const MIN_HEIGHT: i32 = 150;
 /// Room left below the overlay, so it never reaches the monitor's bottom edge.
@@ -58,13 +58,14 @@ fn on_monitor(x: f64, y: f64, screen: ScreenSize, width: i32) -> (i32, i32) {
 
 /// The width for dragging the overlay's free side edge `dx` pixels, from `width` with its left
 /// edge at `x`. That's the edge away from its side, so a right-hand overlay grows to the left.
-pub fn dragged_width(x: f64, width: f64, dx: f64, side: Side, screen: ScreenSize) -> i32 {
+/// `min_width` is what the overlay's contents need.
+pub fn dragged_width(x: f64, width: f64, dx: f64, side: Side, screen: ScreenSize, min_width: i32) -> i32 {
     let (wanted, room) = match side {
         Side::Left => (width + dx, screen.width as f64 - x),
         Side::Right => (width - dx, x + width),
     };
     let room = room.round() as i32;
-    clamp(wanted, MIN_WIDTH.min(room), room)
+    clamp(wanted, MIN_WIDTH.max(min_width).min(room), room)
 }
 
 /// The height for dragging the overlay's bottom edge `dy` pixels, from `height` with its top at `y`.
@@ -145,21 +146,27 @@ mod tests {
 
     #[test]
     fn free_edge_grows_away_from_the_side() {
-        assert_eq!(dragged_width(24.0, 380.0, 50.0, Side::Left, SCREEN), 430);
-        assert_eq!(dragged_width(2156.0, 380.0, -50.0, Side::Right, SCREEN), 430);
-        assert_eq!(dragged_width(2156.0, 380.0, 50.0, Side::Right, SCREEN), 330);
+        assert_eq!(dragged_width(24.0, 380.0, 50.0, Side::Left, SCREEN, 0), 430);
+        assert_eq!(dragged_width(2156.0, 380.0, -50.0, Side::Right, SCREEN, 0), 430);
+        assert_eq!(dragged_width(2156.0, 380.0, 50.0, Side::Right, SCREEN, 0), 330);
     }
 
     #[test]
     fn width_stays_between_the_minimum_and_the_room_left() {
-        assert_eq!(dragged_width(24.0, 380.0, -500.0, Side::Left, SCREEN), 300);
-        assert_eq!(dragged_width(24.0, 380.0, 5000.0, Side::Left, SCREEN), 2536);
-        assert_eq!(dragged_width(2156.0, 380.0, -5000.0, Side::Right, SCREEN), 2536);
+        assert_eq!(dragged_width(24.0, 380.0, -500.0, Side::Left, SCREEN, 0), 300);
+        assert_eq!(dragged_width(24.0, 380.0, 5000.0, Side::Left, SCREEN, 0), 2536);
+        assert_eq!(dragged_width(2156.0, 380.0, -5000.0, Side::Right, SCREEN, 0), 2536);
+    }
+
+    #[test]
+    fn width_stays_above_what_the_contents_need() {
+        assert_eq!(dragged_width(24.0, 380.0, -500.0, Side::Left, SCREEN, 410), 410);
+        assert_eq!(dragged_width(2400.0, 160.0, 50.0, Side::Left, SCREEN, 410), 160, "less fits");
     }
 
     #[test]
     fn width_never_overflows_when_less_than_the_minimum_fits() {
-        assert_eq!(dragged_width(2400.0, 160.0, 50.0, Side::Left, SCREEN), 160);
+        assert_eq!(dragged_width(2400.0, 160.0, 50.0, Side::Left, SCREEN, 0), 160);
     }
 
     #[test]

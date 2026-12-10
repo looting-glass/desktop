@@ -65,6 +65,7 @@ FormPage {
         objectName: "game"
         model: ["Path of Exile", "Path of Exile 2"]
         onActivated: page.gamePicked = true
+        Layout.preferredWidth: TextScale.pixels(260)
     }
     FormLabel { text: "PoE 1 league:" }
     ComboBox {

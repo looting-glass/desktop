@@ -84,6 +84,8 @@ ToggleRow {
                     text: " · " + row.filter.range
                     font.pointSize: TextScale.points(7)
                     color: row.faintText
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
             }
         }

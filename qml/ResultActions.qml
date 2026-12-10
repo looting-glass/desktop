@@ -65,6 +65,6 @@ ColumnLayout {
         CopyButton { appTheme: actions.appTheme; label: "Copy price note"; copied: actions.priceNote }
         Item { Layout.fillWidth: true }
         LinkButton { appTheme: actions.appTheme; label: actions.infoLabel; url: actions.infoUrl }
-        LinkButton { appTheme: actions.appTheme; label: "Trade"; url: actions.tradeUrl }
+        LinkButton { objectName: "tradeButton"; appTheme: actions.appTheme; label: "Trade"; url: actions.tradeUrl }
     }
 }

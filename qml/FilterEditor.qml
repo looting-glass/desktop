@@ -52,8 +52,9 @@ ColumnLayout {
         wrapMode: Text.Wrap
         Layout.fillWidth: true
     }
-    // On fixed lines rather than flowing: the base option's text changes length when it's
-    // clicked, which would move the options after it from line to line.
+    // The base option on its own line rather than flowing with the rest: its text changes length
+    // when it's clicked, which would move the options after it from line to line. Those two wrap
+    // where a narrow card or a wide font leaves no room for both, so what they search for shows.
     ColumnLayout {
         visible: editor.expanded
         spacing: 6
@@ -72,7 +73,8 @@ ColumnLayout {
             on: editor.hasSpec && editor.spec.use_base
             onToggled: editor.baseToggled()
         }
-        Row {
+        Flow {
+            Layout.fillWidth: true
             spacing: 6
             SearchOption {
                 objectName: "corruptedOption"
