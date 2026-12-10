@@ -37,6 +37,10 @@ Item {
             Backend.edited = false
             Backend.specEdits = []
             Backend.searches = 0
+            Backend.overlayWidth = 380
+            Backend.placed = []
+            Backend.ninja = ""
+            Backend.ninjaDetail = ""
             Listings.clear()
             SearchFilters.clear()
             SearchFilters.enabledCount = 0
@@ -48,9 +52,9 @@ Item {
         }
 
         // A check of the boots whose listings are in.
-        function showResult() {
+        function showResult(shownSpec = spec) {
             Backend.overlayVisible = true
-            Backend.spec = spec
+            Backend.spec = shownSpec
             Backend.check++
             showFilters()
             Backend.overlayState = "result"
@@ -59,6 +63,13 @@ Item {
             overlay.width = overlay.cardRect.width
             overlay.height = overlay.cardRect.height
             waitForRendering(overlay.contentItem)
+        }
+        // The buttons at the card's right edge, all of them inside it.
+        function verifyButtonsInside() {
+            for (const name of ["closeButton", "searchButton", "tradeButton"]) {
+                const button = findChild(overlay.contentItem, name)
+                verify(button.mapToItem(null, button.width, 0).x <= overlay.cardRect.right, name)
+            }
         }
         function searchButton() { return findChild(overlay.contentItem, "searchButton") }
         function filterRow() {
@@ -87,6 +98,38 @@ Item {
             compare(Listings.count, 1)
             verify(overlay.hasSpec)
             verify(overlay.cardRect.height > 0, "the card has its height")
+        }
+
+        function test_the_card_stays_wide_enough_for_its_buttons() {
+            // Narrower than the buttons: saved on a smaller font, or typed into config.toml.
+            Backend.overlayWidth = 100
+            showResult()
+            verifyButtonsInside()
+            compare(overlay.overlayWidth, overlay.minimumCardWidth)
+        }
+
+        function test_an_edge_drag_stops_at_what_the_buttons_need() {
+            showResult()
+            overlay.dragWidth(-1000)
+            compare(Backend.overlayWidth, overlay.minimumCardWidth)
+        }
+
+        function test_a_move_places_the_card_at_the_width_it_shows() {
+            Backend.overlayWidth = 100
+            showResult()
+            const header = findChild(overlay.contentItem, "closeButton").parent
+            header.moved(Qt.point(5, 5))
+            compare(Backend.placed, [{ corner: Qt.point(5, 5), width: overlay.overlayWidth }])
+        }
+
+        function test_long_texts_are_cut_short_rather_than_widening_the_card() {
+            const long = "Cryptic Leggings of the Most Excessively Long Base Name".repeat(3)
+            showResult(JSON.stringify(Object.assign(JSON.parse(spec), { base: long })))
+            Backend.ninja = long
+            Backend.ninjaDetail = "▲ " + long
+            waitForRendering(overlay.contentItem)
+            verifyButtonsInside()
+            compare(overlay.overlayWidth, 380, "as set")
         }
 
         function test_search_is_lit_while_the_spec_is_edited() {

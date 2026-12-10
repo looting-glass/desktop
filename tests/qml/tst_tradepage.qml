@@ -26,6 +26,14 @@ Item {
             compare(status.model, ["Instant buyout", "Instant buyout and in person", "Any"])
         }
 
+        function test_the_status_box_shows_its_whole_text() {
+            const box = findChild(page, "listingStatus")
+            for (let i = 0; i < box.count; i++) {
+                box.currentIndex = i
+                verify(box.contentItem.contentWidth <= box.contentItem.width, box.currentText)
+            }
+        }
+
         function test_an_unknown_status_is_instant_buyout() {
             page.load({ trade: { status: "nonsense", stat_tolerance: 10, min_from_tier: false, max_results: 10 }, contact: "" })
             const cfg = { trade: {}, contact: "" }

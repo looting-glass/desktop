@@ -13,7 +13,12 @@ Window {
     color: "transparent"
     // Read from C++ to place the window: its monitor, and on Windows its size and position.
     readonly property string overlayScreen: Backend.overlayScreen
-    readonly property int overlayWidth: Backend.overlayWidth
+    // The width it's set to, or what the buttons need where that's more: content wider than the
+    // card would push every row's right end (Search, ✕) out of it.
+    readonly property int overlayWidth: Math.max(Backend.overlayWidth, minimumCardWidth)
+    // Grows with the desktop's font.
+    readonly property int minimumCardWidth: Math.ceil(col.Layout.minimumWidth + scroll.leftPadding + scroll.rightPadding)
+                                            + 2 * card.padding
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
     readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && !devRun.fitsContent ? Backend.overlayMaxHeight : card.implicitHeight,
                                                   Backend.overlayHeightLimit(cardY, monitorSize))
@@ -39,7 +44,7 @@ Window {
     // overlay grows.
     function dragWidth(dx) {
         const s = overlayDrag.start
-        Backend.overlayWidth = Backend.draggedWidth(s.x, s.width, dx, win.monitorSize)
+        Backend.overlayWidth = Backend.draggedWidth(s.x, s.width, dx, win.monitorSize, win.minimumCardWidth)
     }
     function dragHeight(dy) {
         const s = overlayDrag.start
@@ -138,17 +143,20 @@ Window {
 
     Rectangle {
         id: card
+        // Between the card's edge and its content.
+        readonly property int padding: 12
         x: win.cardRect.x
         y: win.cardRect.y
         width: win.cardRect.width
         height: win.cardRect.height
-        implicitHeight: col.implicitHeight + 24
+        implicitHeight: col.implicitHeight + 2 * padding
         radius: 8
         color: pal.window
         border.color: pal.mid
 
         ScrollView {
-            anchors { fill: parent; margins: 12 }
+            id: scroll
+            anchors { fill: parent; margins: card.padding }
             contentWidth: availableWidth
 
             ColumnLayout {
@@ -164,7 +172,7 @@ Window {
                     corner: win.cardCorner
                     title: win.hasSpec ? (win.spec.class || "Item") : mapView.visible ? mapView.map.class : "Looting Glass"
                     pinned: Backend.pinned
-                    onMoved: to => Backend.placeOverlay(to, win.monitorSize)
+                    onMoved: to => Backend.placeOverlay(to, win.overlayWidth, win.monitorSize)
                     onStepsDone: Backend.saveOverlay()
                     onSettingsClicked: Backend.openSettingsWindow()
                     onPinToggled: pinned => {

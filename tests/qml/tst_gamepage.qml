@@ -76,6 +76,14 @@ Item {
             compare(stored.poe2.league, "Private league (PL123)")
         }
 
+        function test_the_game_box_shows_its_whole_text() {
+            const box = findChild(page, "game")
+            for (let i = 0; i < box.count; i++) {
+                box.currentIndex = i
+                verify(box.contentItem.contentWidth <= box.contentItem.width, box.currentText)
+            }
+        }
+
         function test_follows_the_game_until_one_is_picked() {
             page.followGame(true)
             verify(page.poe2, "a price check on PoE 2 switched the app's game")

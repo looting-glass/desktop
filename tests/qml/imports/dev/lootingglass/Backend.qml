@@ -87,7 +87,7 @@ QtObject {
     // The texts the manual check sent, and the windows opened.
     property var checkedTexts: []
     property int settingsOpened: 0
-    // The places and saves the overlay's drags asked for.
+    // The places (with the width the overlay is shown at) and saves the overlay's drags asked for.
     property var placed: []
     property int overlaySaves: 0
     // Configs saved from Settings, as JSON.
@@ -108,7 +108,7 @@ QtObject {
         return checkError
     }
     function openSettingsWindow() { settingsOpened++ }
-    function placeOverlay(corner, monitorSize) { placed = placed.concat([corner]) }
+    function placeOverlay(corner, width, monitorSize) { placed = placed.concat([{ corner: corner, width: width }]) }
     function saveOverlay() { overlaySaves++ }
     function hideOverlay() { overlayVisible = false }
     function measureMark(mark) {}
@@ -125,7 +125,7 @@ QtObject {
         return Qt.point(side === 1 ? marginSide : monitor.width - width - marginSide, marginTop)
     }
     function overlayHeightLimit(top, monitor) { return Math.max(0, monitor.height - top) }
-    function draggedWidth(x, width, dx, monitor) { return width + dx }
+    function draggedWidth(x, width, dx, monitor, contentWidth) { return Math.max(width + dx, contentWidth) }
     function draggedHeight(y, height, dy, monitor) { return height + dy }
 
     function configJson() { return JSON.stringify(config) }

@@ -59,7 +59,7 @@ QtObject {
             const x = monitor.virtualX + cursor.x - (press.x - start.x) - target.virtualX
             const y = monitor.virtualY + cursor.y - (press.y - start.y) - target.virtualY
             Backend.overlayScreen = target.name
-            Backend.placeOverlay(Qt.point(x, y), Qt.size(target.width, target.height))
+            Backend.placeOverlay(Qt.point(x, y), window.overlayWidth, Qt.size(target.width, target.height))
         }
         Backend.saveOverlay()
     }

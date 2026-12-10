@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
+import QtQuick.Layouts
 
 // A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn as a
 // chip, outlined so it reads as something to click, with a mark before its text: a check when an
-// on/off option is on, circling arrows on one that steps through states.
+// on/off option is on, circling arrows on one that steps through states. Its text is cut short
+// when there's no room for all of it.
 ToggleRow {
     id: option
     property alias text: optionLabel.text
@@ -21,20 +23,19 @@ ToggleRow {
         border.width: 1
         border.color: option.on ? option.accent : option.faintText
     }
-    Row {
+    RowLayout {
         id: chip
-        x: 10
-        anchors.verticalCenter: parent.verticalCenter
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                  leftMargin: 10; rightMargin: 6 }
         spacing: 6
         IconImage {
             // A check only when on: a faint one would still read as checked.
             visible: option.cycles || option.on
-            anchors.verticalCenter: parent.verticalCenter
             source: option.cycles ? "image://bundled/qml/icons/refresh.svg"
                                   : "image://bundled/qml/icons/check.svg"
             sourceSize: Qt.size(12, 12)
             color: option.on ? option.accent : option.faintText
         }
-        Label { id: optionLabel; anchors.verticalCenter: parent.verticalCenter }
+        Label { id: optionLabel; elide: Text.ElideRight; Layout.fillWidth: true }
     }
 }

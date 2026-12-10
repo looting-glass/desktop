@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "listingStatus.js" as ListingStatus
-import "textScale.js" as TextScale
 
 // Settings → Trade: what a price check searches for, and the contact sent to GGG. Edits stay here
 // until Settings saves them: load() takes the config, store() writes the page's settings into it.
 FormPage {
+    id: page
     // In the Settings sidebar.
     readonly property string title: "Trade"
     readonly property url navIcon: "image://bundled/qml/icons/nav-trade.svg"
@@ -32,6 +32,7 @@ FormPage {
         id: status
         objectName: "listingStatus"
         model: ListingStatus.names.map(ListingStatus.title)
+        Layout.preferredWidth: page.fieldWidth
     }
     FormLabel { text: "Stat tolerance (%):" }
     SpinBox {
@@ -52,6 +53,6 @@ FormPage {
     TextField {
         id: contact
         placeholderText: "Optional, e.g. forum name"
-        Layout.preferredWidth: TextScale.pixels(260)
+        Layout.preferredWidth: page.fieldWidth
     }
 }

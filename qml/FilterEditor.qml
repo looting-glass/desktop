@@ -52,13 +52,16 @@ ColumnLayout {
         wrapMode: Text.Wrap
         Layout.fillWidth: true
     }
-    // On fixed lines rather than flowing: the base option's text changes length when it's
-    // clicked, which would move the options after it from line to line.
+    // The base option on its own line rather than flowing with the rest: its text changes length
+    // when it's clicked, which would move the options after it from line to line. Those two wrap
+    // where a narrow card or a wide font leaves no room for both, so what they search for shows.
     ColumnLayout {
         visible: editor.expanded
         spacing: 6
         SearchOption {
             objectName: "baseOption"
+            Layout.fillWidth: true
+            Layout.maximumWidth: Math.ceil(implicitWidth)
             accent: editor.palette.highlight
             bar: editor.appTheme.selectionBar
             faintText: editor.appTheme.faintText
@@ -72,10 +75,13 @@ ColumnLayout {
             on: editor.hasSpec && editor.spec.use_base
             onToggled: editor.baseToggled()
         }
-        Row {
+        Flow {
+            id: optionFlow
+            Layout.fillWidth: true
             spacing: 6
             SearchOption {
                 objectName: "corruptedOption"
+                width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
@@ -88,6 +94,7 @@ ColumnLayout {
             }
             SearchOption {
                 objectName: "sellersOption"
+                width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText

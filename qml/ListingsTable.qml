@@ -73,5 +73,7 @@ ColumnLayout {
         visible: table.searched && table.listings.count === 0
         text: "No listings found — try disabling some filters."
         color: table.appTheme.secondaryText
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
     }
 }
