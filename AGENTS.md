@@ -18,9 +18,10 @@ down anywhere else.
   Closing the milestone starts the Release workflow (`release.yml`): it bumps the version in
   `Cargo.toml`, adds the notes (the `feat`/`fix`/`perf` commits since the last tag) to
   `CHANGELOG.md`, tags `vX.Y.Z`, builds the Linux and Windows downloads, creates the GitHub
-  release with them attached and refreshes the website. Leave the version and changelog to it,
-  and close a milestone only when the maintainer says it's time for a release. If a build fails,
-  re-run the failed jobs of the Release run.
+  release with them attached, updates the Arch package (`packaging/aur`) and refreshes the
+  website. Leave the version, changelog and Arch package to it, and close a milestone only when
+  the maintainer says it's time for a release. If a build fails, re-run the failed jobs of the
+  Release run.
 - What users need to know beyond a commit title, such as a setting their existing config keeps
   at its old value, goes in the PR that needs it, under `## Unreleased` at the top of
   `CHANGELOG.md` (`### Upgrading` for something to do after updating). The Release workflow puts
