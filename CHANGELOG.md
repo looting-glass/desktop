@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.2](https://github.com/looting-glass/desktop/compare/v0.12.1...v0.12.2) (2026-12-11)
+
+### Bug Fixes
+
+* **overlay:** keep the card wide enough for its buttons ([#219](https://github.com/looting-glass/desktop/pull/219))
+
+### Performance
+
+* build a smaller release binary ([#216](https://github.com/looting-glass/desktop/pull/216))
+* load every image through a provider, so Qt doesn't load all image plugins ([#215](https://github.com/looting-glass/desktop/pull/215))
+
 ## [0.12.1](https://github.com/looting-glass/desktop/compare/v0.12.0...v0.12.1) (2026-12-08)
 
 ### Upgrading
