@@ -5,6 +5,7 @@ use crate::config::{Game, urlencode};
 use crate::http;
 use crate::number;
 use anyhow::Result;
+use reqwest::Url;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -36,7 +37,7 @@ pub struct Price {
     values: HashMap<String, f64>,
     /// 7-day change in percent.
     pub change: f64,
-    /// The item's icon on GGG's image server, if poe.ninja has one.
+    /// Where the item's icon is (an `https` URL, usually on GGG's image server), if poe.ninja has one.
     pub icon: Option<String>,
 }
 
@@ -114,14 +115,23 @@ async fn fetch_type(game: Game, league: &str, kind: &str, ua: &str) -> Result<Ve
             let p = l["primaryValue"].as_f64()?;
             let values = rates.iter().map(|(c, r)| (c.clone(), p * r)).collect();
             let change = l["sparkline"]["totalChange"].as_f64().unwrap_or(0.0);
-            Some((name.to_lowercase(), Price { values, change, icon: image.map(icon_url) }))
+            Some((name.to_lowercase(), Price { values, change, icon: image.and_then(icon_url) }))
         })
         .collect())
 }
 
-/// poe.ninja's image paths are on GGG's image server, which serves the game's item art.
-fn icon_url(path: &str) -> String {
-    format!("https://web.poecdn.com{path}")
+/// GGG's image server, which serves the game's item art.
+static IMAGE_SERVER: LazyLock<Url> = LazyLock::new(|| Url::parse("https://web.poecdn.com").expect("a fixed, valid URL"));
+
+/// Where an item's art is. poe.ninja gives it as a path on GGG's image server
+/// (`/gen/image/…/CurrencyModValues.png`) or, for some items, as the full URL. Only `https` is
+/// kept: the icon provider would read a `file:` URL off the player's disk.
+fn icon_url(image: &str) -> Option<String> {
+    if image.is_empty() {
+        return None;
+    }
+    let url = IMAGE_SERVER.join(image).ok()?;
+    (url.scheme() == "https").then(|| url.into())
 }
 
 /// Every price poe.ninja has for the league, fetched at most every 15 minutes.
@@ -200,9 +210,35 @@ mod tests {
     #[test]
     fn icons_are_on_ggg_image_server() {
         assert_eq!(
-            icon_url("/gen/image/WzI1/2986e220b3/CurrencyModValues.png"),
-            "https://web.poecdn.com/gen/image/WzI1/2986e220b3/CurrencyModValues.png"
+            icon_url("/gen/image/WzI1/2986e220b3/CurrencyModValues.png").as_deref(),
+            Some("https://web.poecdn.com/gen/image/WzI1/2986e220b3/CurrencyModValues.png")
         );
+    }
+
+    #[test]
+    fn absolute_icon_urls_are_kept() {
+        let url = "https://web.poecdn.com/gen/image/WzI1/2986e220b3/CurrencyModValues.png";
+        assert_eq!(icon_url(url).as_deref(), Some(url));
+    }
+
+    #[test]
+    fn empty_or_malformed_image_has_no_icon() {
+        assert_eq!(icon_url(""), None);
+        assert_eq!(icon_url("https://[bad"), None);
+    }
+
+    #[test]
+    fn scheme_relative_icon_urls_use_https() {
+        assert_eq!(
+            icon_url("//web.poecdn.com/gen/image/WzI1/2986e220b3/CurrencyModValues.png").as_deref(),
+            Some("https://web.poecdn.com/gen/image/WzI1/2986e220b3/CurrencyModValues.png")
+        );
+    }
+
+    #[test]
+    fn icons_are_only_fetched_over_https() {
+        assert_eq!(icon_url("file:///home/player/.ssh/id_ed25519"), None);
+        assert_eq!(icon_url("http://web.poecdn.com/gen/image/x.png"), None);
     }
 
     #[test]
