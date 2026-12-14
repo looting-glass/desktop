@@ -1,6 +1,6 @@
 //! Qt key combinations (`Qt::CTRL | Qt::Key_D` = 0x04000044), as QML key events give them and
 //! kglobalaccel stores them, and how they read: "Ctrl+D", the notation Settings shows and
-//! `[hyprland.keys]` keeps.
+//! `[hyprland.keys]` and Windows' `[shortcuts]` keep.
 
 const SHIFT: i32 = 0x0200_0000;
 const CTRL: i32 = 0x0400_0000;
@@ -23,6 +23,9 @@ pub fn key_text(combo: i32) -> String {
     let name = match key {
         0x20 => "Space".to_string(),
         0x21..=0x7e => (key as u8 as char).to_ascii_uppercase().to_string(),
+        // Latin-1 letters (0xd7 is ×), whose Qt keys are their upper-case code points:
+        // Qt::Key_Odiaeresis is "Ö".
+        0xc0..=0xde if key != 0xd7 => char::from(key as u8).to_string(),
         0x0100_0030..=0x0100_0052 => format!("F{}", key - 0x0100_0030 + 1),
         _ => match key {
             0x0100_0000 => "Esc",
@@ -62,6 +65,8 @@ mod tests {
         assert_eq!(key_text(0x0100_0030), "F1");
         assert_eq!(key_text(CTRL | 0x20), "Ctrl+Space");
         assert_eq!(key_text(KEYPAD | 0x35), "5");
+        assert_eq!(key_text(ALT | 0xd6), "Alt+Ö", "a Swedish letter key");
+        assert_eq!(key_text(CTRL | 0x2c), "Ctrl+,");
         assert_eq!(key_text(0), "", "none");
     }
 }

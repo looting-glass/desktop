@@ -10,10 +10,10 @@ mod file_path;
 mod hypr_keys;
 mod loaded_binds;
 
-use super::qt_keys::key_text;
 use crate::config::{Config, HyprlandConfig};
 use crate::platform::linux::APP_ID;
 use crate::platform::linux::hyprland::{self, Syntax};
+use crate::platform::qt_keys::key_text;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutFile, ShortcutList};
 use crate::shortcut_list::{self, Shortcut};
 use anyhow::{Context, Result};

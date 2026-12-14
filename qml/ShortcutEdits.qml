@@ -1,17 +1,14 @@
 import QtQuick
 
-// The shortcut keys changed in Settings → Shortcuts and not saved yet. Keys are recorded where
-// Looting Glass edits the desktop's shortcuts (KDE, Hyprland) and typed where it registers them
-// itself (Windows); Settings saves both with Save, and Close discards them.
+// The shortcut keys recorded in Settings → Shortcuts and not saved yet: Save binds them, and Close
+// discards them.
 QtObject {
-    // How keys are set here: "record", "type", or "show" where the desktop's own editor or config
-    // sets them (ShortcutKeys).
+    // How keys are set here: "record", or "show" where the desktop's own editor or config sets them
+    // (ShortcutKeys).
     property string mode: "show"
     // Recorded keys by shortcut id: { key: Qt modifiers | key (0 for none), keys: "Ctrl+D" (empty
     // for none), conflict: who else uses them }.
     property var recorded: ({})
-    // Typed keys by shortcut id, as typed.
-    property var typed: ({})
 
     // A recorded combination, to be checked before it's staged: the answer comes back as
     // stage(), or as the reason it can't be used.
@@ -29,12 +26,6 @@ QtObject {
         recorded = r
     }
 
-    function type(id, keys) {
-        const t = Object.assign({}, typed)
-        t[id] = keys
-        typed = t
-    }
-
     // The recorded keys to bind, by shortcut id (`Backend.bindShortcuts`).
     function recordedKeys() {
         const keys = {}
@@ -44,5 +35,4 @@ QtObject {
     }
 
     function discardRecorded() { recorded = {} }
-    function discardTyped() { typed = {} }
 }

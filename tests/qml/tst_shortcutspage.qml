@@ -44,7 +44,6 @@ Item {
             ChatCommands.append({ id: "chat-1", line: "/afk", keys: "F7" })
             edits.mode = "record"
             edits.discardRecorded()
-            edits.discardTyped()
             page.folded = {}
             page.error = ""
             waitForRendering(page)
@@ -166,15 +165,6 @@ Item {
             compare(boundKeys("chat-1").keys, "F8")
             compare(boundKeys("settings").keys, "Ctrl+I")
             compare(boundKeys("hideout").keys, "F5", "the others keep theirs")
-        }
-
-        function test_typed_keys_show_on_their_row() {
-            edits.mode = "type"
-            edits.type("kingsmarch", "Ctrl+K")
-            waitForRendering(page)
-            verify(sectionTexts("Chat commands").includes("Ctrl+K"))
-            compare(boundKeys("kingsmarch").typedKeys, "Ctrl+K")
-            compare(boundKeys("hideout").typedKeys, undefined, "typed for its row only")
         }
 
         function test_an_error_shows() {
