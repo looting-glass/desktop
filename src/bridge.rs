@@ -80,7 +80,7 @@ pub mod qobject {
         fn config_json(self: &Backend) -> QString;
         #[qinvokable]
         fn config_path(self: &Backend) -> QString;
-        /// The folder of the log file, as a `file://` URL (`log_file`).
+        /// The folder of the log file, as a `file://` URL to open (`log_file::folder_url`).
         #[qinvokable]
         fn log_folder_url(self: &Backend) -> QString;
         #[qinvokable]

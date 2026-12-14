@@ -6,7 +6,7 @@
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 /// The log of this run.
 const LOG: &str = "lootingglass.log";
@@ -42,7 +42,7 @@ fn start_over(dir: &Path) -> io::Result<File> {
 
 impl Write for LogFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if self.written > 0 && self.written + buf.len() as u64 > self.limit {
+        if is_full(self.written, buf.len() as u64, self.limit) {
             self.file = start_over(&self.dir)?;
             self.written = 0;
         }
@@ -56,6 +56,12 @@ impl Write for LogFile {
     }
 }
 
+/// Whether a log `written` bytes long starts over before `incoming` more. One line longer than
+/// the limit still goes into a fresh file, rather than put an empty one aside for it.
+fn is_full(written: u64, incoming: u64, limit: u64) -> bool {
+    written > 0 && written + incoming > limit
+}
+
 static FILE: OnceLock<Mutex<LogFile>> = OnceLock::new();
 
 /// Where the logger writes: stderr, and the log file once `start` has opened it.
@@ -66,7 +72,8 @@ impl Write for Output {
         // A Windows build has no console; the file is the log there.
         let _ = io::stderr().write_all(buf);
         if let Some(file) = FILE.get() {
-            file.lock().unwrap().write_all(buf)?;
+            // A thread that panicked mid-line left at most that line torn; the log goes on.
+            file.lock().unwrap_or_else(PoisonError::into_inner).write_all(buf)?;
         }
         Ok(buf.len())
     }
@@ -74,7 +81,7 @@ impl Write for Output {
     fn flush(&mut self) -> io::Result<()> {
         let _ = io::stderr().flush();
         match FILE.get() {
-            Some(file) => file.lock().unwrap().flush(),
+            Some(file) => file.lock().unwrap_or_else(PoisonError::into_inner).flush(),
             None => Ok(()),
         }
     }
@@ -141,9 +148,22 @@ mod tests {
         assert_eq!(read(&dir, LOG), "a long line\n", "not lost, and no empty file put aside for it");
     }
 
+    #[test]
+    fn a_log_starts_over_past_its_limit() {
+        assert!(!is_full(10, 10, 20), "exactly at the limit");
+        assert!(is_full(10, 11, 20));
+        assert!(!is_full(0, 50, 20), "a fresh log takes even a line longer than the limit");
+    }
+
     #[cfg(unix)]
     #[test]
     fn the_folder_opens_as_a_file_url() {
         assert_eq!(folder_url(Path::new("/home/me/.config/lootingglass")), "file:///home/me/.config/lootingglass/");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_folder_opens_as_a_file_url() {
+        assert_eq!(folder_url(Path::new(r"C:\Users\me\AppData\Roaming\lootingglass")), "file:///C:/Users/me/AppData/Roaming/lootingglass/");
     }
 }
