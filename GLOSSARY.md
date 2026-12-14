@@ -123,6 +123,9 @@ The colours of every window: the desktop's own (System), a built-in one, or the 
 **Theme code**:
 A theme written as one line, such as `lg1:1f1a17,e8833a,3fb5a8`, for sharing.
 
+**Text size**:
+How large the text is in every window: S, M, L or XL, where M is the desktop's own font.
+
 ## Platform
 
 **Desktop**:

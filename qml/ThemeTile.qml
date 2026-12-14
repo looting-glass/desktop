@@ -24,7 +24,7 @@ AbstractButton {
 
     // Scaled with the text, and never narrower than its name: text doesn't shrink as evenly as a
     // width, so at a small size the scaled width alone would cut "Looting Glass" short.
-    implicitWidth: Math.max(TextScale.pixels(84), name.implicitWidth)
+    implicitWidth: Math.max(TextScale.pixels(84), caption.implicitWidth)
     implicitHeight: column.implicitHeight
     hoverEnabled: true
     background: null
@@ -61,7 +61,7 @@ AbstractButton {
             }
         }
         Label {
-            id: name
+            id: caption
             Layout.fillWidth: true
             text: tile.label
             horizontalAlignment: Text.AlignHCenter

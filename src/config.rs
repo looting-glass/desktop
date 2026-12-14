@@ -407,6 +407,7 @@ pub struct AppearanceConfig {
     pub mode: ColorMode,
     /// The Custom theme's colours as a theme code (`lg1:1a1a24,8859a4,8859a4`).
     pub colors: String,
+    /// How large the text is in every window, a step from the desktop's font.
     #[serde(deserialize_with = "known_or_default")]
     pub text_size: TextSize,
 }

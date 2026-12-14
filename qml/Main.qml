@@ -6,11 +6,15 @@ import dev.lootingglass
 import "json.js" as Json
 import "textScale.js" as TextScale
 
-Window {
+// An ApplicationWindow for its font, which every control and tooltip on it inherits: a plain
+// Window has none, so its tooltips stayed at the desktop's size.
+ApplicationWindow {
     id: win
     objectName: "overlay"
     visible: Backend.overlayVisible
     color: "transparent"
+    // The desktop's font at the text size chosen in Settings.
+    font.pointSize: TextScale.points(10)
     // Read from C++ to place the window: its monitor, and on Windows its size and position.
     readonly property string overlayScreen: Backend.overlayScreen
     // The width it's set to, or what the buttons need where that's more: content wider than the
@@ -157,8 +161,6 @@ Window {
         ScrollView {
             id: scroll
             anchors { fill: parent; margins: card.padding }
-            // The desktop's font at the text size chosen in Settings, for every control on the card.
-            font.pointSize: TextScale.points(10)
             contentWidth: availableWidth
 
             ColumnLayout {
