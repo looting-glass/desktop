@@ -3,7 +3,7 @@
 //! `prepare` loads the data and calls `default_search`.
 
 use super::game_data::GameData;
-use super::{CorruptedSearch, Filter, FilterId, ItemFilter, Spec};
+use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
 use crate::item::{Item, Mod, ModKind, Rarity};
 use crate::pseudo;
@@ -54,6 +54,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         } else {
             CorruptedSearch::Any
         },
+        search_rarity: RaritySearch::of(item.rarity),
         class: item.class.clone(),
         item_level: item.item_level,
         filters,

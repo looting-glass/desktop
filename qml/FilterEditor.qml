@@ -31,6 +31,8 @@ ColumnLayout {
     // Each moves on to the next option: corrupted any, no or yes; sellers any and back.
     signal corruptedSearchClicked()
     signal sellersClicked()
+    // A rarity picked from the list, by its name (`RaritySearch` in Rust).
+    signal rarityChosen(string rarity)
     // Folded with no filters to unfold, nothing would show but the gap around it.
     visible: hasSpec && (expanded || hasFilters)
     spacing: 6
@@ -85,12 +87,26 @@ ColumnLayout {
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                cycles: true
+                mark: SearchOption.Mark.Cycle
                 // Any, no or yes: each click moves on to the next.
                 readonly property string searched: editor.hasSpec ? editor.spec.search_corrupted : "any"
                 on: searched !== "any"
                 text: "Corrupted: " + searched
                 onToggled: editor.corruptedSearchClicked()
+            }
+            SearchChoice {
+                objectName: "rarityOption"
+                width: Math.min(implicitWidth, optionFlow.width)
+                accent: editor.palette.highlight
+                bar: editor.appTheme.selectionBar
+                faintText: editor.appTheme.faintText
+                // Items sold by name (currency, gems, divination cards) have no rarity to search.
+                visible: editor.hasSpec && editor.spec.search_rarity != null
+                title: "Rarity"
+                // `RaritySearch`'s names, in its order.
+                choices: ["any", "non-unique", "normal", "magic", "rare", "unique"]
+                current: visible ? editor.spec.search_rarity : "any"
+                onChosen: name => editor.rarityChosen(name)
             }
             SearchOption {
                 objectName: "sellersOption"
@@ -98,7 +114,7 @@ ColumnLayout {
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                cycles: true
+                mark: SearchOption.Mark.Cycle
                 readonly property string status: editor.hasSpec ? editor.spec.status : "any"
                 on: status !== "any"
                 text: "Sellers: " + ListingStatus.label(status)

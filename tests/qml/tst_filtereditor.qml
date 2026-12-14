@@ -14,7 +14,7 @@ Item {
 
     readonly property var sampleSpec: ({
         class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
-        search_corrupted: "any", status: "securable",
+        search_corrupted: "any", search_rarity: "rare", status: "securable",
     })
     // The rows SearchFilters gives for the sample's filters.
     readonly property var sampleRows: [
@@ -57,6 +57,7 @@ Item {
     SignalSpy { id: baseToggled; target: editor; signalName: "baseToggled" }
     SignalSpy { id: corrupted; target: editor; signalName: "corruptedSearchClicked" }
     SignalSpy { id: sellers; target: editor; signalName: "sellersClicked" }
+    SignalSpy { id: rarityChosen; target: editor; signalName: "rarityChosen" }
 
     // A new check's spec (null for none) and filter rows, set as the overlay sets them: the spec
     // with its guard, the rows as the model's reset gives them.
@@ -89,7 +90,7 @@ Item {
             editor.expanded = true
             editor.collapsed = {}
             applyBounds.enabled = false
-            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, sellers]) spy.clear()
+            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, sellers, rarityChosen]) spy.clear()
             waitForRendering(editor)
         }
 
@@ -247,7 +248,7 @@ Item {
         function test_options_too_long_for_the_editor_are_cut_short() {
             root.editorWidth = 150
             show(withSpec(spec => spec.status = "available"), sampleRows)
-            for (const name of ["baseOption", "corruptedOption", "sellersOption"]) {
+            for (const name of ["baseOption", "corruptedOption", "rarityOption", "sellersOption"]) {
                 const option = findChild(editor, name)
                 tryVerify(() => option.mapToItem(editor, option.width, 0).x <= editor.width, 1000, name)
             }
@@ -260,6 +261,30 @@ Item {
             compare(corrupted.count, 1)
             editSpec(spec => spec.search_corrupted = "no")
             compare(option.text, "Corrupted: no")
+        }
+    
+        function test_rarity_lists_the_rarities_and_asks_for_the_one_picked() {
+            const option = findChild(editor, "rarityOption")
+            compare(option.text, "Rarity: rare")
+            verify(option.on, "narrows the search")
+            mouseClick(option)
+            const menu = findChild(option, "choices")
+            tryVerify(() => menu.opened)
+            const items = [...Array(menu.count).keys()].map(i => menu.itemAt(i))
+            compare(items.map(item => item.text), ["any", "non-unique", "normal", "magic", "rare", "unique"])
+            compare(items.filter(item => item.checked).map(item => item.text), ["rare"])
+            mouseClick(items[1])
+            compare(rarityChosen.count, 1)
+            compare(rarityChosen.signalArguments[0][0], "non-unique")
+            tryVerify(() => !menu.visible)
+            editSpec(spec => spec.search_rarity = "any")
+            compare(option.text, "Rarity: any")
+            verify(!option.on, "any narrows nothing")
+        }
+
+        function test_items_sold_by_name_have_no_rarity_to_pick() {
+            show(withSpec(spec => spec.search_rarity = null), sampleRows)
+            verify(!findChild(editor, "rarityOption").visible)
         }
     }
 }

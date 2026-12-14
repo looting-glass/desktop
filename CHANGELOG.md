@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+
+* A price check now searches only items of your item's rarity, so a rare no longer matches uniques and magic items with the same stats. Pick another rarity, or any, from *Rarity* in the overlay's search options.
+
 ## [0.12.2](https://github.com/looting-glass/desktop/compare/v0.12.1...v0.12.2) (2026-12-11)
 
 ### Bug Fixes
