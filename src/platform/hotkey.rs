@@ -5,6 +5,8 @@
 //! such as `,` or `ö` sits in a different place on each, so the caller says where (`layout`:
 //! `VkKeyScanW` on Windows).
 
+use super::qt_keys::split;
+
 pub const MOD_ALT: u32 = 0x1;
 pub const MOD_CONTROL: u32 = 0x2;
 pub const MOD_SHIFT: u32 = 0x4;
@@ -13,20 +15,19 @@ pub const MOD_WIN: u32 = 0x8;
 /// Returns `(modifiers, virtual_key)`, or `None` if the string isn't a valid hotkey. `layout`
 /// gives the virtual key of a character key, or `None` where the keyboard has none.
 pub fn parse(s: &str, layout: &impl Fn(char) -> Option<u32>) -> Option<(u32, u32)> {
-    let mut mods = 0;
-    let mut key = None;
-    for part in s.split('+').map(str::trim) {
-        let p = part.to_ascii_lowercase();
-        match p.as_str() {
-            "ctrl" | "control" => mods |= MOD_CONTROL,
-            "shift" => mods |= MOD_SHIFT,
-            "alt" => mods |= MOD_ALT,
-            "win" | "meta" | "super" => mods |= MOD_WIN,
-            _ if key.is_none() => key = Some(vk(&p, layout)?),
-            _ => return None, // two non-modifier keys
-        }
-    }
-    Some((mods, key?))
+    let (names, key) = split(s);
+    let mods = names.into_iter().try_fold(0, |mods, name| Some(mods | modifier(name)?))?;
+    Some((mods, vk(&key.to_ascii_lowercase(), layout)?))
+}
+
+fn modifier(name: &str) -> Option<u32> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "ctrl" | "control" => MOD_CONTROL,
+        "shift" => MOD_SHIFT,
+        "alt" => MOD_ALT,
+        "win" | "meta" | "super" => MOD_WIN,
+        _ => return None,
+    })
 }
 
 fn vk(k: &str, layout: &impl Fn(char) -> Option<u32>) -> Option<u32> {
@@ -105,6 +106,8 @@ pub(super) mod tests {
     fn character_keys_are_where_the_layout_has_them() {
         assert_eq!(parse("Ctrl+,", &swedish), Some((MOD_CONTROL, 0xBC)));
         assert_eq!(parse("Alt+Ö", &swedish), Some((MOD_ALT, 0xC0)));
+        assert_eq!(parse("Ctrl++", &swedish), Some((MOD_CONTROL, 0xBB)), "the + key");
+        assert_eq!(parse("Ctrl+", &swedish), None, "no key");
         assert_eq!(parse("Ctrl+;", &swedish), None, "no such key on the keyboard");
         assert_eq!(parse("Ctrl+`", &swedish), Some((MOD_CONTROL, 0xC0)), "as saved before keys were recorded");
     }

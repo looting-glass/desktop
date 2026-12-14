@@ -22,6 +22,8 @@ pub fn key_text(combo: i32) -> String {
     let key = combo & !(SHIFT | CTRL | ALT | META | KEYPAD);
     let name = match key {
         0x20 => "Space".to_string(),
+        // A keypad digit is a key of its own, not the 5 above the letters.
+        0x30..=0x39 if combo & KEYPAD != 0 => format!("Num{}", key - 0x30),
         0x21..=0x7e => (key as u8 as char).to_ascii_uppercase().to_string(),
         // Latin-1 letters (0xd7 is ×), whose Qt keys are their upper-case code points:
         // Qt::Key_Odiaeresis is "Ö".
@@ -53,6 +55,18 @@ pub fn key_text(combo: i32) -> String {
     parts.join("+")
 }
 
+/// The modifier names and the key of "Ctrl+Shift+F7"-style text, trimmed: (["Ctrl", "Shift"],
+/// "F7"). The key can be the separator itself: "Ctrl++" is Ctrl and the + key.
+pub fn split(text: &str) -> (Vec<&str>, &str) {
+    let text = text.trim();
+    let (mods, key) = match text.strip_suffix("++") {
+        Some(mods) => (mods, "+"),
+        None => text.rsplit_once('+').unwrap_or(("", text)),
+    };
+    let mods = if mods.trim().is_empty() { Vec::new() } else { mods.split('+').map(str::trim).collect() };
+    (mods, key.trim())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,9 +78,20 @@ mod tests {
         assert_eq!(key_text(META | ALT | 0x31), "Meta+Alt+1");
         assert_eq!(key_text(0x0100_0030), "F1");
         assert_eq!(key_text(CTRL | 0x20), "Ctrl+Space");
-        assert_eq!(key_text(KEYPAD | 0x35), "5");
+        assert_eq!(key_text(KEYPAD | 0x35), "Num5");
+        assert_eq!(key_text(KEYPAD | 0x2b), "+", "the keypad's other keys read like the main ones");
+        assert_eq!(key_text(CTRL | 0x2b), "Ctrl++");
         assert_eq!(key_text(ALT | 0xd6), "Alt+Ö", "a Swedish letter key");
         assert_eq!(key_text(CTRL | 0x2c), "Ctrl+,");
         assert_eq!(key_text(0), "", "none");
+    }
+
+    #[test]
+    fn key_text_splits_into_modifiers_and_key() {
+        assert_eq!(split("Ctrl+Shift+F7"), (vec!["Ctrl", "Shift"], "F7"));
+        assert_eq!(split(" ctrl + d "), (vec!["ctrl"], "d"), "as typed in a config");
+        assert_eq!(split("F12"), (vec![], "F12"));
+        assert_eq!(split("Ctrl++"), (vec!["Ctrl"], "+"), "the + key");
+        assert_eq!(split("Ctrl+"), (vec!["Ctrl"], ""), "no key");
     }
 }

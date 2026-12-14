@@ -14,15 +14,17 @@ use crate::shortcut_list::Shortcut;
 /// (`hotkey::parse`).
 pub fn check(id: &str, key: i32, saved: &ShortcutsConfig, shortcuts: &[Shortcut], layout: &impl Fn(char) -> Option<u32>) -> ShortcutCheck {
     let keys = key_text(key);
-    let (conflict, refused) = match hotkey::parse(&keys, layout) {
-        _ if key == 0 => (String::new(), String::new()),
-        Some(combo) => {
-            let holders: Vec<&str> = holders(combo, id, saved, shortcuts, layout).map(|s| s.description.as_str()).collect();
-            (holders.join(", "), String::new())
+    let mut check = ShortcutCheck { id: id.into(), key, ..Default::default() };
+    if key != 0 {
+        match hotkey::parse(&keys, layout) {
+            Some(combo) => {
+                let holders: Vec<&str> = holders(combo, id, saved, shortcuts, layout).map(|s| s.description.as_str()).collect();
+                check.conflict = holders.join(", ");
+            }
+            None => check.refused = format!("Windows has no hotkey for {keys}, so it can't be a shortcut."),
         }
-        None => (String::new(), format!("Windows has no hotkey for {keys}, so it can't be a shortcut.")),
-    };
-    ShortcutCheck { id: id.into(), key, keys, conflict, refused }
+    }
+    ShortcutCheck { keys, ..check }
 }
 
 /// Give each shortcut in `recorded` (by id) its keys (Qt's, 0 for none) in `saved`, taking them
@@ -65,6 +67,7 @@ mod tests {
     const SHIFT: i32 = 0x0200_0000;
     const CTRL: i32 = 0x0400_0000;
     const ALT: i32 = 0x0800_0000;
+    const KEYPAD: i32 = 0x2000_0000;
     const KEY_L: i32 = 0x4c;
     const KEY_D: i32 = 0x44;
     const KEY_F7: i32 = 0x0100_0036;
@@ -85,6 +88,14 @@ mod tests {
             (0x0100_0006, "Ins", (0, 0x2D)),
             (CTRL | 0x2c, "Ctrl+,", (hotkey::MOD_CONTROL, 0xBC)),
             (ALT | 0xd6, "Alt+Ö", (hotkey::MOD_ALT, 0xC0)),
+            (CTRL | 0x2b, "Ctrl++", (hotkey::MOD_CONTROL, 0xBB)),
+            (KEYPAD | 0x35, "Num5", (0, 0x65)),
+            (0x0100_0047, "F24", (0, 0x87)),
+            (SHIFT | 0x0100_0007, "Shift+Del", (hotkey::MOD_SHIFT, 0x2E)),
+            (ALT | 0x0100_0012, "Alt+Left", (hotkey::MOD_ALT, 0x25)),
+            (0x0100_0010, "Home", (0, 0x24)),
+            (0x0100_0001, "Tab", (0, 0x09)),
+            (0x0100_0008, "Pause", (0, 0x13)),
         ];
         for (key, text, combo) in cases {
             let mut saved = ShortcutsConfig::default();
@@ -99,6 +110,10 @@ mod tests {
         let c = check("hideout", CTRL | 0x3b, &ShortcutsConfig::default());
         assert_eq!(c.keys, "Ctrl+;");
         assert_eq!(c.refused, "Windows has no hotkey for Ctrl+;, so it can't be a shortcut.", "no ; key on the layout");
+        assert_eq!(
+            check("hideout", 0x0100_0048, &ShortcutsConfig::default()).refused,
+            "Windows has no hotkey for F25, so it can't be a shortcut."
+        );
         assert_eq!(check("hideout", 0, &ShortcutsConfig::default()).refused, "", "clearing is always fine");
     }
 
