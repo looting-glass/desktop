@@ -8,9 +8,9 @@ import "textScale.js" as TextScale
 
 // The item pane: one listing's item beside the overlay's listings. Which listing it is, then the
 // item's art beside its name, base, rarity, requirements and states on a band in its rarity's
-// colour, then its properties as tiles, its sockets, then its mods under a heading per kind (rune, implicit,
-// explicit, crafted, …), each affix with its tier ("P6": a tier 6 prefix) and what that tier
-// rolls. Hide and Esc close it with hideClicked; the overlay decides what that does.
+// colour, then its properties as tiles, its sockets, then its mods under a heading per kind
+// (rune, implicit, explicit, crafted, …), each affix with its tier ("P6": a tier 6 prefix) and
+// what that tier rolls. Hide and Esc close it with hideClicked; the overlay decides what that does.
 ScrollView {
     id: pane
     // The window's AppTheme, for the faded, signal and selection colours.
@@ -36,6 +36,9 @@ ScrollView {
     // Properties with a value get a tile; the rest ("Grants Herald of Ice skill") read as lines.
     readonly property var properties: item?.properties ?? []
     readonly property var tiles: properties.filter(p => p.value !== "")
+    // The sockets, as `Sockets` (src/trade/listed_item/sockets.rs) writes them: their kind,
+    // "linked" (PoE 1), "augment" (PoE 2) or "none", and what that kind has.
+    readonly property var sockets: item?.sockets ?? ({ kind: "none" })
 
     visible: item !== null
     contentWidth: availableWidth
@@ -157,7 +160,10 @@ ScrollView {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 10 }
                 spacing: 12
                 ItemIcon {
-                    visible: (pane.item?.icon ?? "") !== ""
+                    id: art
+                    objectName: "itemArt"
+                    // Art that doesn't load leaves the name the band's room rather than a gap.
+                    visible: art.url !== "" && art.status !== Image.Error
                     url: pane.item?.icon ?? ""
                     size: TextScale.pixels(84)
                     Layout.alignment: Qt.AlignVCenter
@@ -240,15 +246,22 @@ ScrollView {
             }
         }
 
+        // The sockets as the item's game has them.
         Heading {
-            visible: sockets.visible
+            visible: pane.sockets.kind !== "none"
             title: "Sockets"
             detail: pane.item?.sockets_summary ?? ""
         }
-        PaneSockets {
-            id: sockets
+        LinkedSockets {
+            visible: pane.sockets.kind === "linked"
             appTheme: pane.appTheme
-            sockets: pane.item?.sockets ?? null
+            columns: pane.sockets.columns ?? 0
+            sockets: pane.sockets.sockets ?? []
+        }
+        AugmentSockets {
+            visible: pane.sockets.kind === "augment"
+            appTheme: pane.appTheme
+            slots: pane.sockets.slots ?? []
             Layout.fillWidth: true
         }
 

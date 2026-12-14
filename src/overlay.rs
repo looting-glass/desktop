@@ -73,10 +73,10 @@ pub fn change(b: Pin<&mut Backend>, apply: impl FnOnce(&mut OverlayView) + Send 
 }
 
 /// Edit the spec the overlay shows, if it shows one.
-pub fn edit(b: Pin<&mut Backend>, edit: impl FnOnce(&mut EditedSpec) + Send + 'static) {
+pub fn edit(b: Pin<&mut Backend>, apply: impl FnOnce(&mut EditedSpec) + Send + 'static) {
     change(b, |view| {
         if let Some(spec) = &mut view.spec {
-            edit(spec);
+            apply(spec);
         }
     });
 }

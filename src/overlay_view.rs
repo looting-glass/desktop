@@ -155,7 +155,7 @@ impl OverlayView {
     }
 
     /// The listing open in the pane, if one is.
-    pub fn opened_listing(&self) -> Option<&Listing> {
+    fn opened_listing(&self) -> Option<&Listing> {
         self.listings.get(self.open_listing?)
     }
 

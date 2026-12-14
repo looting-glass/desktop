@@ -155,44 +155,41 @@ fn text(v: &Value) -> String {
 /// A property: "Quality" and "+20%", a template with its values filled in (`displayMode` 3), or
 /// the name alone where it has no values ("Boots").
 fn property(p: &Value) -> Option<Property> {
+    // Each value is [text, display type]; display type 1 is a value the item's mods raised.
+    let augmented = array(&p["values"]).any(|v| v[1].as_u64() == Some(1));
+    let (name, values) = name_and_values(p)?;
+    Some(Property { name, value: values.join(", "), augmented })
+}
+
+/// A requirement: "Level 51" (`displayMode` 0), "48 Str" (1), or the name alone where it has no
+/// values.
+fn requirement(r: &Value) -> Option<String> {
+    let (name, values) = name_and_values(r)?;
+    Some(match r["displayMode"].as_u64() {
+        _ if values.is_empty() => name,
+        Some(1) => format!("{} {name}", values.join(", ")),
+        _ => format!("{name} {}", values.join(", ")),
+    })
+}
+
+/// A property's or requirement's name and its values as text, without their display types; none
+/// without a name. A template's values (`displayMode` 3) are filled into its name, leaving none
+/// apart: "Grants {0} skill" with "Herald of Ice".
+fn name_and_values(p: &Value) -> Option<(String, Vec<String>)> {
     let name = text(&p["name"]);
     if name.is_empty() {
         return None;
     }
-    let texts = values(p);
-    // Each value is [text, display type]; display type 1 is a value the item's mods raised.
-    let augmented = array(&p["values"]).any(|v| v[1].as_u64() == Some(1));
+    let values: Vec<String> = array(&p["values"]).map(|v| text(&v[0])).collect();
     Some(match p["displayMode"].as_u64() {
-        Some(3) => Property { name: filled(name, &texts), value: String::new(), augmented },
-        _ => Property { name, value: texts.join(", "), augmented },
+        Some(3) => (filled(name, &values), Vec::new()),
+        _ => (name, values),
     })
-}
-
-/// A property's or requirement's values as text, without their display types.
-fn values(p: &Value) -> Vec<String> {
-    array(&p["values"]).map(|v| text(&v[0])).collect()
 }
 
 /// `template` with `values` in place of {0}, {1}, …
 fn filled(template: String, values: &[String]) -> String {
     values.iter().enumerate().fold(template, |line, (i, value)| line.replace(&format!("{{{i}}}"), value))
-}
-
-/// A requirement: "Level 51" (`displayMode` 0) or "48 Str" (1).
-fn requirement(r: &Value) -> Option<String> {
-    let name = text(&r["name"]);
-    let texts = values(r);
-    if name.is_empty() {
-        return None;
-    }
-    if texts.is_empty() {
-        return Some(name);
-    }
-    Some(match r["displayMode"].as_u64() {
-        Some(1) => format!("{} {name}", texts.join(", ")),
-        Some(3) => filled(name, &texts),
-        _ => format!("{name} {}", texts.join(", ")),
-    })
 }
 
 /// The item's mods by kind, in the tooltip's order (`ModKind::ALL`): each under the kind its

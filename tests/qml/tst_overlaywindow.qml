@@ -236,17 +236,20 @@ Item {
         function test_clicking_a_listing_asks_for_its_item() {
             Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
             showResult()
-            const walk = item => {
-                if (item.open !== undefined && item.clicked !== undefined) return item
-                for (const child of item.children) {
-                    const row = walk(child)
-                    if (row) return row
-                }
-                return null
-            }
             Backend.listingClicks = []
-            mouseClick(walk(overlay.contentItem))
+            mouseClick(findChild(overlay.contentItem, "listingRow"))
             compare(Backend.listingClicks, [0])
+        }
+
+        function test_space_on_a_listing_opens_it_rather_than_hiding_the_overlay() {
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
+            showResult()
+            verify(!Backend.pinned, "unpinned, where Space hides the overlay")
+            Backend.listingClicks = []
+            findChild(overlay.contentItem, "listingRow").forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            compare(Backend.listingClicks, [0])
+            verify(Backend.overlayVisible, "still shown")
         }
 
         function test_the_filters_fold_while_a_listing_is_open() {

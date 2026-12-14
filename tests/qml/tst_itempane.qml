@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../qml"
+import "children.js" as Children
 
 // The item pane on its own, on a model with the Rust PaneMods model's roles: it shows the listed
 // item as the tooltip lays it out, and Hide and Esc ask to close it.
@@ -12,7 +13,7 @@ Item {
 
     ListModel { id: mods }
 
-    ListingDetails {
+    ItemPane {
         id: pane
         width: parent.width
         height: parent.height
@@ -24,7 +25,7 @@ Item {
     SignalSpy { id: hidden; target: pane; signalName: "hideClicked" }
 
     TestCase {
-        name: "ListingDetails"
+        name: "ItemPane"
         when: windowShown
 
         // An `ItemPane` (src/item_pane.rs) as the overlay parses it.
@@ -89,25 +90,43 @@ Item {
             verify(!texts.includes("Mirrored") && !texts.includes("Unidentified"))
         }
 
+        function test_the_sockets_show_as_their_game_has_them() {
+            open()
+            verify(Children.named(pane.contentItem, "augment").length > 0, "PoE 2's augment sockets")
+            compare(Children.named(pane.contentItem, "socket").length, 0, "no PoE 1 sockets")
+            pane.item = Object.assign({}, boots, { sockets_summary: "1 socket",
+                                                   sockets: { kind: "linked", columns: 2, sockets: [{ colour: "R", row: 0, column: 0, link: null }] } })
+            compare(Children.named(pane.contentItem, "socket").length, 1, "PoE 1's linked sockets")
+            compare(Children.named(pane.contentItem, "augment").length, 0)
+            pane.item = Object.assign({}, boots, { sockets_summary: "", sockets: { kind: "none" } })
+            compare(Children.named(pane.contentItem, "socket").length + Children.named(pane.contentItem, "augment").length, 0)
+            verify(!labelTexts(pane.contentItem).includes("Sockets"), "no heading without sockets")
+        }
+
         function test_the_top_tier_stands_out() {
             open()
-            const tags = findAllNamed(pane.contentItem, "tierTag")
+            const tags = Children.named(pane.contentItem, "tierTag")
             compare(tags.map(tag => tag.text), ["", "P7", "S1"])
             verify(!tags[0].background.visible, "no tag without a tier")
             compare(tags[1].color, theme.secondaryText)
             compare(tags[2].color, pane.palette.highlight)
         }
 
-        function findAllNamed(item, name) {
-            let found = item.objectName === name ? [item] : []
-            for (const child of item.children)
-                found = found.concat(findAllNamed(child, name))
-            return found
+        function test_the_items_art_shows_once_loaded_and_leaves_no_gap_when_it_fails() {
+            open()
+            const art = findChild(pane.contentItem, "itemArt")
+            verify(!art.visible, "no art in the reply")
+            pane.item = Object.assign({}, boots, { icon: Qt.resolvedUrl("item-icon.png") })
+            tryCompare(art, "status", Image.Ready, 1000)
+            verify(art.visible)
+            pane.item = Object.assign({}, boots, { icon: Qt.resolvedUrl("no-such-icon.png") })
+            tryCompare(art, "status", Image.Error, 1000)
+            verify(!art.visible, "the name takes its place")
         }
 
         function test_hide_asks_to_close_the_pane() {
             open()
-            mouseClick(findAllNamed(pane.contentItem, "hideButton")[0])
+            mouseClick(findChild(pane.contentItem, "hideButton"))
             compare(hidden.count, 1)
         }
 

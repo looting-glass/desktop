@@ -178,9 +178,15 @@ ApplicationWindow {
         y: win.cardRect.y
         width: win.cardRect.width
         height: win.cardRect.height
+        // Between the title bar and the content below it, and with the pane open, on each side of
+        // the line under the title bar.
+        readonly property int headerGap: 6
+        readonly property int headerBottom: header.y + header.height
+        // The line under the title bar, while the pane is open.
+        readonly property int headerRuleY: headerBottom + headerGap
         // Where the overlay's content and the pane start, below the title bar and, with the pane
         // open, the line under it.
-        readonly property int bodyTop: header.y + header.height + (pane.visible ? 13 : 6)
+        readonly property int bodyTop: pane.visible ? headerRuleY + 1 + headerGap : headerBottom + headerGap
         implicitHeight: bodyTop + Math.max(col.implicitHeight, pane.visible ? pane.contentHeight : 0) + padding
         radius: 8
         color: pal.window
@@ -211,7 +217,7 @@ ApplicationWindow {
         }
         Rectangle {
             visible: pane.visible
-            y: card.bodyTop - 7
+            y: card.headerRuleY
             width: parent.width
             height: 1
             color: pal.mid
@@ -340,7 +346,7 @@ ApplicationWindow {
             }
         }
         // After the overlay's own part, so Tab reaches the pane's Hide last.
-        ListingDetails {
+        ItemPane {
             id: pane
             appTheme: theme
             item: win.itemPane
@@ -356,7 +362,8 @@ ApplicationWindow {
             visible: pane.visible
             x: win.overlayWidth - 1
             width: 1
-            y: card.bodyTop - 6
+            // From under the line under the title bar.
+            y: card.headerRuleY + 1
             height: parent.height - y
             color: pal.mid
         }

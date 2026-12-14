@@ -1,3 +1,5 @@
+// Bound: the rows read the table's id.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
@@ -55,6 +57,7 @@ ColumnLayout {
         model: table.listings
         delegate: AbstractButton {
             id: listingRow
+            objectName: "listingRow"
             required property int index
             required property string price
             required property int ilvl
@@ -71,7 +74,9 @@ ColumnLayout {
             rightPadding: 4
             Accessible.name: [price, age !== "" ? "listed " + age + " ago" : ""].filter(part => part).join(", ")
             onClicked: table.listingClicked(index)
-            // Enter opens it as a click does; Space already does.
+            // Enter opens it as a click does; Space already does, once the row claims it from the
+            // overlay's Space shortcut, which would hide the overlay instead.
+            Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Space
             Keys.onReturnPressed: table.listingClicked(index)
             Keys.onEnterPressed: table.listingClicked(index)
             // The window's one shared tooltip, rather than one per row.
