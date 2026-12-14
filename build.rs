@@ -86,6 +86,7 @@ fn main() {
         "qml/icons/arrow-up.svg",
         "qml/icons/check.svg",
         "qml/icons/chevron-down.svg",
+        "qml/icons/chevron-left.svg",
         "qml/icons/chevron-right.svg",
         "qml/icons/clear.svg",
         "qml/icons/close.svg",

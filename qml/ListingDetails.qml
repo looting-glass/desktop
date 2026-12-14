@@ -126,10 +126,10 @@ ScrollView {
             Button {
                 objectName: "hideButton"
                 text: "Hide"
-                // A cross, as a closing panel has: a chevron either way reads as a direction, and the
-                // rows' chevrons already mean "open".
-                icon.name: pane.appTheme.desktopIcons ? "dialog-close" : ""
-                icon.source: pane.appTheme.iconSource("qml/icons/close.svg")
+                // Back toward the listings beside it, as a back button points; the rows' chevrons
+                // point the other way, to open.
+                icon.name: pane.appTheme.desktopIcons ? "go-previous" : ""
+                icon.source: pane.appTheme.iconSource("qml/icons/chevron-left.svg")
                 icon.color: pane.appTheme.iconTint
                 onClicked: pane.hideClicked()
             }
