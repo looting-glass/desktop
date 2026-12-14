@@ -8,10 +8,13 @@ import "textScale.js" as TextScale
 ApplicationWindow {
     required property size sizeAtTen
     required property size minimumSizeAtTen
+    // The width the content needs, where that's more than `minimumSizeAtTen` scaled: a page that
+    // the style draws wider (Breeze's buttons) than the layouts were drawn for.
+    property real contentMinimumWidth: 0
 
     font.pointSize: TextScale.points(10)
-    width: TextScale.pixels(sizeAtTen.width)
+    width: Math.max(TextScale.pixels(sizeAtTen.width), minimumWidth)
     height: TextScale.pixels(sizeAtTen.height)
-    minimumWidth: TextScale.pixels(minimumSizeAtTen.width)
+    minimumWidth: Math.max(TextScale.pixels(minimumSizeAtTen.width), Math.ceil(contentMinimumWidth))
     minimumHeight: TextScale.pixels(minimumSizeAtTen.height)
 }

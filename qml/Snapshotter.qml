@@ -40,8 +40,7 @@ Item {
             window: settingsWindow.window(), item: settingsWindow.window().content, file: file,
             prepare: () => {
                 const w = settingsWindow.window()
-                // Sizes at the 10-point font, scaled like the window's own.
-                w.width = TextScale.pixels(w.sizeAtTen.width)
+                // Its own width, which fits the widest page; a height given at the 10-point font.
                 w.height = TextScale.pixels(height || 440)
                 // Showing loads the config, which the appearance preview goes back to.
                 w.show()

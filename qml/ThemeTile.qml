@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "colors.js" as Colors
+import "textScale.js" as TextScale
 
 // A theme to pick on Settings → Appearance: a tiny window in its colours (the selection bar and
 // accent on its background) above its name. Without colours of its own it shows the desktop's
@@ -21,7 +22,9 @@ AbstractButton {
     readonly property color bar: swatches ? swatches.selectionBar : desktop.highlight
     readonly property color ink: palette.windowText
 
-    implicitWidth: 84
+    // Scaled with the text, and never narrower than its name: text doesn't shrink as evenly as a
+    // width, so at a small size the scaled width alone would cut "Looting Glass" short.
+    implicitWidth: Math.max(TextScale.pixels(84), name.implicitWidth)
     implicitHeight: column.implicitHeight
     hoverEnabled: true
     background: null
@@ -58,6 +61,7 @@ AbstractButton {
             }
         }
         Label {
+            id: name
             Layout.fillWidth: true
             text: tile.label
             horizontalAlignment: Text.AlignHCenter

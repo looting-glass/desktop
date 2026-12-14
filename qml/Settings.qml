@@ -12,6 +12,9 @@ AppWindow {
     title: "Looting Glass Settings"
     sizeAtTen: Qt.size(760, 500)
     minimumSizeAtTen: Qt.size(620, 420)
+    // What the sidebar and the widest page need at the least. Not their implicit width, which
+    // counts a wrapping label as one long line.
+    contentMinimumWidth: sidebarAndPages.Layout.minimumWidth
     visible: false
 
     property var cfg: ({})
@@ -172,6 +175,7 @@ AppWindow {
             spacing: 0
 
             RowLayout {
+                id: sidebarAndPages
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
@@ -231,6 +235,8 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.margins: 8
+                    // Room between the widest page and the window's edge.
+                    Layout.rightMargin: 16
                     currentIndex: {
                         const shown = win.listedPages[nav.currentIndex]
                         for (let i = 0; i < children.length; i++)

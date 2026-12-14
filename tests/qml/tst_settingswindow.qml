@@ -1,8 +1,10 @@
 import QtQuick
+import QtQuick.Layouts
 import QtTest
 import dev.lootingglass
 import "../../qml"
 import "warnings.js" as Warnings
+import "../../qml/textScale.js" as TextScale
 
 // Settings as a whole window, on the stand-ins of the Rust objects: it opens and shows each page
 // without warnings, and Save writes the config back, the chat commands being edited with it.
@@ -94,6 +96,27 @@ Item {
             mouseClick(findChild(settings.contentItem, "textSize-large"))
             verify(settings.save())
             compare(JSON.parse(Backend.savedConfigs[0]).appearance.text_size, "large")
+        }
+
+        // Each page's right edge at the narrowest it can be, with room to spare, is inside the
+        // window: no page runs under its edge, whatever the style's button widths or the text size.
+        function test_every_page_fits_the_window_data() {
+            return [{ tag: "at M", scale: 1 }, { tag: "at XL", scale: 1.3 }]
+        }
+        function test_every_page_fits_the_window(data) {
+            Backend.textScale = data.scale
+            for (const page of settings.listedPages) {
+                settings.showPage(page.title)
+                waitForRendering(settings.contentItem)
+                const right = page.mapToItem(settings.contentItem, page.Layout.minimumWidth, 0).x
+                verify(right + 16 <= settings.width, page.title + ": ends at " + right + " in a window " + settings.width + " wide")
+            }
+        }
+
+        // Its pages fit the size it was drawn at, so it opens at that size rather than as wide as a
+        // wrapping label's one long line.
+        function test_opens_at_the_size_it_was_drawn_at() {
+            compare(settings.width, TextScale.pixels(760))
         }
 
         function test_text_follows_the_size_chosen() {
