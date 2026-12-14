@@ -136,12 +136,10 @@ pub mod qobject {
         /// Hide or Esc in the item pane: it closes.
         #[qinvokable]
         fn close_listing(self: Pin<&mut Backend>);
-        /// Whether a pane `pane` pixels wide opens on the left of the overlay, and where the two
-        /// start together on the monitor (`placement`).
+        /// Where the overlay starts on the monitor with a pane `pane` pixels wide open on its
+        /// right (`placement`).
         #[qinvokable]
-        fn pane_on_left(self: &Backend, x: i32, width: i32, pane: i32, screen: &QSizeF) -> bool;
-        #[qinvokable]
-        fn with_pane_left_edge(self: &Backend, x: i32, width: i32, pane: i32, on_left: bool, screen: &QSizeF) -> i32;
+        fn with_pane_left_edge(self: &Backend, x: i32, width: i32, pane: i32, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
@@ -632,12 +630,8 @@ impl qobject::Backend {
         overlay::change(self, OverlayView::close_listing);
     }
 
-    fn pane_on_left(&self, x: i32, width: i32, pane: i32, screen: &QSizeF) -> bool {
-        placement::pane_on_left(x, width, pane, to_screen(screen))
-    }
-
-    fn with_pane_left_edge(&self, x: i32, width: i32, pane: i32, on_left: bool, screen: &QSizeF) -> i32 {
-        placement::with_pane_left_edge(x, width, pane, on_left, to_screen(screen))
+    fn with_pane_left_edge(&self, x: i32, width: i32, pane: i32, screen: &QSizeF) -> i32 {
+        placement::with_pane_left_edge(x, width, pane, to_screen(screen))
     }
 
     fn measure_mark(&self, mark: &QString) {

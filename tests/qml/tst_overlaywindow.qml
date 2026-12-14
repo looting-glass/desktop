@@ -201,7 +201,7 @@ Item {
         // The pane's JSON for the first listing, as `ItemPane` gives it.
         readonly property string itemPane: JSON.stringify({
             listing: "Listing 1 of 1 · 1 chaos · 2h ago", name: "Havoc Stride", type_line: "Slink Boots", rarity: "Rare",
-            item_level: 75, influences: [], properties: [], requirements: "", sockets: "",
+            item_level: 75, influences: [], properties: [], requirements: "", sockets: { kind: "none" }, sockets_summary: "",
             corrupted: false, mirrored: false, unidentified: false,
         })
 
@@ -214,10 +214,23 @@ Item {
             Backend.openListing = 0
             compare(overlay.placedRect.width, before.width + overlay.paneWidth)
             compare(overlay.placedRect.y, before.y)
-            // The overlay's own part stays where it was, the pane on whichever side has room.
-            compare(overlay.placedRect.x, before.x - (overlay.paneOnLeft ? overlay.paneWidth : 0))
+            // The pane opens on the right; the overlay moves left only as far as the monitor needs.
+            compare(overlay.placedRect.x, Math.min(before.x, overlay.monitorSize.width - before.width - overlay.paneWidth))
             Backend.itemPane = ""
             compare(overlay.placedRect, before, "closed again")
+        }
+
+        function test_the_title_bar_drags_from_where_the_pane_pushed_the_overlay() {
+            showResult()
+            // Against the right edge, where the pane only fits with the overlay moved left.
+            Backend.side = 0
+            Backend.marginSide = 0
+            Backend.itemPane = itemPane
+            verify(overlay.placedRect.x < overlay.cardX, "moved left for the pane")
+            const header = findChild(overlay.contentItem, "overlayHeader")
+            compare(header.corner, Qt.point(overlay.placedRect.x, overlay.placedRect.y))
+            Backend.itemPane = ""
+            Backend.marginSide = 24
         }
 
         function test_clicking_a_listing_asks_for_its_item() {
@@ -234,6 +247,20 @@ Item {
             Backend.listingClicks = []
             mouseClick(walk(overlay.contentItem))
             compare(Backend.listingClicks, [0])
+        }
+
+        function test_the_filters_fold_while_a_listing_is_open() {
+            showResult()
+            const editor = findChild(overlay.contentItem, "filterEditor")
+            verify(editor.expanded)
+            Backend.itemPane = itemPane
+            verify(!editor.expanded, "folded beside the pane")
+            Backend.itemPane = ""
+            verify(editor.expanded, "unfolded again")
+            editor.expanded = false
+            Backend.itemPane = itemPane
+            Backend.itemPane = ""
+            verify(!editor.expanded, "folded before, so folded after")
         }
 
         function test_esc_is_the_panes_while_it_shows() {

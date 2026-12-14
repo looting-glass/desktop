@@ -66,6 +66,19 @@ The pane that opens beside the overlay's listings when the player clicks one, sh
 item.
 _Avoid_: details window, popup
 
+**Tier**:
+How good an affix rolled, as the trade site writes it: P for a prefix, S for a suffix, and a rank
+where 1 is the best ("P6", "S1"). Each tier rolls in its own range.
+_Avoid_: grade, level
+
+**Linked sockets**:
+PoE 1's sockets, each with a colour, in groups whose gems support each other; a "6-link" has all
+six in one group.
+
+**Augment socket**:
+A PoE 2 socket, without colour or links, that holds a rune, soul core or talisman, or is empty.
+_Avoid_: rune socket (it holds more than runes)
+
 **Stale listing**:
 A listing older than a week, from a search that takes sellers who trade in person: shown dimmed,
 and left out of the suggested price, since it most likely won't sell. An instant-buyout search

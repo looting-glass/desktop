@@ -11,6 +11,9 @@ pub enum PaneModRole {
     Text,
     Kind,
     FirstOfKind,
+    Tier,
+    TopTier,
+    Range,
 }
 
 // The names of the `required property`s the pane's mod delegate binds to.
@@ -18,6 +21,9 @@ named_enum!(PaneModRole, "pane mod role", {
     Text => "text",
     Kind => "kind",
     FirstOfKind => "firstOfKind",
+    Tier => "tier",
+    TopTier => "topTier",
+    Range => "range",
 });
 
 impl PaneModRole {
@@ -28,6 +34,9 @@ impl PaneModRole {
             PaneModRole::Text => RoleValue::Text(&line.text),
             PaneModRole::Kind => RoleValue::Text(line.kind.name()),
             PaneModRole::FirstOfKind => RoleValue::Flag(line.first_of_kind),
+            PaneModRole::Tier => RoleValue::Text(&line.tier),
+            PaneModRole::TopTier => RoleValue::Flag(line.top_tier),
+            PaneModRole::Range => RoleValue::Text(&line.range),
         }
     }
 }
@@ -39,10 +48,24 @@ mod tests {
 
     #[test]
     fn each_role_reads_its_own_field() {
-        let line = PaneMod { kind: ModKind::Fractured, first_of_kind: true, text: "15% increased Movement Speed".into() };
+        let line = PaneMod {
+            kind: ModKind::Fractured,
+            first_of_kind: true,
+            text: "15% increased Movement Speed".into(),
+            tier: "P5".into(),
+            top_tier: false,
+            range: "15".into(),
+        };
         assert_eq!(
             PaneModRole::ALL.map(|role| role.value(&line)),
-            [RoleValue::Text("15% increased Movement Speed"), RoleValue::Text("fractured"), RoleValue::Flag(true)]
+            [
+                RoleValue::Text("15% increased Movement Speed"),
+                RoleValue::Text("fractured"),
+                RoleValue::Flag(true),
+                RoleValue::Text("P5"),
+                RoleValue::Flag(false),
+                RoleValue::Text("15"),
+            ]
         );
     }
 }

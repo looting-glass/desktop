@@ -17,6 +17,7 @@ fn main() {
         "qml/ResultActions.qml",
         "qml/ListingsTable.qml",
         "qml/ListingDetails.qml",
+        "qml/PaneSockets.qml",
         "qml/OverlayFooter.qml",
         "qml/AppWindow.qml",
         "qml/Settings.qml",

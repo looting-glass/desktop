@@ -12,7 +12,7 @@ use game_data::GameData;
 pub use filter_id::{FilterId, ItemFilter};
 #[cfg(test)]
 pub use listed_item::parse as parse_listed_item;
-pub use listed_item::{ListedItem, Property};
+pub use listed_item::{ListedItem, Property, Sockets, Tier};
 pub use rarity_search::RaritySearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};
@@ -205,9 +205,9 @@ pub async fn base_types(game: Game, ua: &str) -> Result<&'static [String]> {
     Ok(data(game, ua).await.context("Failed to load trade data")?.bases())
 }
 
-/// A listing from a fetch reply's `result` array, as of `now`. Not yet marked stale: that's decided
-/// with the suggested price (`suggest`).
-fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
+/// A listing from a fetch reply's `result` array for a search in `game`, as of `now`. Not yet
+/// marked stale: that's decided with the suggested price (`suggest`).
+fn listing(r: &Value, game: Game, now: DateTime<Utc>) -> Listing {
     let l = &r["listing"];
     let (amount, currency) = (l["price"]["amount"].as_f64(), l["price"]["currency"].as_str());
     let price = match (amount, currency) {
@@ -223,7 +223,7 @@ fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
         price,
         seller: l["account"]["name"].as_str().unwrap_or_default().to_string(),
         age: listed.map(|t| age(t, now)).unwrap_or_default(),
-        item: listed_item::parse(&r["item"]),
+        item: listed_item::parse(&r["item"], game),
         stale: false,
         asking,
     }
@@ -364,7 +364,7 @@ pub async fn search(spec: &Spec, cfg: &Config) -> Result<PriceResult> {
             url.push_str("&realm=poe2");
         }
         let fetched = send(http::get(url, &ua)).await?;
-        listings.extend(fetched["result"].as_array().into_iter().flatten().map(|r| listing(r, now)));
+        listings.extend(fetched["result"].as_array().into_iter().flatten().map(|r| listing(r, game, now)));
     }
     Ok(PriceResult { total, listings, url: game.web_search(&spec.league, &id) })
 }
@@ -791,10 +791,11 @@ pub(crate) mod tests {
     fn each_listing_keeps_the_item_its_fetch_returned() {
         let poe1 = block(search(&spec_for(include_str!("../../dev/boots.txt"), Game::Poe1), &cfg(Game::Poe1))).unwrap();
         assert_eq!(poe1.listings[0].item.name, "Maelström Road", "the mock's recorded PoE 1 boots");
-        assert_eq!(poe1.listings[0].item.sockets, "W-W-W-W");
+        assert_eq!(poe1.listings[0].item.sockets.summary(), "4 sockets · 4-link", "PoE 1's linked sockets");
         let poe2 = block(search(&spec_for(include_str!("../../dev/boots-poe2.txt"), Game::Poe2), &cfg(Game::Poe2))).unwrap();
         assert_eq!(poe2.listings[0].item.name, "Foe Trail", "fetched with realm=poe2");
         assert_eq!(poe2.listings[0].item.mod_groups[0].kind, crate::item::ModKind::Rune);
+        assert_eq!(poe2.listings[0].item.sockets.summary(), "1 of 1 filled", "PoE 2's augment sockets");
     }
 
     #[test]
@@ -829,7 +830,7 @@ pub(crate) mod tests {
                          "indexed": "2026-12-05T09:00:00Z" },
             "item": { "ilvl": 81, "corrupted": false },
         });
-        let l = listing(&r, now);
+        let l = listing(&r, Game::Poe1, now);
         assert_eq!((l.price.as_str(), l.age.as_str(), l.item.item_level), ("4 exalted", "3h", Some(81)));
         let listed = DateTime::parse_from_rfc3339("2026-12-05T09:00:00Z").unwrap().to_utc();
         assert_eq!(l.asking, Some(Asking { amount: 4.0, currency: "exalted".into(), listed }));
@@ -839,8 +840,11 @@ pub(crate) mod tests {
     fn listings_over_a_week_old_are_marked_stale_where_sellers_can_be_in_person() {
         let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
         let at = |listed: &str| json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": listed } });
-        let mut listings =
-            vec![listing(&at("2026-11-20T12:00:00Z"), now), listing(&at("2026-12-04T12:00:00Z"), now), listing(&json!({}), now)];
+        let mut listings = vec![
+            listing(&at("2026-11-20T12:00:00Z"), Game::Poe1, now),
+            listing(&at("2026-12-04T12:00:00Z"), Game::Poe1, now),
+            listing(&json!({}), Game::Poe1, now),
+        ];
         mark_stale(&mut listings, ListingStatus::Available, now);
         let stale: Vec<bool> = listings.iter().map(|l| l.stale).collect();
         assert_eq!(stale, [true, false, false], "15 days, 1 day, no listed time");
@@ -852,7 +856,7 @@ pub(crate) mod tests {
         let now = DateTime::parse_from_rfc3339("2026-12-05T12:00:00Z").unwrap().to_utc();
         let hours_ago = |hours: i64| {
             let indexed = (now - chrono::TimeDelta::hours(hours)).to_rfc3339();
-            listing(&json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": indexed } }), now)
+            listing(&json!({ "listing": { "price": { "amount": 1.0, "currency": "chaos" }, "indexed": indexed } }), Game::Poe1, now)
         };
         let mut listings: Vec<Listing> = [12, 516, 490, 480, 206, 526, 540, 499, 523, 528].map(hours_ago).to_vec();
         mark_stale(&mut listings, ListingStatus::Securable, now);
@@ -862,7 +866,7 @@ pub(crate) mod tests {
     #[test]
     fn a_listing_without_a_price_has_nothing_to_suggest_from() {
         let now = Utc::now();
-        let l = listing(&json!({ "listing": { "account": { "name": "Seller#2" }, "indexed": "2026-12-05T09:00:00Z" } }), now);
+        let l = listing(&json!({ "listing": { "account": { "name": "Seller#2" }, "indexed": "2026-12-05T09:00:00Z" } }), Game::Poe1, now);
         assert_eq!((l.price.as_str(), l.asking), ("—", None));
     }
 

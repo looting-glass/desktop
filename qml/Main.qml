@@ -42,17 +42,27 @@ ApplicationWindow {
     readonly property point cardCorner: Backend.overlayCorner(side, marginSide, marginTop, overlayWidth, monitorSize)
     readonly property int cardX: cardCorner.x
     readonly property int cardY: cardCorner.y
-    // The item pane beside the listings, while a listing is open: the card grows by its width,
-    // on the side `placement::pane_on_left` picks, and the overlay's own part stays where it was
-    // (unless the two don't fit on the monitor that way). Its width follows the text size, like
-    // the listings' columns.
+    // The item pane beside the listings, while a listing is open: the card grows by its width to
+    // the right, and moves left only where the monitor's edge leaves the pane no room
+    // (`placement::with_pane_left_edge`). Its width follows the text size, like the listings'
+    // columns.
     readonly property var itemPane: Json.parse(Backend.itemPane, null, "item pane")
-    readonly property int paneWidth: itemPane !== null ? TextScale.pixels(360) : 0
-    readonly property bool paneOnLeft: paneWidth > 0 && Backend.paneOnLeft(cardX, overlayWidth, paneWidth, monitorSize)
-    // Where the overlay's own part is drawn in the card: after the pane when it's on the left.
-    readonly property int ownX: paneOnLeft ? paneWidth : 0
+    readonly property int paneWidth: paneOpen ? TextScale.pixels(360) : 0
+    // The filters fold away while a listing's item is open, so the overlay is about as tall as the
+    // pane beside it rather than leaving it a column of empty space; they unfold again when the
+    // pane closes, if they were unfolded.
+    readonly property bool paneOpen: itemPane !== null
+    property bool filtersWereExpanded: false
+    onPaneOpenChanged: {
+        if (paneOpen) {
+            filtersWereExpanded = filterEditor.expanded
+            filterEditor.expanded = false
+        } else if (filtersWereExpanded) {
+            filterEditor.expanded = true
+        }
+    }
     // Everything drawn, the pane included, on the monitor (read from C++ to place a tool window).
-    readonly property rect placedRect: Qt.rect(paneWidth > 0 ? Backend.withPaneLeftEdge(cardX, overlayWidth, paneWidth, paneOnLeft, monitorSize) : cardX,
+    readonly property rect placedRect: Qt.rect(paneWidth > 0 ? Backend.withPaneLeftEdge(cardX, overlayWidth, paneWidth, monitorSize) : cardX,
                                                cardY, overlayWidth + paneWidth, overlayHeight)
     readonly property rect cardRect: coversMonitor ? placedRect : Qt.rect(0, 0, placedRect.width, placedRect.height)
     OverlayDrag { id: overlayDrag; window: win; handle: header.handle }
@@ -168,16 +178,49 @@ ApplicationWindow {
         y: win.cardRect.y
         width: win.cardRect.width
         height: win.cardRect.height
-        implicitHeight: Math.max(col.implicitHeight, pane.visible ? pane.contentHeight : 0) + 2 * padding
+        // Where the overlay's content and the pane start, below the title bar and, with the pane
+        // open, the line under it.
+        readonly property int bodyTop: header.y + header.height + (pane.visible ? 13 : 6)
+        implicitHeight: bodyTop + Math.max(col.implicitHeight, pane.visible ? pane.contentHeight : 0) + padding
         radius: 8
         color: pal.window
         border.color: pal.mid
 
+        // The title bar, over the overlay and the item pane alike, so the two read as one window.
+        OverlayHeader {
+            id: header
+            objectName: "overlayHeader"
+            x: card.padding
+            y: card.padding
+            width: card.width - 2 * card.padding
+            appTheme: theme
+            overlayDrag: overlayDrag
+            // Where the overlay is shown, so a drag follows the cursor from the first pixel even
+            // while an open pane has pushed it left of its own place.
+            corner: Qt.point(win.placedRect.x, win.placedRect.y)
+            title: win.hasSpec ? (win.spec.class || "Item") : mapView.visible ? mapView.map.class : "Looting Glass"
+            pinned: Backend.pinned
+            onMoved: to => Backend.placeOverlay(to, win.overlayWidth, win.monitorSize)
+            onStepsDone: Backend.saveOverlay()
+            onSettingsClicked: Backend.openSettingsWindow()
+            onPinToggled: pinned => {
+                Backend.pinned = pinned
+                Backend.saveOverlay()
+            }
+            onCloseClicked: Backend.hideOverlay()
+        }
+        Rectangle {
+            visible: pane.visible
+            y: card.bodyTop - 7
+            width: parent.width
+            height: 1
+            color: pal.mid
+        }
+
         ScrollView {
             id: scroll
-            anchors { fill: parent; margins: card.padding
-                      leftMargin: card.padding + win.ownX
-                      rightMargin: card.padding + win.paneWidth - win.ownX }
+            anchors { fill: parent; margins: card.padding; topMargin: card.bodyTop
+                      rightMargin: card.padding + win.paneWidth }
             contentWidth: availableWidth
 
             ColumnLayout {
@@ -185,23 +228,6 @@ ApplicationWindow {
                 width: parent.width
                 spacing: 6
 
-                OverlayHeader {
-                    id: header
-                    Layout.fillWidth: true
-                    appTheme: theme
-                    overlayDrag: overlayDrag
-                    corner: win.cardCorner
-                    title: win.hasSpec ? (win.spec.class || "Item") : mapView.visible ? mapView.map.class : "Looting Glass"
-                    pinned: Backend.pinned
-                    onMoved: to => Backend.placeOverlay(to, win.overlayWidth, win.monitorSize)
-                    onStepsDone: Backend.saveOverlay()
-                    onSettingsClicked: Backend.openSettingsWindow()
-                    onPinToggled: pinned => {
-                        Backend.pinned = pinned
-                        Backend.saveOverlay()
-                    }
-                    onCloseClicked: Backend.hideOverlay()
-                }
                 Label {
                     visible: Backend.overlayState !== "error"
                     text: Backend.title
@@ -255,6 +281,8 @@ ApplicationWindow {
                     onMarked: (template, level) => Backend.markMapMod(template, level)
                 }
                 FilterEditor {
+                    id: filterEditor
+                    objectName: "filterEditor"
                     appTheme: theme
                     spec: win.spec
                     hasSpec: win.hasSpec
@@ -317,18 +345,19 @@ ApplicationWindow {
             appTheme: theme
             item: win.itemPane
             mods: PaneMods
-            x: (win.paneOnLeft ? 0 : win.ownX + win.overlayWidth) + card.padding
-            y: card.padding
+            x: win.overlayWidth + card.padding
+            y: card.bodyTop
             width: win.paneWidth - 2 * card.padding
-            height: parent.height - 2 * card.padding
+            height: parent.height - card.bodyTop - card.padding
             onHideClicked: Backend.closeListing()
         }
         // Between the pane and the overlay's own part.
         Rectangle {
             visible: pane.visible
-            x: win.paneOnLeft ? win.ownX : win.overlayWidth - 1
+            x: win.overlayWidth - 1
             width: 1
-            anchors { top: parent.top; bottom: parent.bottom; margins: card.padding }
+            y: card.bodyTop - 6
+            height: parent.height - y
             color: pal.mid
         }
 
@@ -337,7 +366,7 @@ ApplicationWindow {
             horizontal: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.ownX + (win.side === 1 ? 0 : win.overlayWidth - width)
+            x: win.side === 1 ? 0 : win.overlayWidth - width
             width: 6
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -348,7 +377,7 @@ ApplicationWindow {
             vertical: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.ownX
+            x: 0
             width: win.overlayWidth
             anchors.bottom: parent.bottom
             height: 6
@@ -361,7 +390,7 @@ ApplicationWindow {
             vertical: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.ownX + (win.side === 1 ? 0 : win.overlayWidth - width)
+            x: win.side === 1 ? 0 : win.overlayWidth - width
             anchors.bottom: parent.bottom
             width: 16
             height: 16

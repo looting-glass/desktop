@@ -131,13 +131,9 @@ QtObject {
     function toggleSellers() { recordEdit(["toggleSellers"]) }
     function clickListing(row) { listingClicks = listingClicks.concat([row]) }
     function closeListing() { listingCloses++ }
-    // As `placement::pane_on_left`: the right where it fits, else the side with more room.
-    function paneOnLeft(x, width, pane, monitor) {
-        const right = monitor.width - x - width
-        return right < pane && x > right
-    }
-    function withPaneLeftEdge(x, width, pane, onLeft, monitor) {
-        return Math.max(0, Math.min(onLeft ? x - pane : x, monitor.width - width - pane))
+    // As `placement::with_pane_left_edge`: moved left only as far as the pane needs.
+    function withPaneLeftEdge(x, width, pane, monitor) {
+        return Math.max(0, Math.min(x, monitor.width - width - pane))
     }
     function markMapMod(template, level) {}
     function overlayCorner(side, marginSide, marginTop, width, monitor) {

@@ -142,7 +142,8 @@ mod tests {
         let mut sent = SentLists::default();
         let mut view = checked(Current::default().new_item());
         let mut boots = listing("12 chaos");
-        boots.item = crate::trade::parse_listed_item(&serde_json::json!({ "explicitMods": ["+52 to maximum Life"] }));
+        boots.item =
+            crate::trade::parse_listed_item(&serde_json::json!({ "explicitMods": ["+52 to maximum Life"] }), crate::config::Game::Poe1);
         view.found(vec![boots], 1, "https://trade/abc".into());
         assert_eq!(sent.send(&view).pane_mods, None, "no listing open");
         view.click_listing(0);

@@ -5,7 +5,7 @@
 use super::game_data::GameData;
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
-use crate::item::{Item, Mod, ModKind, Rarity};
+use crate::item::{Item, Mod, ModKind, Rarity, ranges_text};
 use crate::pseudo;
 
 /// The default search for `item`, with `data` for its game and the trade settings in `cfg`.
@@ -255,8 +255,7 @@ fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeC
     let important = IMPORTANT.iter().any(|k| m.template.contains(k));
     let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), group, important, bounds);
     stat.tier = m.tier;
-    stat.range = (!m.ranges.is_empty())
-        .then(|| m.ranges.iter().map(|(lo, hi)| format!("{}–{}", num_text(*lo), num_text(*hi))).collect::<Vec<_>>().join(", "));
+    stat.range = (!m.ranges.is_empty()).then(|| ranges_text(&m.ranges));
     Some(stat)
 }
 
@@ -322,11 +321,6 @@ fn local_increase(item: &Item, what: &str) -> f64 {
 /// A property's label, with its value at 20% quality where that differs.
 fn q20_label(name: &str, value: f64, at_20: f64) -> String {
     if at_20 != value.round() { format!("{name}: {value} (Q20: {at_20})") } else { format!("{name}: {value}") }
-}
-
-/// `50` for whole numbers, `1.5` otherwise.
-fn num_text(x: f64) -> String {
-    if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }
 }
 
 /// Mods worth enabling by default (APT-style heuristic); everything else starts unchecked.
