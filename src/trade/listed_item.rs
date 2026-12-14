@@ -5,7 +5,7 @@
 //!
 //! The fields are GGG's item format (their API reference, *Item*), except the mods: a fetch gives
 //! each as an object with its text, its `domain` (the kind, which can differ from the array it's
-//! in: a fractured mod is among the explicit ones) and, for an affix, its tier and roll ranges.
+//! in: a fractured mod is among the explicit ones) and, for an affix, its rank and roll ranges.
 
 mod sockets;
 
@@ -70,12 +70,11 @@ pub struct ModGroup {
 pub struct ListedMod {
     /// "+47 to maximum Life", without PoE 2's keyword markup.
     pub text: String,
-    /// The affix's tier; `None` for mods without tiers (uniques', crafted mods' ranks). A line
-    /// made of two affixes keeps the first one's tier and ranges; every recorded line has one
-    /// affix.
-    pub tier: Option<Tier>,
+    /// The affix's rank; `None` for mods that aren't affixes (uniques', crafted mods). A line made
+    /// of two affixes keeps the first one's rank and ranges; every recorded line has one affix.
+    pub rank: Option<AffixRank>,
     /// The range each value of an affix can roll in, low to high as the filter rows show them.
-    /// Left empty for mods without a tier, whose numbers aren't rolls: Kaom's Heart's +500 life
+    /// Left empty for mods without a rank, whose numbers aren't rolls: Kaom's Heart's +500 life
     /// reads 1000–1000.
     pub ranges: Vec<(f64, f64)>,
 }
@@ -89,7 +88,7 @@ pub enum Affix {
 }
 
 impl Affix {
-    /// The letter the trade site writes the affix's tier with: "P6", "S1".
+    /// The letter the trade site writes the affix's rank with: "P6", "S1".
     fn letter(self) -> char {
         match self {
             Affix::Prefix => 'P',
@@ -102,21 +101,22 @@ impl Affix {
     }
 }
 
-/// An affix's tier as the trade site writes it: "P6" is a tier 6 prefix, "S1" a suffix of the best
-/// tier.
+/// An affix's rank as the trade site writes it, its kind and how good it rolled among that mod's
+/// ranks: "P6" is a prefix of rank 6, "S1" a suffix of the best rank. It isn't the game's tier
+/// (advanced item text's "Tier: 4"), which counts its own way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Tier {
+pub struct AffixRank {
     pub affix: Affix,
     /// 1 the best.
     pub rank: u32,
 }
 
-impl Tier {
-    /// "P6" or "S1"; a crafted mod's rank ("R3") isn't a tier.
-    fn parse(code: &str) -> Option<Tier> {
+impl AffixRank {
+    /// "P6" or "S1"; a crafted mod's "R3" isn't an affix's.
+    fn parse(code: &str) -> Option<AffixRank> {
         let mut chars = code.chars();
         let affix = Affix::from_letter(chars.next()?)?;
-        Some(Tier { affix, rank: chars.as_str().parse().ok()? })
+        Some(AffixRank { affix, rank: chars.as_str().parse().ok()? })
     }
 
     /// Back as the trade site writes it.
@@ -217,7 +217,7 @@ fn listed_mod(m: &Value) -> Option<ListedMod> {
     if line.is_empty() {
         return None;
     }
-    let affix = array(&m["mods"]).find_map(|a| Some((Tier::parse(a["tier"].as_str()?)?, a)));
+    let affix = array(&m["mods"]).find_map(|a| Some((AffixRank::parse(a["tier"].as_str()?)?, a)));
     let ranges = affix
         .map(|(_, a)| {
             array(&a["magnitudes"])
@@ -225,7 +225,7 @@ fn listed_mod(m: &Value) -> Option<ListedMod> {
                 .collect()
         })
         .unwrap_or_default();
-    Some(ListedMod { text: line, tier: affix.map(|(tier, _)| tier), ranges })
+    Some(ListedMod { text: line, rank: affix.map(|(rank, _)| rank), ranges })
 }
 
 /// "Shaper", "Hunter": the influences set on the item, named as the game does.
@@ -291,37 +291,37 @@ mod tests {
     }
 
     #[test]
-    fn affixes_keep_their_tier_and_roll_ranges() {
+    fn affixes_keep_their_rank_and_roll_ranges() {
         let life = &poe1_boots()[0].mod_groups[0].mods[1];
         assert_eq!(
-            (life.tier, life.ranges.as_slice()),
-            (Some(Tier { affix: Affix::Prefix, rank: 6 }), [(40.0, 54.0)].as_slice()),
+            (life.rank, life.ranges.as_slice()),
+            (Some(AffixRank { affix: Affix::Prefix, rank: 6 }), [(40.0, 54.0)].as_slice()),
             "Stalwart, P6"
         );
         let lightning = &poe1_boots()[0].mod_groups[0].mods[4];
         assert_eq!(
-            (lightning.tier, lightning.ranges.as_slice()),
-            (Some(Tier { affix: Affix::Suffix, rank: 8 }), [(6.0, 11.0)].as_slice()),
+            (lightning.rank, lightning.ranges.as_slice()),
+            (Some(AffixRank { affix: Affix::Suffix, rank: 8 }), [(6.0, 11.0)].as_slice()),
             "of the Cloud, S8"
         );
     }
 
     #[test]
-    fn tiers_read_as_the_trade_site_writes_them() {
-        assert_eq!(Tier::parse("P6"), Some(Tier { affix: Affix::Prefix, rank: 6 }));
-        assert_eq!(Tier::parse("S12"), Some(Tier { affix: Affix::Suffix, rank: 12 }));
-        for not_a_tier in ["R3", "P", "", "Px", "6"] {
-            assert_eq!(Tier::parse(not_a_tier), None, "{not_a_tier:?}");
+    fn affix_ranks_read_as_the_trade_site_writes_them() {
+        assert_eq!(AffixRank::parse("P6"), Some(AffixRank { affix: Affix::Prefix, rank: 6 }));
+        assert_eq!(AffixRank::parse("S12"), Some(AffixRank { affix: Affix::Suffix, rank: 12 }));
+        for not_a_rank in ["R3", "P", "", "Px", "6"] {
+            assert_eq!(AffixRank::parse(not_a_rank), None, "{not_a_rank:?}");
         }
-        assert_eq!(Tier { affix: Affix::Suffix, rank: 1 }.code(), "S1");
+        assert_eq!(AffixRank { affix: Affix::Suffix, rank: 1 }.code(), "S1");
     }
 
     #[test]
-    fn crafted_mods_are_a_group_of_their_own_with_a_rank_but_no_tier() {
+    fn crafted_mods_are_a_group_of_their_own_without_an_affix_rank() {
         let boots = &poe1_boots()[6];
         assert_eq!(kinds(boots), [ModKind::Explicit, ModKind::Crafted]);
         let crafted = &boots.mod_groups[1].mods[0];
-        assert_eq!((crafted.text.as_str(), crafted.tier), ("+51 to maximum Life", None), "R3 is a rank");
+        assert_eq!((crafted.text.as_str(), crafted.rank), ("+51 to maximum Life", None), "R3 isn't an affix's");
         assert!(crafted.ranges.is_empty());
         assert_eq!(poe1_boots()[8].sockets, linked(&[&["W", "W"], &["W"]]), "two linked and one apart");
     }
@@ -344,11 +344,11 @@ mod tests {
     }
 
     #[test]
-    fn a_unique_keeps_its_mods_without_tiers_or_ranges() {
+    fn a_unique_keeps_its_mods_without_ranks_or_ranges() {
         let kaom = &recorded(include_str!("../../dev/fetch/poe1-unique.json"), Game::Poe1)[0];
         assert_eq!((kaom.name.as_str(), kaom.rarity), ("Kaom's Heart", Rarity::Unique));
         assert_eq!(texts(&kaom.mod_groups[0]), ["Has no Sockets", "34% increased Fire Damage", "+500 to maximum Life"]);
-        assert!(kaom.mod_groups[0].mods.iter().all(|m| m.tier.is_none() && m.ranges.is_empty()), "1000–1000 isn't its roll");
+        assert!(kaom.mod_groups[0].mods.iter().all(|m| m.rank.is_none() && m.ranges.is_empty()), "1000–1000 isn't its roll");
         assert_eq!(kaom.sockets, Sockets::None);
     }
 

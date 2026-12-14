@@ -59,17 +59,18 @@ _Avoid_: result, offer
 
 **Listed item**:
 The item a listing sells, as the trade site's reply describes it: its name, properties, sockets and
-mods with their tiers. Kept with the listing, so it can be shown without another request.
+mods with their affix ranks. Kept with the listing, so it can be shown without another request.
 
 **Item pane**:
 The pane that opens beside the overlay's listings when the player clicks one, showing its listed
 item.
 _Avoid_: details window, popup
 
-**Tier**:
-How good an affix rolled, as the trade site writes it: P for a prefix, S for a suffix, and a rank
-where 1 is the best ("P6", "S1"). Each tier rolls in its own range.
-_Avoid_: grade, level
+**Affix rank**:
+How good an affix rolled among that mod's ranks, as the trade site writes it: P for a prefix, S for
+a suffix, and a rank where 1 is the best ("P6", "S1"). Each rank rolls in its own range. Not the
+game's tier in advanced item text ("Tier: 4"), which is numbered differently.
+_Avoid_: tier, grade, level
 
 **Linked sockets**:
 PoE 1's sockets, each with a colour, in groups whose gems support each other; a "6-link" has all

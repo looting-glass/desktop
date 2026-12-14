@@ -9,8 +9,8 @@ import "textScale.js" as TextScale
 // The item pane: one listing's item beside the overlay's listings. Which listing it is, then the
 // item's art beside its name, base, rarity, requirements and states on a band in its rarity's
 // colour, then its properties as tiles, its sockets, then its mods under a heading per kind
-// (rune, implicit, explicit, crafted, …), each affix with its tier ("P6": a tier 6 prefix) and
-// what that tier rolls. Hide and Esc close it with hideClicked; the overlay decides what that does.
+// (rune, implicit, explicit, crafted, …), each affix with its rank ("P6": a prefix of rank 6) and
+// what that rank rolls. Hide and Esc close it with hideClicked; the overlay decides what that does.
 ScrollView {
     id: pane
     // The window's AppTheme, for the faded, signal and selection colours.
@@ -18,7 +18,7 @@ ScrollView {
     // The open listing's item above its mods, as JSON parsed (`ItemPane` in src/item_pane.rs),
     // or null with none open.
     required property var item
-    // The item's mod lines, each with the roles text, kind, firstOfKind, tier, topTier and range:
+    // The item's mod lines, each with the roles text, kind, firstOfKind, rank, topRank and range:
     // `PaneMods` (src/pane_mods_model.rs) in the overlay.
     required property var mods
     signal hideClicked()
@@ -272,8 +272,8 @@ ScrollView {
                 required property string text
                 required property string kind
                 required property bool firstOfKind
-                required property string tier
-                required property bool topTier
+                required property string rank
+                required property bool topRank
                 required property string range
                 spacing: 6
                 Layout.fillWidth: true
@@ -284,23 +284,23 @@ ScrollView {
                 RowLayout {
                     spacing: 10
                     Layout.fillWidth: true
-                    // The affix's tier, in a column of its own so the mods line up, empty for a
-                    // mod without one; the best tier in the accent, as the filter rows show it.
+                    // The affix's rank, in a column of its own so the mods line up, empty for a
+                    // mod without one; rank 1, the best, in the accent.
                     Label {
-                        objectName: "tierTag"
-                        text: modLine.tier
+                        objectName: "rankTag"
+                        text: modLine.rank
                         horizontalAlignment: Text.AlignHCenter
                         font.pointSize: TextScale.points(8)
                         font.bold: true
-                        color: modLine.topTier ? pane.palette.highlight : pane.appTheme.secondaryText
+                        color: modLine.topRank ? pane.palette.highlight : pane.appTheme.secondaryText
                         Layout.preferredWidth: TextScale.pixels(30)
                         Layout.alignment: Qt.AlignTop
                         topPadding: 2
                         bottomPadding: 2
                         background: Rectangle {
-                            visible: modLine.tier !== ""
+                            visible: modLine.rank !== ""
                             radius: 4
-                            color: modLine.topTier ? Colors.fade(pane.palette.highlight, 0.18)
+                            color: modLine.topRank ? Colors.fade(pane.palette.highlight, 0.18)
                                                    : Colors.fade(pane.palette.windowText, 0.08)
                         }
                     }

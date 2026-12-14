@@ -46,9 +46,9 @@ Item {
         }
 
         function open() {
-            for (const line of [{ text: "+10% to Fire Resistance", kind: "rune", firstOfKind: true, tier: "", topTier: false, range: "" },
-                                { text: "+35 to maximum Life", kind: "explicit", firstOfKind: true, tier: "P7", topTier: false, range: "30–39" },
-                                { text: "+13% to Fire Resistance", kind: "explicit", firstOfKind: false, tier: "S1", topTier: true, range: "11–15" }])
+            for (const line of [{ text: "+10% to Fire Resistance", kind: "rune", firstOfKind: true, rank: "", topRank: false, range: "" },
+                                { text: "+35 to maximum Life", kind: "explicit", firstOfKind: true, rank: "P7", topRank: false, range: "30–39" },
+                                { text: "+13% to Fire Resistance", kind: "explicit", firstOfKind: false, rank: "S1", topRank: true, range: "11–15" }])
                 mods.append(line)
             pane.item = boots
             pane.forceActiveFocus()
@@ -103,11 +103,11 @@ Item {
             verify(!labelTexts(pane.contentItem).includes("Sockets"), "no heading without sockets")
         }
 
-        function test_the_top_tier_stands_out() {
+        function test_the_top_rank_stands_out() {
             open()
-            const tags = Children.named(pane.contentItem, "tierTag")
+            const tags = Children.named(pane.contentItem, "rankTag")
             compare(tags.map(tag => tag.text), ["", "P7", "S1"])
-            verify(!tags[0].background.visible, "no tag without a tier")
+            verify(!tags[0].background.visible, "no tag without a rank")
             compare(tags[1].color, theme.secondaryText)
             compare(tags[2].color, pane.palette.highlight)
         }

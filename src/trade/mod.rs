@@ -12,7 +12,7 @@ use game_data::GameData;
 pub use filter_id::{FilterId, ItemFilter};
 #[cfg(test)]
 pub use listed_item::parse as parse_listed_item;
-pub use listed_item::{ListedItem, Property, Sockets, Tier};
+pub use listed_item::{AffixRank, ListedItem, Property, Sockets};
 pub use rarity_search::RaritySearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};

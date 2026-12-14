@@ -11,8 +11,8 @@ pub enum PaneModRole {
     Text,
     Kind,
     FirstOfKind,
-    Tier,
-    TopTier,
+    Rank,
+    TopRank,
     Range,
 }
 
@@ -21,8 +21,8 @@ named_enum!(PaneModRole, "pane mod role", {
     Text => "text",
     Kind => "kind",
     FirstOfKind => "firstOfKind",
-    Tier => "tier",
-    TopTier => "topTier",
+    Rank => "rank",
+    TopRank => "topRank",
     Range => "range",
 });
 
@@ -34,8 +34,8 @@ impl PaneModRole {
             PaneModRole::Text => RoleValue::Text(&line.text),
             PaneModRole::Kind => RoleValue::Text(line.kind.name()),
             PaneModRole::FirstOfKind => RoleValue::Flag(line.first_of_kind),
-            PaneModRole::Tier => RoleValue::Text(&line.tier),
-            PaneModRole::TopTier => RoleValue::Flag(line.top_tier),
+            PaneModRole::Rank => RoleValue::Text(&line.rank),
+            PaneModRole::TopRank => RoleValue::Flag(line.top_rank),
             PaneModRole::Range => RoleValue::Text(&line.range),
         }
     }
@@ -52,8 +52,8 @@ mod tests {
             kind: ModKind::Fractured,
             first_of_kind: true,
             text: "15% increased Movement Speed".into(),
-            tier: "P5".into(),
-            top_tier: false,
+            rank: "P5".into(),
+            top_rank: false,
             range: "15".into(),
         };
         assert_eq!(

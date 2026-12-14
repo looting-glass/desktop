@@ -3,7 +3,7 @@
 //! mod lines, the rows of the `PaneMods` model (`pane_mods_model.rs`).
 
 use crate::item::{ModKind, ranges_text};
-use crate::trade::{ListedItem, Listing, Property, Sockets, Tier};
+use crate::trade::{AffixRank, ListedItem, Listing, Property, Sockets};
 use serde::Serialize;
 
 /// The open listing's item, above its mods.
@@ -66,11 +66,11 @@ pub struct PaneMod {
     /// The line opens its kind's group, so it draws the heading.
     pub first_of_kind: bool,
     pub text: String,
-    /// The affix's tier as its tag reads, "P6" for a tier 6 prefix; empty for mods without one.
-    pub tier: String,
-    /// Of the best tier, which the tag shows off.
-    pub top_tier: bool,
-    /// What the tier can roll ("40–54"), empty for none.
+    /// The affix's rank as its tag reads, "P6" for a prefix of rank 6; empty for mods without one.
+    pub rank: String,
+    /// Of the best rank, which the tag shows off.
+    pub top_rank: bool,
+    /// What the rank can roll ("40–54"), empty for none.
     pub range: String,
 }
 
@@ -83,8 +83,8 @@ pub fn mod_lines(item: &ListedItem) -> Vec<PaneMod> {
                 kind: group.kind,
                 first_of_kind: i == 0,
                 text: m.text.clone(),
-                tier: m.tier.map(Tier::code).unwrap_or_default(),
-                top_tier: m.tier.is_some_and(|tier| tier.rank == 1),
+                rank: m.rank.map(AffixRank::code).unwrap_or_default(),
+                top_rank: m.rank.is_some_and(|r| r.rank == 1),
                 range: ranges_text(&m.ranges),
             })
         })
@@ -176,24 +176,24 @@ mod tests {
     }
 
     #[test]
-    fn affixes_carry_their_tier_and_what_it_rolls() {
+    fn affixes_carry_their_rank_and_what_it_rolls() {
         let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe2-rare-boots.json")).unwrap();
         let lines = mod_lines(&parse_listed_item(&items[0], Game::Poe2));
-        let tags: Vec<(&str, &str)> = lines.iter().map(|l| (l.tier.as_str(), l.range.as_str())).collect();
-        assert_eq!(&tags[..3], [("", ""); 3], "rune mods have no tier");
+        let tags: Vec<(&str, &str)> = lines.iter().map(|l| (l.rank.as_str(), l.range.as_str())).collect();
+        assert_eq!(&tags[..3], [("", ""); 3], "rune mods have no rank");
         assert_eq!(tags[3], ("P5", "15"), "15% movement speed only rolls 15");
         assert_eq!(tags[4], ("P7", "30–39"));
         assert_eq!(tags[5], ("S7", "11–15"));
-        assert!(lines.iter().all(|l| !l.top_tier), "no tier 1 on these boots");
+        assert!(lines.iter().all(|l| !l.top_rank), "no rank 1 on these boots");
     }
 
     #[test]
-    fn a_tier_1_affix_is_the_top_tier() {
+    fn a_rank_1_affix_is_the_top_rank() {
         let item: serde_json::Value = serde_json::json!({ "explicitMods": [
             { "description": "+30% to Fire Resistance", "mods": [{ "tier": "S1", "magnitudes": [{ "min": "29", "max": "32" }] }] },
         ] });
         let line = &mod_lines(&parse_listed_item(&item, Game::Poe1))[0];
-        assert_eq!((line.tier.as_str(), line.top_tier, line.range.as_str()), ("S1", true, "29–32"));
+        assert_eq!((line.rank.as_str(), line.top_rank, line.range.as_str()), ("S1", true, "29–32"));
     }
 
     #[test]
