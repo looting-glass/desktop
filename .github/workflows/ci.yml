@@ -57,9 +57,9 @@ jobs:
           cmake -S tests/qml -B target/qmltests
           cmake --build target/qmltests
           QT_QPA_PLATFORM=offscreen target/qmltests/qmltests
-      # The snapshot mode off screen, with the mock API, as docs/development.md runs it: it
-      # pictures every window and fails when one doesn't come out, as the overlay didn't while
-      # it was set up for a Wayland compositor the offscreen platform doesn't have.
+      # Every window pictured off screen with the mock API (no compositor, no network), so a
+      # window that doesn't come out there fails the build. The app binary is built here;
+      # dependencies are reused from the test build.
       - name: Take screenshots off screen
         run: |
           cargo build --locked
@@ -67,6 +67,9 @@ jobs:
           XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen LOOTINGGLASS_ALLOW_X11=1 \
             LOOTINGGLASS_MOCK=1 LOOTINGGLASS_DEMO=dev/boots.txt LOOTINGGLASS_SNAPSHOT="$PWD/shots" \
             timeout 120 target/debug/lootingglass
+          # The overlay, the manual check, the currency window and six Settings pages.
+          ls shots
+          test "$(ls shots/*.png | wc -l)" -eq 9
 
   windows:
     runs-on: windows-latest

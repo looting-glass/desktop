@@ -103,7 +103,7 @@ PoE 1 and PoE 2 differ in item text, stat ids and trade API filter groups (`src/
   `docs/screenshots`. QML takes colours from the theme (`theme.danger`, `theme.secondaryText`, …),
   never fixed values or `opacity` on text, so every theme stays readable.
 - Desktop-specific code lives in `src/platform/` (contract in `src/platform/mod.rs`) and the
-  `#ifdef`s of `cpp/main.cpp`. QML uses only Qt Quick Controls, with bundled fallback icons in
+  `#ifdef`s of `cpp/`. QML uses only Qt Quick Controls, with bundled fallback icons in
   `qml/icons/`, so it runs on any platform.
 - Every PR runs the CI workflow (build + tests on Linux and Windows); keep it green.
 - Windows UI: CI's Windows job renders the overlay, manual check and settings on a real Windows

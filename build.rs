@@ -110,12 +110,20 @@ fn main() {
     .qt_module("Widgets");
     // Target OS, not host OS (build scripts run on the host).
     let linux = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux");
-    // SAFETY: only adds our C++ sources (the bootstrap and the image providers) and platform
-    // defines (plus the LayerShellQt include path on Linux).
+    // SAFETY: only adds our C++ sources (the bootstrap, the overlay window and the image providers)
+    // and platform defines (plus the LayerShellQt include path on Linux).
     let builder = unsafe {
         builder.cc_builder(|cc| {
-            cc.files(["cpp/main.cpp", "cpp/bundled_svgs.cpp", "cpp/item_icons.cpp"]);
+            cc.files([
+                "cpp/main.cpp",
+                "cpp/bundled_svgs.cpp",
+                "cpp/item_icons.cpp",
+                "cpp/overlay.cpp",
+                "cpp/overlay_properties.cpp",
+                "cpp/tool_window_overlay.cpp",
+            ]);
             if linux {
+                cc.file("cpp/layer_shell_overlay.cpp");
                 cc.include("/usr/include").define("LOOTINGGLASS_LAYER_SHELL", None);
             } else {
                 // MSVC reads sources as the ANSI code page unless told otherwise (… in strings).

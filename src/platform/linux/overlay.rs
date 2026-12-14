@@ -1,4 +1,4 @@
-//! The price overlay: a window kept above the game, even a fullscreen one. `cpp/main.cpp` sets
+//! The price overlay: a window kept above the game, even a fullscreen one. `cpp/overlay.cpp` sets
 //! it up; this role records whether the desktop allows one, so Settings and the docs can say so.
 
 use super::facts::Facts;
