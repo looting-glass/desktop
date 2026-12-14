@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import "../../qml"
 
-// Settings → About: a newer release, and how this copy gets it.
+// Settings → About: a newer release, how this copy gets it, and the log for a bug report.
 Item {
     id: root
     width: 600
@@ -88,6 +88,18 @@ Item {
         function test_busy_checks_wait() {
             page.updateBusy = true
             verify(!findChild(page, "checkButton").enabled)
+        }
+
+        function test_the_log_folder_opens_for_a_bug_report() {
+            const opened = []
+            page.openUrl = url => opened.push(url)
+            page.logFolderUrl = ""
+            verify(!findChild(page, "logButton").visible, "left out without a folder")
+            page.logFolderUrl = "file:///home/me/.config/lootingglass/"
+            const button = findChild(page, "logButton")
+            verify(button.visible)
+            mouseClick(button)
+            compare(opened, ["file:///home/me/.config/lootingglass/"])
         }
 
         function test_the_setting_is_loaded_and_stored() {
