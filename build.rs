@@ -12,6 +12,7 @@ fn main() {
         "qml/BulkExchange.qml",
         "qml/MapCheckView.qml",
         "qml/SearchOption.qml",
+        "qml/SearchChoice.qml",
         "qml/FilterEditor.qml",
         "qml/ResultActions.qml",
         "qml/ListingsTable.qml",

@@ -3,15 +3,21 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 
-// A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn as a
+// A whole-search option (base type, corrupted, rarity), toggled like the filter rows below it. Drawn as a
 // chip, outlined so it reads as something to click, with a mark before its text: a check when an
-// on/off option is on, circling arrows on one that steps through states. Its text is cut short
-// when there's no room for all of it.
+// on/off option is on, circling arrows on one that steps through states, a chevron on one that
+// opens a list. Its text is cut short when there's no room for all of it.
 ToggleRow {
     id: option
+
+    enum Mark {
+        Check, // on or off, like Base
+        Cycle, // steps through more than two states, like Corrupted: any, no, yes
+        List // opens a list to pick from, like Rarity
+    }
+
     property alias text: optionLabel.text
-    // Steps through more than two states, like Corrupted: any, no, yes.
-    property bool cycles: false
+    property int mark: SearchOption.Mark.Check
     required property color faintText
     label: text
     implicitWidth: chip.implicitWidth + 16
@@ -30,9 +36,14 @@ ToggleRow {
         spacing: 6
         IconImage {
             // A check only when on: a faint one would still read as checked.
-            visible: option.cycles || option.on
-            source: option.cycles ? "image://bundled/qml/icons/refresh.svg"
-                                  : "image://bundled/qml/icons/check.svg"
+            visible: option.mark !== SearchOption.Mark.Check || option.on
+            source: {
+                switch (option.mark) {
+                case SearchOption.Mark.Cycle: return "image://bundled/qml/icons/refresh.svg"
+                case SearchOption.Mark.List: return "image://bundled/qml/icons/chevron-down.svg"
+                default: return "image://bundled/qml/icons/check.svg"
+                }
+            }
             sourceSize: Qt.size(12, 12)
             color: option.on ? option.accent : option.faintText
         }

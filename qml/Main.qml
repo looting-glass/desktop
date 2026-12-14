@@ -244,6 +244,7 @@ Window {
                     onBoundCleared: (index, bound) => Backend.clearBound(index, bound)
                     onBaseToggled: Backend.toggleBase()
                     onCorruptedSearchClicked: Backend.stepCorruptedSearch()
+                    onRarityChosen: rarity => Backend.chooseRarity(rarity)
                     onSellersClicked: Backend.toggleSellers()
                 }
                 ResultActions {

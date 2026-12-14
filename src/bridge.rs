@@ -119,6 +119,9 @@ pub mod qobject {
         fn toggle_base(self: Pin<&mut Backend>);
         #[qinvokable]
         fn step_corrupted_search(self: Pin<&mut Backend>);
+        /// A rarity by its name ("non-unique").
+        #[qinvokable]
+        fn choose_rarity(self: Pin<&mut Backend>, rarity: &QString);
         #[qinvokable]
         fn toggle_sellers(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -182,6 +185,7 @@ use crate::edited_spec::{Bound, EditedSpec};
 use crate::list_model::qml_row;
 use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
+use crate::trade::RaritySearch;
 use crate::{Event, config, overlay, placement, rt, send_event};
 use cxx_qt::Threading;
 use cxx_qt_lib::{QPointF, QSizeF, QString};
@@ -579,6 +583,13 @@ impl qobject::Backend {
 
     fn step_corrupted_search(self: Pin<&mut Self>) {
         overlay::edit(self, EditedSpec::step_corrupted_search);
+    }
+
+    fn choose_rarity(self: Pin<&mut Self>, rarity: &QString) {
+        match rarity.to_string().parse::<RaritySearch>() {
+            Ok(rarity) => overlay::edit(self, move |spec| spec.choose_rarity(rarity)),
+            Err(e) => log::error!("rarity from the overlay: {e}"),
+        }
     }
 
     fn toggle_sellers(self: Pin<&mut Self>) {

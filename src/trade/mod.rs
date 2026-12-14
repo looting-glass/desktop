@@ -3,11 +3,13 @@
 mod default_search;
 mod filter_id;
 mod game_data;
+mod rarity_search;
 
 use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
+pub use rarity_search::RaritySearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};
 use crate::http;
@@ -114,6 +116,8 @@ pub struct Spec {
     /// Whether the item itself is corrupted.
     pub corrupted: bool,
     pub search_corrupted: CorruptedSearch,
+    /// `None` for items sold by name, which have no rarity to search.
+    pub search_rarity: Option<RaritySearch>,
     pub class: String,
     pub item_level: Option<u32>,
     pub filters: Vec<Filter>,
@@ -290,6 +294,9 @@ fn build_query(spec: &Spec) -> Value {
     if let Some(c) = category {
         put("type_filters", "category", json!({ "option": c }));
     }
+    if let Some(rarity) = spec.search_rarity.and_then(RaritySearch::option) {
+        put("type_filters", "rarity", json!({ "option": rarity }));
+    }
     if let Some(corrupted) = spec.search_corrupted.option() {
         put("misc_filters", "corrupted", json!({ "option": corrupted }));
     }
@@ -435,6 +442,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn searches_the_items_own_rarity() {
+        let rare = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        assert_eq!(rare.search_rarity, Some(RaritySearch::Rare));
+        let unique = spec_for(include_str!("../../dev/unique.txt"), Game::Poe1);
+        assert_eq!(unique.search_rarity, Some(RaritySearch::Unique));
+        let magic = spec_for(include_str!("../../dev/waystone-magic-poe2.txt"), Game::Poe2);
+        assert_eq!(magic.search_rarity, Some(RaritySearch::Magic));
+    }
+
+    #[test]
+    fn rarity_is_sent_as_a_type_filter_in_both_games() {
+        for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
+            let mut spec = spec_for(sample, game);
+            let filters = |s: &Spec| build_query(s)["query"]["filters"]["type_filters"]["filters"].clone();
+            let sent_for_each = [Value::Null, json!("nonunique"), json!("normal"), json!("magic"), json!("rare"), json!("unique")];
+            for (searched, option) in RaritySearch::ALL.into_iter().zip(sent_for_each) {
+                spec.search_rarity = Some(searched);
+                assert_eq!(filters(&spec)["rarity"]["option"], option, "{game:?} {searched:?}");
+                assert_eq!(filters(&spec)["category"], json!({ "option": "armour.boots" }), "{game:?}: beside the category");
+            }
+            spec.search_rarity = None;
+            assert!(filters(&spec)["rarity"].is_null(), "{game:?}: no rarity of its own, no filter");
+        }
+    }
+
+    #[test]
     fn corrupted_search_cycles_through_all_three_and_goes_by_its_label() {
         use CorruptedSearch::*;
         assert_eq!([Any.next(), No.next(), Yes.next()], [No, Yes, Any]);
@@ -465,7 +498,8 @@ pub(crate) mod tests {
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
-    /// filter), a min cleared, the exact base, clean items only and any seller.
+    /// filter), a min cleared, the exact base, clean items only, any rarity but unique and any
+    /// seller.
     fn edited_in_the_overlay(spec: Spec) -> Spec {
         let index = |label_part| spec.filters.iter().position(|f| f.label.contains(label_part)).unwrap();
         let (cold, evasion, speed) = (index("Cold Resistance"), index("Evasion Rating"), index("Movement Speed"));
@@ -475,6 +509,7 @@ pub(crate) mod tests {
         edited.clear_bound(speed, Bound::Min);
         edited.toggle_base();
         edited.step_corrupted_search();
+        edited.choose_rarity(RaritySearch::NonUnique);
         edited.toggle_sellers();
         edited.searched()
     }
@@ -491,6 +526,7 @@ pub(crate) mod tests {
                     "filters": {
                         "armour_filters": { "filters": { "ev": { "min": 312, "max": 400 } } },
                         "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+                        "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
                     },
                     "stats": [{ "type": "and", "filters": [
                         { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 44, "max": 66 } },
@@ -513,6 +549,7 @@ pub(crate) mod tests {
                     "filters": {
                         "equipment_filters": { "filters": { "ev": { "min": 372, "max": 400 } } },
                         "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+                        "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
                     },
                     "stats": [{ "type": "and", "filters": [
                         { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 19, "max": 29 } },
@@ -658,7 +695,7 @@ pub(crate) mod tests {
         s.use_base = true;
         let q = build_query(&s);
         assert_eq!(q["query"]["type"], "Slink Boots");
-        assert!(q["query"]["filters"]["type_filters"].is_null());
+        assert!(q["query"]["filters"]["type_filters"]["filters"]["category"].is_null());
     }
 
     #[test]

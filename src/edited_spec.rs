@@ -4,7 +4,7 @@
 
 use crate::config::ListingStatus;
 use crate::named_enum::named_enum;
-use crate::trade::{Filter, Spec};
+use crate::trade::{Filter, RaritySearch, Spec};
 
 /// A filter's min or max.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +118,11 @@ impl EditedSpec {
         self.edit(|spec| spec.search_corrupted = spec.search_corrupted.next());
     }
 
+    /// Search `rarity`, picked from the overlay's list; only items with a rarity offer one.
+    pub fn choose_rarity(&mut self, rarity: RaritySearch) {
+        self.edit(|spec| spec.search_rarity = Some(rarity));
+    }
+
     /// Any seller, for when too few listings show, and back. A check that started with any seller
     /// comes back to the default.
     pub fn toggle_sellers(&mut self) {
@@ -179,6 +184,7 @@ mod tests {
             category: Some("armour.boots".into()),
             corrupted: false,
             search_corrupted: CorruptedSearch::Any,
+            search_rarity: None,
             class: "Boots".into(),
             item_level: Some(84),
             filters: vec![

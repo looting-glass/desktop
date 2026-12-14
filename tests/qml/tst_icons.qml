@@ -14,7 +14,7 @@ Item {
 
     Column {
         SectionHeader { id: sectionHeader; appTheme: testTheme; title: "Mods"; width: 300 }
-        SearchOption { id: searchOption; faintText: "gray"; accent: "blue"; bar: "blue"; text: "Corrupted: any"; cycles: true; on: false }
+        SearchOption { id: searchOption; faintText: "gray"; accent: "blue"; bar: "blue"; text: "Corrupted: any"; mark: SearchOption.Mark.Cycle; on: false }
         LgCheckBox { id: checkBox; text: "Check for updates"; checked: true }
         LinkButton { id: linkButton; appTheme: testTheme; label: "Trade"; url: "https://example.com" }
         ResultActions { id: resultActions; appTheme: testTheme; width: 400 }

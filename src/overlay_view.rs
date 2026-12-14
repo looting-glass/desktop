@@ -9,7 +9,7 @@ use crate::exchange::Exchange;
 use crate::filter_row::FilterRow;
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
-use crate::trade::{CorruptedSearch, Listing, Spec};
+use crate::trade::{CorruptedSearch, Listing, RaritySearch, Spec};
 use serde::Serialize;
 
 /// Which part of a check the overlay is showing.
@@ -67,6 +67,7 @@ struct SpecValues<'a> {
     item_level: Option<u32>,
     corrupted: bool,
     search_corrupted: CorruptedSearch,
+    search_rarity: Option<RaritySearch>,
     status: ListingStatus,
 }
 
@@ -80,6 +81,7 @@ impl<'a> From<&'a Spec> for SpecValues<'a> {
             item_level: spec.item_level,
             corrupted: spec.corrupted,
             search_corrupted: spec.search_corrupted,
+            search_rarity: spec.search_rarity,
             status: spec.status,
         }
     }
@@ -175,7 +177,7 @@ mod tests {
     use super::*;
     use crate::config::{Game, ListingStatus, MapMarks};
     use crate::item::parse;
-    use crate::trade::CorruptedSearch;
+    use crate::trade::{CorruptedSearch, RaritySearch};
 
     fn spec() -> Spec {
         Spec {
@@ -188,6 +190,7 @@ mod tests {
             category: Some("map".into()),
             corrupted: false,
             search_corrupted: CorruptedSearch::Any,
+            search_rarity: Some(RaritySearch::Rare),
             class: "Maps".into(),
             item_level: Some(81),
             filters: Vec::new(),
@@ -371,7 +374,7 @@ mod tests {
         );
         assert_eq!(
             json.spec,
-            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","status":"securable"}"#,
+            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","status":"securable"}"#,
             "the filters are the SearchFilters model's rows"
         );
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);

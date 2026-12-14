@@ -119,6 +119,7 @@ QtObject {
     function clearBound(index, bound) { recordEdit(["clearBound", index, bound]) }
     function toggleBase() { recordEdit(["toggleBase"]) }
     function stepCorruptedSearch() { recordEdit(["stepCorruptedSearch"]) }
+    function chooseRarity(rarity) { recordEdit(["chooseRarity", rarity]) }
     function toggleSellers() { recordEdit(["toggleSellers"]) }
     function markMapMod(template, level) {}
     function overlayCorner(side, marginSide, marginTop, width, monitor) {
