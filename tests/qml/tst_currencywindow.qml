@@ -41,6 +41,7 @@ Item {
         function cleanup() {
             currency.hide()
             Backend.gameLabel = "PoE 1 · Standard"
+            Backend.textScale = 1
             Market.calls = []
         }
 
@@ -185,6 +186,12 @@ Item {
             compare(have().item, null)
             compare(want().item, null)
             compare(Market.calls.slice(0, 2), ["clear", "load"])
+        }
+
+        function test_text_follows_the_size_chosen_in_settings() {
+            const atM = currency.font.pointSize
+            Backend.textScale = 1.3
+            fuzzyCompare(currency.font.pointSize, atM * 1.3, 1e-6)
         }
     }
 }

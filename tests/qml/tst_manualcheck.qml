@@ -25,7 +25,10 @@ Item {
             waitForRendering(manual.contentItem)
             input().text = ""
         }
-        function cleanup() { manual.hide() }
+        function cleanup() {
+            manual.hide()
+            Backend.textScale = 1
+        }
 
         function input() { return findChild(manual.contentItem, "itemText") }
         function errorLabel() { return findChild(manual.contentItem, "checkError") }
@@ -92,6 +95,13 @@ Item {
         function test_settings_opens_from_its_button() {
             mouseClick(button("settings"))
             compare(Backend.settingsOpened, 1)
+        }
+
+        function test_text_follows_the_size_chosen_in_settings() {
+            const check = findChild(manual.contentItem, "checkPrice")
+            const atM = check.font.pointSize
+            Backend.textScale = 1.15
+            fuzzyCompare(check.font.pointSize, atM * 1.15, 1e-6)
         }
     }
 }

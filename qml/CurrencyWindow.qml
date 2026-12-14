@@ -11,10 +11,13 @@ import "textScale.js" as TextScale
 ApplicationWindow {
     id: win
     title: "Looting Glass — Currency"
-    width: 700
-    height: 520
-    minimumWidth: 600
-    minimumHeight: 420
+    // The desktop's font at the text size chosen in Settings, for every control in the window.
+    font.pointSize: TextScale.points(10)
+    // Sized for the text, at any text size.
+    width: TextScale.pixels(700)
+    height: TextScale.pixels(520)
+    minimumWidth: TextScale.pixels(600)
+    minimumHeight: TextScale.pixels(420)
     visible: false
     AppTheme { id: theme; target: win.palette }
 

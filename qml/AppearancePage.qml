@@ -7,7 +7,8 @@ import "json.js" as Json
 import "textScale.js" as TextScale
 
 // Settings → Appearance: theme tiles, a preset's light or dark variant, the theme code to share
-// it, and on the right a preview in the colours chosen, with Custom's colour fields below it.
+// it and the text size, and on the right a preview in the colours chosen, with Custom's colour
+// fields below it.
 // Edits stay here until Settings saves them: load() takes the config's [appearance],
 // appearance() gives it back.
 RowLayout {
@@ -24,9 +25,13 @@ RowLayout {
     signal saveAndRestart()
 
     readonly property var modes: [["system", "Auto"], ["light", "Light"], ["dark", "Dark"]]
+    // `TextSize`'s names, with the label and tooltip of each.
+    readonly property var textSizes: [["small", "S", "Small"], ["medium", "M", "Medium: your desktop's font"],
+                                      ["large", "L", "Large"], ["extra-large", "XL", "Extra large"]]
     property string themeId: "system"
     property string mode: "system"
     property string colors: ""
+    property string textSize: "medium"
 
     // The preview for a theme Rust's answer couldn't be read for: no colours to show, and an error,
     // so Settings won't save it.
@@ -45,13 +50,14 @@ RowLayout {
     readonly property bool preset: !custom && themeId !== "system"
 
     function appearance() {
-        return { theme: themeId, mode: mode, colors: colors }
+        return { theme: themeId, mode: mode, colors: colors, text_size: textSize }
     }
 
     function load(a) {
         themeId = a.theme
         mode = a.mode
         colors = a.colors
+        textSize = a.text_size
         showColors()
     }
 
@@ -190,6 +196,25 @@ RowLayout {
             color: page.appTheme.secondaryText
             wrapMode: Text.Wrap
             Layout.preferredWidth: TextScale.pixels(268)
+        }
+
+        SectionLabel { text: "Text size"; Layout.topMargin: 6 }
+        RowLayout {
+            spacing: 4
+            Repeater {
+                model: page.textSizes
+                Button {
+                    required property var modelData
+                    objectName: "textSize-" + modelData[0]
+                    text: modelData[1]
+                    // As narrow as the letters need, so the row fits the column beside the preview.
+                    Layout.preferredWidth: TextScale.pixels(48)
+                    highlighted: page.textSize === modelData[0]
+                    ToolTip.visible: hovered
+                    ToolTip.text: modelData[2]
+                    onClicked: page.textSize = modelData[0]
+                }
+            }
         }
 
         ColumnLayout {

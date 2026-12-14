@@ -65,11 +65,11 @@ wider than `width` when its buttons need more room, as they do in a large or wid
 
 ## Appearance
 
-*Settings → Appearance* picks the colours of the overlay and the other windows, with a preview of
-the overlay in the colours chosen.
+*Settings → Appearance* picks the colours and the text size of the overlay and the other windows,
+with a preview of the overlay in the colours chosen.
 
 <p>
-  <img src="screenshots/settings-appearance.png" alt="Settings: theme tiles, theme code and a preview of the overlay" width="420">
+  <img src="screenshots/settings-appearance.png" alt="Settings: theme tiles, theme code, text size and a preview of the overlay" width="420">
 </p>
 
 - **System** keeps your desktop's colours: the KDE colour scheme, or Windows' light or dark mode
@@ -90,11 +90,17 @@ meaning in every theme: deadly mods and falling prices are always red.
 Switching between System and the other themes takes effect after Looting Glass restarts (*Save and
 restart*); the others apply when you save.
 
+**Text size** makes the text in every window smaller or larger than your desktop's font: *S*, *M*
+(your desktop's font, the default), *L* or *XL*. Columns and windows grow with it, and it applies
+when you save. On Windows, whose font is a little smaller than the size the windows were drawn
+for, *L* matches it.
+
 ```toml
 [appearance]
 theme = "system"         # "system", "looting-glass", "exile", "frost", "verdant" or "custom"
 mode = "system"          # a built-in theme's variant: "system" (Auto), "light" or "dark"
 colors = ""              # "custom" only: a theme code (background, accent, selection bar)
+text_size = "medium"     # "small", "medium" (the desktop's font), "large" or "extra-large"
 ```
 
 On Windows the defaults are `theme = "looting-glass"` and `mode = "dark"`, the look of the

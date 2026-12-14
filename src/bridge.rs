@@ -72,6 +72,8 @@ pub mod qobject {
         #[qproperty(QString, theme_looks)]
         /// The windows use KDE's Breeze style, not Fusion (`theme::Style`); fixed at start.
         #[qproperty(bool, breeze_style)]
+        /// The desktop's font is multiplied by this (`TextSize::scale`), in every window.
+        #[qproperty(f64, text_scale)]
         type Backend = super::BackendRust;
 
         #[qinvokable]
@@ -242,6 +244,7 @@ pub struct BackendRust {
     last_checked: QString,
     theme_looks: QString,
     breeze_style: bool,
+    text_scale: f64,
 }
 
 type UiFn = Box<dyn FnOnce(Pin<&mut qobject::Backend>) + Send>;
@@ -286,7 +289,7 @@ fn to_screen(size: &QSizeF) -> placement::ScreenSize {
     placement::ScreenSize { width: size.width().round() as i32, height: size.height().round() as i32 }
 }
 
-/// Push config-derived values (game label, overlay geometry, colours) to QML.
+/// Push config-derived values (game label, overlay geometry, colours, text size) to QML.
 pub fn apply_config(cfg: &Config) {
     ui(config_values(cfg));
 }
@@ -297,6 +300,7 @@ fn config_values(cfg: &Config) -> impl FnOnce(Pin<&mut qobject::Backend>) + Send
     let info_label = q(cfg.links.site.label());
     let looks = Theme::from_config(&cfg.appearance).looks(cfg.appearance.mode);
     let looks = q(serde_json::to_string(&looks).unwrap_or_default());
+    let text_scale = cfg.appearance.text_size.scale();
     move |mut b| {
         b.as_mut().set_game_label(label);
         b.as_mut().set_info_label(info_label);
@@ -308,6 +312,7 @@ fn config_values(cfg: &Config) -> impl FnOnce(Pin<&mut qobject::Backend>) + Send
         b.as_mut().set_margin_side(o.margin_side);
         b.as_mut().set_pinned(o.pinned);
         b.as_mut().set_theme_looks(looks);
+        b.as_mut().set_text_scale(text_scale);
     }
 }
 

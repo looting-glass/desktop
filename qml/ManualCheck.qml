@@ -8,10 +8,13 @@ import "textScale.js" as TextScale
 ApplicationWindow {
     id: win
     title: "Looting Glass"
-    width: 560
-    height: 460
-    minimumWidth: 420
-    minimumHeight: 340
+    // The desktop's font at the text size chosen in Settings, for every control in the window.
+    font.pointSize: TextScale.points(10)
+    // Sized for the text, at any text size.
+    width: TextScale.pixels(560)
+    height: TextScale.pixels(460)
+    minimumWidth: TextScale.pixels(420)
+    minimumHeight: TextScale.pixels(340)
     visible: false
     AppTheme { id: theme; target: win.palette }
     FirstFrameMark { window: win; mark: "manual" }

@@ -1,10 +1,19 @@
 import QtQuick
+import QtQuick.Controls
 import QtTest
+import dev.lootingglass
 import "../../qml/textScale.js" as TextScale
 
-// Sizes given at a 10-point font, scaled to the font in use.
+// Sizes given at a 10-point font, scaled to the font in use and the text size chosen in Settings.
 TestCase {
     name: "TextScale"
+
+    Label { id: label; text: "Kaom's Heart"; font.pointSize: TextScale.points(10) }
+    Label { id: column; text: "Price"; width: TextScale.pixels(120) }
+
+    function cleanup() {
+        Backend.textScale = 1
+    }
 
     function test_scaled_data() {
         return [
@@ -28,5 +37,12 @@ TestCase {
 
     function test_pixels_stay_whole() {
         compare(TextScale.pixels(121) % 1, 0)
+    }
+
+    function test_text_and_columns_follow_the_size_chosen_without_a_restart() {
+        const atM = [label.font.pointSize, column.width]
+        Backend.textScale = 1.3
+        fuzzyCompare(label.font.pointSize, atM[0] * 1.3, 1e-6)
+        compare(column.width, Math.round(atM[1] * 1.3))
     }
 }

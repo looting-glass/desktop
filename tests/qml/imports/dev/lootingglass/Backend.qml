@@ -8,6 +8,8 @@ import QtQuick
 QtObject {
     // ── Look ──────────────────────────────────────────────────────────
     property bool breezeStyle: false
+    // Settings → Appearance's text size, as a factor of the desktop's font.
+    property real textScale: 1
     // AppTheme's colours (`theme::Looks` as JSON), the same in light and dark, with no palette to
     // set.
     readonly property var look: ({ secondaryText: 0.7, faintText: 0.5, danger: "red", caution: "orange", positive: "green" })
@@ -59,7 +61,7 @@ QtObject {
         poe1: { league: "Standard", map_check: { deadly: [], annoying: [] } },
         poe2: { league: "Standard", map_check: { deadly: [], annoying: [] } },
         trade: { status: "securable", stat_tolerance: 20, min_from_tier: false, max_results: 20 },
-        appearance: { theme: "system", mode: "system", colors: "" },
+        appearance: { theme: "system", mode: "system", colors: "", text_size: "medium" },
         updates: { check: true }, links: { site: "poedb" }, map_check: { enabled: true },
         chat: { commands: [] },
     })

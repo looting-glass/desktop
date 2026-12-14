@@ -1,5 +1,6 @@
 .pragma library
 
-// Every warning but the one the off-screen platform logs for each window's raise(), which it can't
-// do, for failOnWarning.
-const unexpected = /^(?!.*This plugin does not support raise\(\)).*/
+// Every warning but the ones the off-screen platform logs for what it can't do, for failOnWarning:
+// each window's raise(), and passing a window's minimum size on (propagateSizeHints), which a new
+// text size changes.
+const unexpected = /^(?!.*This plugin does not support (raise|propagateSizeHints)\(\)).*/

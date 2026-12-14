@@ -157,6 +157,8 @@ Window {
         ScrollView {
             id: scroll
             anchors { fill: parent; margins: card.padding }
+            // The desktop's font at the text size chosen in Settings, for every control on the card.
+            font.pointSize: TextScale.points(10)
             contentWidth: availableWidth
 
             ColumnLayout {

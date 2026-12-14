@@ -1,6 +1,7 @@
 import QtQuick
 import dev.lootingglass
 import "json.js" as Json
+import "textScale.js" as TextScale
 
 // LOOTINGGLASS_SNAPSHOT: pictures of the windows for docs/screenshots, saved in `dir` once the
 // demo price check's result is on screen: the overlay (or the map check), the manual check, the
@@ -39,8 +40,9 @@ Item {
             window: settingsWindow.window(), item: settingsWindow.window().content, file: file,
             prepare: () => {
                 const w = settingsWindow.window()
-                w.width = 760
-                w.height = height || 440
+                // Sizes at the 10-point font, scaled like the window's own.
+                w.width = TextScale.pixels(760)
+                w.height = TextScale.pixels(height || 440)
                 // Showing loads the config, which the appearance preview goes back to.
                 w.show()
                 w.showPage(page)
@@ -77,7 +79,7 @@ Item {
             settingsShot("settings-appearance.png", "Appearance"),
             // Colours unlike the built-in themes', to show a theme of your own.
             settingsShot("settings-custom-theme.png", "Appearance", 0,
-                         { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8" }),
+                         { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8", text_size: "medium" }),
             // Tall enough for all three sections and a chat command of your own.
             settingsShot("settings-shortcuts.png", "Shortcuts", 760),
             settingsShot("settings-about.png", "About"),

@@ -28,6 +28,7 @@ Item {
         }
         function cleanup() {
             settings.hide()
+            Backend.textScale = 1
             Backend.config = defaultConfig
         }
 
@@ -85,6 +86,20 @@ Item {
             const saved = JSON.parse(Backend.savedConfigs[0])
             compare(saved.chat.commands, [{ id: "chat-1", line: "/afk" }, { id: "", line: "/oos" }])
             compare(saved.chat.last_id, 1, "the ids are Rust's to give")
+        }
+
+        function test_save_writes_the_text_size_chosen() {
+            settings.showPage("Appearance")
+            waitForRendering(settings.contentItem)
+            mouseClick(findChild(settings.contentItem, "textSize-large"))
+            verify(settings.save())
+            compare(JSON.parse(Backend.savedConfigs[0]).appearance.text_size, "large")
+        }
+
+        function test_text_follows_the_size_chosen() {
+            const atM = settings.font.pointSize
+            Backend.textScale = 0.9
+            fuzzyCompare(settings.font.pointSize, atM * 0.9, 1e-6)
         }
     }
 }

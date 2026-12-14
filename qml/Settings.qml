@@ -10,10 +10,13 @@ import "textScale.js" as TextScale
 ApplicationWindow {
     id: win
     title: "Looting Glass Settings"
-    width: 760
-    height: 500
-    minimumWidth: 620
-    minimumHeight: 420
+    // The desktop's font at the text size chosen in Settings, for every control in the window.
+    font.pointSize: TextScale.points(10)
+    // Sized for the text, at any text size.
+    width: TextScale.pixels(760)
+    height: TextScale.pixels(500)
+    minimumWidth: TextScale.pixels(620)
+    minimumHeight: TextScale.pixels(420)
     visible: false
 
     property var cfg: ({})

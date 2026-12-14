@@ -31,6 +31,7 @@ Item {
         }
         function cleanup() {
             Backend.overlayVisible = false
+            Backend.textScale = 1
             Backend.overlayState = ""
             Backend.spec = ""
             Backend.check = 0
@@ -168,6 +169,14 @@ Item {
             Backend.check++
             Backend.overlayState = "result"
             compare(Backend.searches, 0, "the press was for the item before")
+        }
+
+        function test_text_follows_the_size_chosen_in_settings() {
+            showResult()
+            const search = findChild(overlay, "searchButton")
+            const atM = search.font.pointSize
+            Backend.textScale = 1.3
+            fuzzyCompare(search.font.pointSize, atM * 1.3, 1e-6)
         }
     }
 }
