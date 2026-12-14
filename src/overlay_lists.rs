@@ -1,18 +1,20 @@
-//! What the overlay's list models (`SearchFilters`, `Listings`) were last sent, and what a change
-//! to the view sends them. A change is checked against what was sent, so the many changes that
-//! touch neither list (a poe.ninja price, the state) send nothing and copy no listings.
+//! What the overlay's list models (`SearchFilters`, `Listings`, `PaneMods`) were last sent, and
+//! what a change to the view sends them. A change is checked against what was sent, so the many
+//! changes that touch no list (a poe.ninja price, the state) send nothing and copy no listings.
 
 use crate::check::Ticket;
 use crate::filter_row::FilterRow;
+use crate::item_pane::PaneMod;
 use crate::overlay_view::OverlayView;
 use crate::trade::Listing;
 
-/// The lists as `SearchFilters` and `Listings` were last sent them, and the check they're for.
+/// The lists as the models were last sent them, and the check they're for.
 #[derive(Debug, Default)]
 pub struct SentLists {
     check: Option<Ticket>,
     filter_rows: Vec<FilterRow>,
     listings: Vec<Listing>,
+    open_listing: Option<usize>,
 }
 
 /// What a change to the view sends the list models; none for a list that didn't change.
@@ -20,6 +22,8 @@ pub struct SentLists {
 pub struct ListsChange {
     pub filter_rows: Option<FilterRowsChange>,
     pub listings: Option<Vec<Listing>>,
+    /// The open listing's mod lines, none with no listing open.
+    pub pane_mods: Option<Vec<PaneMod>>,
 }
 
 /// How the filters' model shows its new rows.
@@ -49,7 +53,11 @@ impl SentLists {
         if let Some(listings) = &listings {
             self.listings.clone_from(listings);
         }
-        ListsChange { filter_rows, listings }
+        // The open listing's lines change only with it, or with the listings while one is open.
+        let reopened = view.open_listing != self.open_listing || (listings.is_some() && view.open_listing.is_some());
+        let pane_mods = reopened.then(|| view.pane_mods());
+        self.open_listing = view.open_listing;
+        ListsChange { filter_rows, listings, pane_mods }
     }
 }
 
@@ -114,7 +122,7 @@ mod tests {
         view.listings = vec![listing("12 chaos")];
         sent.send(&view);
         view.ninja = "12 chaos".into();
-        assert_eq!(sent.send(&view), ListsChange { filter_rows: None, listings: None });
+        assert_eq!(sent.send(&view), ListsChange { filter_rows: None, listings: None, pane_mods: None });
     }
 
     #[test]
@@ -127,5 +135,21 @@ mod tests {
         assert_eq!(sent.send(&view).listings, None);
         view.listings.clear();
         assert_eq!(sent.send(&view).listings, Some(Vec::new()), "none, as for the next item");
+    }
+
+    #[test]
+    fn an_open_listings_mod_lines_are_sent_once() {
+        let mut sent = SentLists::default();
+        let mut view = checked(Current::default().new_item());
+        let mut boots = listing("12 chaos");
+        boots.item = crate::trade::parse_listed_item(&serde_json::json!({ "explicitMods": ["+52 to maximum Life"] }));
+        view.found(vec![boots], 1, "https://trade/abc".into());
+        assert_eq!(sent.send(&view).pane_mods, None, "no listing open");
+        view.click_listing(0);
+        let lines = sent.send(&view).pane_mods.expect("the open listing's lines");
+        assert_eq!(lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["+52 to maximum Life"]);
+        assert_eq!(sent.send(&view).pane_mods, None);
+        view.close_listing();
+        assert_eq!(sent.send(&view).pane_mods, Some(Vec::new()), "the pane closed");
     }
 }

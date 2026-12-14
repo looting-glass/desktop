@@ -8,6 +8,7 @@
 //! in: a fractured mod is among the explicit ones) and, for an affix, its tier and roll ranges.
 
 use crate::item::{ModKind, Rarity, roll_range, without_markup};
+use serde::Serialize;
 use serde_json::Value;
 
 /// A listed item, as its pane shows it.
@@ -39,7 +40,7 @@ pub struct ListedItem {
 }
 
 /// One property line of a listed item.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Property {
     /// "Quality: +20%", without PoE 2's keyword markup.
     pub text: String,

@@ -79,6 +79,22 @@ pub fn height_limit(top: i32, screen: ScreenSize) -> i32 {
     screen.height - top - BOTTOM_GAP
 }
 
+/// Whether a listing's item pane, `pane` pixels wide, opens on the left of an overlay `width`
+/// pixels wide whose left edge is at `x`. It opens on the right where it fits there, else on the
+/// side with more room: an overlay at the monitor's right edge opens it to the left.
+pub fn pane_on_left(x: i32, width: i32, pane: i32, screen: ScreenSize) -> bool {
+    let room_right = screen.width - x - width;
+    room_right < pane && x > room_right
+}
+
+/// The left edge of the overlay and its item pane together, `width + pane` pixels wide, for an
+/// overlay whose own left edge is at `x`: the pane beside it on the side `pane_on_left` picked,
+/// kept on the monitor where both don't fit on that side, which moves the overlay over too.
+pub fn with_pane_left_edge(x: i32, width: i32, pane: i32, on_left: bool, screen: ScreenSize) -> i32 {
+    let left = if on_left { x - pane } else { x };
+    left.min(screen.width - width - pane).max(0)
+}
+
 /// `value` rounded into `min..=max`; `min` wins when the range is empty (nothing fits).
 fn clamp(value: f64, min: i32, max: i32) -> i32 {
     (value.round() as i32).min(max).max(min)
@@ -177,6 +193,39 @@ mod tests {
         assert_eq!(dragged_height(80.0, 400.0, -1000.0, SCREEN), 150);
         assert_eq!(dragged_height(80.0, 400.0, 5000.0, SCREEN), 1320);
         assert_eq!(height_limit(80, SCREEN), 1320);
+    }
+
+    #[test]
+    fn the_pane_opens_on_the_right_where_it_fits() {
+        assert!(!pane_on_left(24, 380, 420, SCREEN), "at the left edge");
+        assert!(!pane_on_left(1000, 380, 420, SCREEN), "in the middle");
+        assert!(!pane_on_left(1760, 380, 420, SCREEN), "just fits: 2560 - 1760 - 380 = 420");
+    }
+
+    #[test]
+    fn the_pane_opens_on_the_left_where_the_right_has_no_room() {
+        assert!(pane_on_left(2156, 380, 420, SCREEN), "at the right edge");
+        assert!(pane_on_left(1761, 380, 420, SCREEN), "a pixel short on the right");
+    }
+
+    #[test]
+    fn on_a_monitor_too_small_for_either_the_pane_takes_the_side_with_more_room() {
+        let small = ScreenSize { width: 1000, height: 800 };
+        assert!(!pane_on_left(100, 380, 420, small), "100 on the left, 520 on the right");
+        assert!(pane_on_left(400, 380, 420, small), "400 on the left, 220 on the right");
+    }
+
+    #[test]
+    fn the_overlay_stays_put_where_its_pane_fits_beside_it() {
+        assert_eq!(with_pane_left_edge(24, 380, 420, false, SCREEN), 24);
+        assert_eq!(with_pane_left_edge(2156, 380, 420, true, SCREEN), 1736);
+    }
+
+    #[test]
+    fn where_the_pane_doesnt_fit_both_move_onto_the_monitor() {
+        let small = ScreenSize { width: 1000, height: 800 };
+        assert_eq!(with_pane_left_edge(400, 380, 420, true, small), 0, "400 left of the overlay, 420 wanted");
+        assert_eq!(with_pane_left_edge(300, 380, 420, false, small), 200, "320 right of the overlay");
     }
 
     #[test]

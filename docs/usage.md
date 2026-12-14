@@ -79,6 +79,21 @@ unit and a link to the same exchange search.
 Listings show price, item level, listing age and seller. *Trade* opens the full search on
 pathofexile.com.
 
+### A listing's item
+
+Click a listing, or move to it with Tab and press Enter, to see the item it sells in a pane beside
+the listings: its name and base, rarity and item level, properties, requirements and sockets, and
+its mods under a heading for each kind (implicit, rune, fractured, explicit, crafted, …), with
+corrupted, mirrored or unidentified at the end. Values the item's own mods raise are in the
+accent colour, as the game shows them in blue.
+
+The overlay grows to make room: to the right, or to the left when the overlay is at the right
+edge of the screen. Click another listing to see its item instead. Clicking the open listing
+again, *Hide*, Esc or a new price check closes the pane. The pane shows what the search already
+fetched, so it sends no requests.
+
+<img src="screenshots/item-pane.png" alt="The overlay with a listing's item open in a pane beside it" width="600">
+
 ### Suggested price
 
 Above the listings, Looting Glass suggests what to list your item at, such as *List at about

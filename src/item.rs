@@ -20,19 +20,23 @@ pub enum Rarity {
     Other,
 }
 
+// Named as the game and the trade site write them.
+named_enum!(Rarity, "rarity", {
+    Normal => "Normal",
+    Magic => "Magic",
+    Rare => "Rare",
+    Unique => "Unique",
+    Currency => "Currency",
+    Gem => "Gem",
+    DivinationCard => "Divination Card",
+    Other => "Other",
+});
+
 impl Rarity {
-    /// The rarity the game and the trade site name ("Rare", "Divination Card").
+    /// The rarity the game and the trade site name ("Rare", "Divination Card"); `Other` for one
+    /// the app doesn't know ("Sanctified").
     pub fn from_name(name: &str) -> Rarity {
-        match name {
-            "Normal" => Rarity::Normal,
-            "Magic" => Rarity::Magic,
-            "Rare" => Rarity::Rare,
-            "Unique" => Rarity::Unique,
-            "Currency" => Rarity::Currency,
-            "Gem" => Rarity::Gem,
-            "Divination Card" => Rarity::DivinationCard,
-            _ => Rarity::Other,
-        }
+        name.parse().unwrap_or(Rarity::Other)
     }
 
     /// Sold by its name alone, so poe.ninja and the bulk exchange price it. Other items are priced

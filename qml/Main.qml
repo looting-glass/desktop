@@ -25,6 +25,7 @@ ApplicationWindow {
     readonly property int minimumCardWidth: Math.ceil(col.Layout.minimumWidth + scroll.leftPadding + scroll.rightPadding)
                                             + 2 * card.padding
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
+    // The item pane scrolls within that height.
     readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && !devRun.fitsContent ? Backend.overlayMaxHeight : card.implicitHeight,
                                                   Backend.overlayHeightLimit(cardY, monitorSize))
     property int marginTop: Backend.marginTop
@@ -41,8 +42,19 @@ ApplicationWindow {
     readonly property point cardCorner: Backend.overlayCorner(side, marginSide, marginTop, overlayWidth, monitorSize)
     readonly property int cardX: cardCorner.x
     readonly property int cardY: cardCorner.y
-    readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, cardY, overlayWidth, overlayHeight)
-                                                   : Qt.rect(0, 0, overlayWidth, overlayHeight)
+    // The item pane beside the listings, while a listing is open: the card grows by its width,
+    // on the side `placement::pane_on_left` picks, and the overlay's own part stays where it was
+    // (unless the two don't fit on the monitor that way). Its width follows the text size, like
+    // the listings' columns.
+    readonly property var itemPane: Json.parse(Backend.itemPane, null, "item pane")
+    readonly property int paneWidth: itemPane !== null ? TextScale.pixels(360) : 0
+    readonly property bool paneOnLeft: paneWidth > 0 && Backend.paneOnLeft(cardX, overlayWidth, paneWidth, monitorSize)
+    // Where the overlay's own part is drawn in the card: after the pane when it's on the left.
+    readonly property int ownX: paneOnLeft ? paneWidth : 0
+    // Everything drawn, the pane included, on the monitor (read from C++ to place a tool window).
+    readonly property rect placedRect: Qt.rect(paneWidth > 0 ? Backend.withPaneLeftEdge(cardX, overlayWidth, paneWidth, paneOnLeft, monitorSize) : cardX,
+                                               cardY, overlayWidth + paneWidth, overlayHeight)
+    readonly property rect cardRect: coversMonitor ? placedRect : Qt.rect(0, 0, placedRect.width, placedRect.height)
     OverlayDrag { id: overlayDrag; window: win; handle: header.handle }
     // Resize for a ResizeEdge dragged dx across or dy down since the press. On the right-hand
     // side the free edge is the left one: the margin keeps the right edge in place as the
@@ -142,9 +154,11 @@ ApplicationWindow {
     // the controls always agree (SystemPalette can differ from the Quick Controls palette).
     readonly property var pal: win.palette
     AppTheme { id: theme; target: win.palette }
-    // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
+    // The keys that hide the overlay. Pinned: only Esc (or ✕) closes, so Space and clicking the
+    // game leave it open. While the item pane shows, Esc is the pane's and closes it first.
+    readonly property var hideKeys: [paneWidth > 0 ? "" : "Escape", Backend.pinned ? "" : "Space"].filter(key => key)
     // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
-    Shortcut { enabled: !devRun.measuring; sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
+    Shortcut { enabled: !devRun.measuring; sequences: win.hideKeys; onActivated: Backend.hideOverlay() }
 
     Rectangle {
         id: card
@@ -154,14 +168,16 @@ ApplicationWindow {
         y: win.cardRect.y
         width: win.cardRect.width
         height: win.cardRect.height
-        implicitHeight: col.implicitHeight + 2 * padding
+        implicitHeight: Math.max(col.implicitHeight, pane.visible ? pane.contentHeight : 0) + 2 * padding
         radius: 8
         color: pal.window
         border.color: pal.mid
 
         ScrollView {
             id: scroll
-            anchors { fill: parent; margins: card.padding }
+            anchors { fill: parent; margins: card.padding
+                      leftMargin: card.padding + win.ownX
+                      rightMargin: card.padding + win.paneWidth - win.ownX }
             contentWidth: availableWidth
 
             ColumnLayout {
@@ -280,7 +296,9 @@ ApplicationWindow {
                     listings: Listings
                     searched: Backend.overlayState === "result"
                     blurSellers: devRun.hidesPrivate
+                    openRow: Backend.openListing
                     Layout.fillWidth: true
+                    onListingClicked: row => Backend.clickListing(row)
                 }
                 OverlayFooter {
                     appTheme: theme
@@ -293,12 +311,33 @@ ApplicationWindow {
                 }
             }
         }
+        // After the overlay's own part, so Tab reaches the pane's Hide last.
+        ListingDetails {
+            id: pane
+            appTheme: theme
+            item: win.itemPane
+            mods: PaneMods
+            x: (win.paneOnLeft ? 0 : win.ownX + win.overlayWidth) + card.padding
+            y: card.padding
+            width: win.paneWidth - 2 * card.padding
+            height: parent.height - 2 * card.padding
+            onHideClicked: Backend.closeListing()
+        }
+        // Between the pane and the overlay's own part.
+        Rectangle {
+            visible: pane.visible
+            x: win.paneOnLeft ? win.ownX : win.overlayWidth - 1
+            width: 1
+            anchors { top: parent.top; bottom: parent.bottom; margins: card.padding }
+            color: pal.mid
+        }
+
         // Resize handles on the free edges (the other edges sit against the screen).
         ResizeEdge {
             horizontal: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.side === 1 ? 0 : parent.width - width
+            x: win.ownX + (win.side === 1 ? 0 : win.overlayWidth - width)
             width: 6
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -309,8 +348,8 @@ ApplicationWindow {
             vertical: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            anchors.left: parent.left
-            anchors.right: parent.right
+            x: win.ownX
+            width: win.overlayWidth
             anchors.bottom: parent.bottom
             height: 6
             cursorShape: Qt.SizeVerCursor
@@ -322,7 +361,7 @@ ApplicationWindow {
             vertical: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.side === 1 ? 0 : parent.width - width
+            x: win.ownX + (win.side === 1 ? 0 : win.overlayWidth - width)
             anchors.bottom: parent.bottom
             width: 16
             height: 16

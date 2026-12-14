@@ -37,6 +37,10 @@ pub mod qobject {
         #[qproperty(QString, ninja_detail)]
         #[qproperty(QString, exchange)]
         #[qproperty(QString, map_info)]
+        /// The listing open in the item pane, by its row; -1 for none.
+        #[qproperty(i32, open_listing)]
+        /// The open listing's item above its mods (`ItemPane`), as JSON; empty for none.
+        #[qproperty(QString, item_pane)]
         #[qproperty(i32, overlay_max_height)]
         #[qproperty(QString, snapshot_dir)]
         #[qproperty(QString, demo_text)]
@@ -126,6 +130,18 @@ pub mod qobject {
         fn choose_rarity(self: Pin<&mut Backend>, rarity: &QString);
         #[qinvokable]
         fn toggle_sellers(self: Pin<&mut Backend>);
+        /// The listing in row `row` was clicked: its item opens in the pane, or closes there.
+        #[qinvokable]
+        fn click_listing(self: Pin<&mut Backend>, row: i32);
+        /// Hide or Esc in the item pane: it closes.
+        #[qinvokable]
+        fn close_listing(self: Pin<&mut Backend>);
+        /// Whether a pane `pane` pixels wide opens on the left of the overlay, and where the two
+        /// start together on the monitor (`placement`).
+        #[qinvokable]
+        fn pane_on_left(self: &Backend, x: i32, width: i32, pane: i32, screen: &QSizeF) -> bool;
+        #[qinvokable]
+        fn with_pane_left_edge(self: &Backend, x: i32, width: i32, pane: i32, on_left: bool, screen: &QSizeF) -> i32;
         #[qinvokable]
         fn check_text(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
@@ -185,6 +201,7 @@ pub mod qobject {
 use crate::config::{Config, Game};
 use crate::edited_spec::{Bound, EditedSpec};
 use crate::list_model::qml_row;
+use crate::overlay_view::OverlayView;
 use crate::platform::{Desktop, Platform};
 use crate::theme::{self, Theme};
 use crate::trade::RaritySearch;
@@ -212,6 +229,9 @@ pub struct BackendRust {
     exchange: QString,
     /// Map check view as JSON (`mapcheck::MapView`), or empty.
     map_info: QString,
+    /// -1 from the start (`initialize`): no listing is open until one is clicked.
+    open_listing: i32,
+    item_pane: QString,
     overlay_max_height: i32,
     snapshot_dir: QString,
     demo_text: QString,
@@ -331,6 +351,7 @@ impl cxx_qt::Initialize for qobject::Backend {
             }
         }
         self.as_mut().set_measuring(crate::dev::is_set(crate::dev::MEASURE));
+        self.as_mut().set_open_listing(-1);
         self.as_mut().set_version(q(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_breeze_style(crate::STYLE.get() == Some(&theme::Style::Breeze));
         let _ = UI.set(Mutex::new(self.qt_thread()));
@@ -599,6 +620,24 @@ impl qobject::Backend {
 
     fn toggle_sellers(self: Pin<&mut Self>) {
         overlay::edit(self, EditedSpec::toggle_sellers);
+    }
+
+    fn click_listing(self: Pin<&mut Self>, row: i32) {
+        if let Some(row) = qml_row(row, "the overlay's listings") {
+            overlay::change(self, move |view| view.click_listing(row));
+        }
+    }
+
+    fn close_listing(self: Pin<&mut Self>) {
+        overlay::change(self, OverlayView::close_listing);
+    }
+
+    fn pane_on_left(&self, x: i32, width: i32, pane: i32, screen: &QSizeF) -> bool {
+        placement::pane_on_left(x, width, pane, to_screen(screen))
+    }
+
+    fn with_pane_left_edge(&self, x: i32, width: i32, pane: i32, on_left: bool, screen: &QSizeF) -> i32 {
+        placement::with_pane_left_edge(x, width, pane, on_left, to_screen(screen))
     }
 
     fn measure_mark(&self, mark: &QString) {

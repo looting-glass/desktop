@@ -43,6 +43,10 @@ Item {
             Backend.placed = []
             Backend.ninja = ""
             Backend.ninjaDetail = ""
+            Backend.itemPane = ""
+            Backend.openListing = -1
+            Backend.side = 0
+            Backend.pinned = false
             Listings.clear()
             SearchFilters.clear()
             SearchFilters.enabledCount = 0
@@ -192,6 +196,53 @@ Item {
             tryVerify(() => tip.opened)
             fuzzyCompare(tip.font.pointSize, atM * 1.3, 1e-6)
             settings.ToolTip.hide()
+        }
+
+        // The pane's JSON for the first listing, as `ItemPane` gives it.
+        readonly property string itemPane: JSON.stringify({
+            listing: "Listing 1 of 1 · 1 chaos · 2h ago", name: "Havoc Stride", type_line: "Slink Boots", rarity: "Rare",
+            item_level: 75, influences: [], properties: [], requirements: "", sockets: "",
+            corrupted: false, mirrored: false, unidentified: false,
+        })
+
+        function test_an_open_listing_widens_the_card_by_the_pane() {
+            showResult()
+            // A copy: a rect read from a property follows it.
+            const r = overlay.placedRect
+            const before = Qt.rect(r.x, r.y, r.width, r.height)
+            Backend.itemPane = itemPane
+            Backend.openListing = 0
+            compare(overlay.placedRect.width, before.width + overlay.paneWidth)
+            compare(overlay.placedRect.y, before.y)
+            // The overlay's own part stays where it was, the pane on whichever side has room.
+            compare(overlay.placedRect.x, before.x - (overlay.paneOnLeft ? overlay.paneWidth : 0))
+            Backend.itemPane = ""
+            compare(overlay.placedRect, before, "closed again")
+        }
+
+        function test_clicking_a_listing_asks_for_its_item() {
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
+            showResult()
+            const walk = item => {
+                if (item.open !== undefined && item.clicked !== undefined) return item
+                for (const child of item.children) {
+                    const row = walk(child)
+                    if (row) return row
+                }
+                return null
+            }
+            Backend.listingClicks = []
+            mouseClick(walk(overlay.contentItem))
+            compare(Backend.listingClicks, [0])
+        }
+
+        function test_esc_is_the_panes_while_it_shows() {
+            showResult()
+            compare(overlay.hideKeys, ["Escape", "Space"])
+            Backend.itemPane = itemPane
+            compare(overlay.hideKeys, ["Space"])
+            Backend.pinned = true
+            compare(overlay.hideKeys, [], "pinned: only the pane's Esc and ✕")
         }
     }
 }

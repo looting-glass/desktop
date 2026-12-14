@@ -10,7 +10,9 @@ use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
-pub use listed_item::ListedItem;
+#[cfg(test)]
+pub use listed_item::parse as parse_listed_item;
+pub use listed_item::{ListedItem, Property};
 pub use rarity_search::RaritySearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};

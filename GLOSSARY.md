@@ -61,6 +61,11 @@ _Avoid_: result, offer
 The item a listing sells, as the trade site's reply describes it: its name, properties, sockets and
 mods with their tiers. Kept with the listing, so it can be shown without another request.
 
+**Item pane**:
+The pane that opens beside the overlay's listings when the player clicks one, showing its listed
+item.
+_Avoid_: details window, popup
+
 **Stale listing**:
 A listing older than a week, from a search that takes sellers who trade in person: shown dimmed,
 and left out of the suggested price, since it most likely won't sell. An instant-buyout search
