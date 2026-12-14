@@ -129,6 +129,8 @@ pub fn start_background() {
         ui(move |b| b.set_rate_wait(secs));
     });
     ratelimit::on_warning(|text| ui(move |b| b.set_rate_warning(q(text))));
+    #[cfg(unix)]
+    rt().spawn(quit_on_signals());
     rt().spawn(async move {
         Desktop::init().await;
         let desktop = q(serde_json::to_string(&Desktop::desktop_info().await).unwrap_or_default());
@@ -170,6 +172,25 @@ pub fn start_background() {
             tokio::spawn(handle(ev));
         }
     });
+}
+
+/// Ctrl+C or a `kill` ends the app the way the tray's Quit does, so it cleans up after itself on
+/// the desktop (`shortcut_pause::lift`).
+#[cfg(unix)]
+async fn quit_on_signals() {
+    use tokio::signal::unix::{SignalKind, signal};
+    for kind in [SignalKind::interrupt(), SignalKind::terminate()] {
+        match signal(kind) {
+            Ok(mut signals) => {
+                tokio::spawn(async move {
+                    while signals.recv().await.is_some() {
+                        quit(0);
+                    }
+                });
+            }
+            Err(e) => log::warn!("listening for {kind:?}: {e}"),
+        }
+    }
 }
 
 /// Show `msg`, a problem at start-up, on the overlay.
@@ -377,5 +398,6 @@ fn main() {
     // struct (laid out the same on both sides by `repr(C)`) while `start` and its 'static style
     // string are alive. It's called once, from the main thread, before any Qt object exists.
     let code = unsafe { lootingglass_qt_main(&start) };
+    platform::shortcut_pause::lift();
     std::process::exit(code);
 }

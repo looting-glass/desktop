@@ -33,6 +33,7 @@ pub trait Platform {
     /// (Hyprland); elsewhere an error.
     async fn use_shortcut_file(path: &str) -> Result<()>;
     /// Pause the global shortcuts while the settings window records keys (`on`), or resume them.
+    /// Called through `shortcut_pause`, which keeps the calls in order and lifts the pause on quit.
     async fn block_shortcuts(on: bool);
     /// Open the desktop's own shortcut editor, where it has one.
     async fn configure_shortcuts();
@@ -162,6 +163,7 @@ pub use linux::Linux as Desktop;
 mod game_clipboard;
 #[cfg(any(windows, test))]
 mod hotkey;
+pub mod shortcut_pause;
 pub use game_clipboard::clipboard_turn;
 
 #[cfg(windows)]
