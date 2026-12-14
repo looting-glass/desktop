@@ -4,8 +4,8 @@
 //! Every backend implements `Platform`, so the compiler checks each against the same contract,
 //! and `Desktop` names this build's.
 //!
-//! The overlay window itself is set up in `cpp/main.cpp` (layer-shell on Linux), as is the
-//! Windows tray icon (QSystemTrayIcon).
+//! The overlay window itself is set up in `cpp/overlay.cpp` (layer-shell on Wayland, a tool
+//! window elsewhere); the Windows tray icon (QSystemTrayIcon) in `cpp/main.cpp`.
 
 use crate::Event;
 use crate::config::Game;

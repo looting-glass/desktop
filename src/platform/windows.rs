@@ -8,8 +8,8 @@
 //!              tells the two games apart
 //! - tray:      QSystemTrayIcon in cpp/main.cpp, calling back into `lootingglass_tray_*` below
 //! - notify:    the tray icon's messages, shown as toasts
-//! - overlay:   frameless always-on-top Qt::Tool window (cpp/main.cpp); PoE must run in
-//!              windowed fullscreen, exclusive fullscreen can't be overlaid
+//! - overlay:   frameless always-on-top Qt::Tool window (cpp/tool_window_overlay.cpp); PoE must
+//!              run in windowed fullscreen, exclusive fullscreen can't be overlaid
 
 use super::{Copied, Platform, hotkey};
 use crate::Event;

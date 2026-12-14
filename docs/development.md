@@ -56,7 +56,7 @@ without hitting the trade API's rate limits on every run:
 | `LOOTINGGLASS_MOCK=1` | Uses canned API replies from `src/mock.rs`: no network. |
 | `LOOTINGGLASS_MOCK_UPDATE=1` | With `LOOTINGGLASS_MOCK`, also fakes a newer release, to work on the update UI. |
 | `LOOTINGGLASS_HTTP_CACHE=<dir>` | Records real API replies once and replays them on later runs. |
-| `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay, the manual check, the currency window and the settings, the source of `docs/screenshots`, then quits. |
+| `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay, the manual check, the currency window and the settings, the source of `docs/screenshots`, then quits. A picture that doesn't come out is named on stderr, and the run exits with an error. |
 | `LOOTINGGLASS_MEASURE=dev/boots.txt` | Measures memory and speed while price checking the file's text, prints them and exits (see below). |
 
 For example:
@@ -157,7 +157,8 @@ allocation.
 | `src/pinned_trades_model.rs`, `src/checked_route_model.rs`, `src/item_search_model.rs` | cxx-qt list models of the currency window: the pinned trades, the route last checked on the exchange, and each item picker's search results |
 | `src/list_model.rs` | What every list model shares: role values and the safe row-notification wrappers |
 | `qml/` | Overlay, manual check, currency and settings views |
-| `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, layer-shell setup, image providers |
+| `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, the tray on Windows, loading the QML |
+| `cpp/*overlay*` | The overlay's window: a layer-shell surface on Wayland, otherwise a tool window |
 | `cpp/bundled_svgs.*`, `cpp/item_icons.*` | Image providers for the bundled icons and GGG's item icons, so Qt loads no image plugins it doesn't need |
 | `docs/` | This documentation, also published on the website |
 
@@ -174,7 +175,7 @@ python3 dev/exchange_names.py
 
 ## Porting
 
-Everything outside `src/platform/` and the platform `#ifdef`s in `cpp/main.cpp` is
+Everything outside `src/platform/` and the platform `#ifdef`s in `cpp/` is
 platform-independent, and the QML uses only Qt Quick Controls (no KDE libraries) with bundled
 fallback icons. A new OS needs a module implementing the `Platform` trait in
 `src/platform/mod.rs`, which the compiler checks; `src/platform/windows.rs` is the smallest
