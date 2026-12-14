@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtTest
 import dev.lootingglass
 import "../../qml"
@@ -31,6 +32,7 @@ Item {
         }
         function cleanup() {
             Backend.overlayVisible = false
+            Backend.textScale = 1
             Backend.overlayState = ""
             Backend.spec = ""
             Backend.check = 0
@@ -168,6 +170,28 @@ Item {
             Backend.check++
             Backend.overlayState = "result"
             compare(Backend.searches, 0, "the press was for the item before")
+        }
+
+        function test_text_follows_the_size_chosen_in_settings() {
+            showResult()
+            const search = findChild(overlay, "searchButton")
+            const atM = search.font.pointSize
+            Backend.textScale = 1.3
+            fuzzyCompare(search.font.pointSize, atM * 1.3, 1e-6)
+        }
+
+        // Tooltips are popups of the window rather than of the card, so they need the size too.
+        function test_tooltips_follow_the_size_chosen_in_settings() {
+            showResult()
+            const settings = findChild(overlay, "settingsButton")
+            const atM = settings.font.pointSize
+            Backend.textScale = 1.3
+            // One tooltip is shared by every control, and takes its window's font when it shows.
+            settings.ToolTip.show(settings.ToolTip.text)
+            const tip = settings.ToolTip.toolTip
+            tryVerify(() => tip.opened)
+            fuzzyCompare(tip.font.pointSize, atM * 1.3, 1e-6)
+            settings.ToolTip.hide()
         }
     }
 }

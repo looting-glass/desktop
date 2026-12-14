@@ -7,13 +7,14 @@ import "json.js" as Json
 import "textScale.js" as TextScale
 
 // Settings window: category sidebar (like KDE System Settings) + one short form per page.
-ApplicationWindow {
+AppWindow {
     id: win
     title: "Looting Glass Settings"
-    width: 760
-    height: 500
-    minimumWidth: 620
-    minimumHeight: 420
+    sizeAtTen: Qt.size(760, 500)
+    minimumSizeAtTen: Qt.size(620, 420)
+    // What the sidebar, the widest and tallest page and the footer need at the least. Not their
+    // implicit size, which counts a wrapping label as one long line.
+    contentMinimumSize: Qt.size(body.Layout.minimumWidth, body.Layout.minimumHeight)
     visible: false
 
     property var cfg: ({})
@@ -170,6 +171,7 @@ ApplicationWindow {
         color: win.palette.window
 
         ColumnLayout {
+            id: body
             anchors.fill: parent
             spacing: 0
 
@@ -233,6 +235,8 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.margins: 8
+                    // Room between the widest page and the window's edge.
+                    Layout.rightMargin: 16
                     currentIndex: {
                         const shown = win.listedPages[nav.currentIndex]
                         for (let i = 0; i < children.length; i++)
@@ -295,6 +299,7 @@ ApplicationWindow {
                 Layout.margins: 8
                 Label { id: saveStatus; color: theme.secondaryText; Layout.fillWidth: true }
                 Button {
+                    objectName: "saveButton"
                     text: "Save"
                     icon.name: theme.desktopIcons ? "document-save" : ""
                     icon.source: theme.iconSource("qml/icons/save.svg")

@@ -1,5 +1,6 @@
 use crate::named_enum::named_enum;
 use crate::shared::Shared;
+use crate::text_size::TextSize;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -406,6 +407,9 @@ pub struct AppearanceConfig {
     pub mode: ColorMode,
     /// The Custom theme's colours as a theme code (`lg1:1a1a24,8859a4,8859a4`).
     pub colors: String,
+    /// How large the text is in every window, a step from the desktop's font.
+    #[serde(deserialize_with = "known_or_default")]
+    pub text_size: TextSize,
 }
 
 /// Each platform keeps the look it had before themes: KDE follows its colour scheme; Windows
@@ -413,7 +417,7 @@ pub struct AppearanceConfig {
 impl Default for AppearanceConfig {
     fn default() -> Self {
         let (theme, mode) = if cfg!(windows) { ("looting-glass", ColorMode::Dark) } else { ("system", ColorMode::System) };
-        Self { theme: theme.into(), mode, colors: String::new() }
+        Self { theme: theme.into(), mode, colors: String::new(), text_size: TextSize::default() }
     }
 }
 
@@ -921,6 +925,24 @@ mod tests {
         assert_eq!((typo.game, typo.appearance.mode), (Game::Poe2, ColorMode::System));
         let from_qml: AppearanceConfig = serde_json::from_str(r#"{"theme":"frost","mode":"dark","colors":""}"#).unwrap();
         assert_eq!(from_qml.mode, ColorMode::Dark);
+    }
+
+    #[test]
+    fn text_size_defaults_to_the_desktops_font_and_parses() {
+        let old: Config = toml::from_str("[appearance]\ntheme = \"system\"\n").unwrap();
+        assert_eq!(old.appearance.text_size, TextSize::Medium, "configs from before text sizes");
+        for (name, size) in
+            [("small", TextSize::Small), ("medium", TextSize::Medium), ("large", TextSize::Large), ("extra-large", TextSize::ExtraLarge)]
+        {
+            let c: Config = toml::from_str(&format!("[appearance]\ntext_size = \"{name}\"\n")).unwrap();
+            assert_eq!(c.appearance.text_size, size, "{name}");
+        }
+        // An unknown size keeps the rest of the config.
+        let typo: Config = toml::from_str("game = \"poe2\"\n[appearance]\ntext_size = \"huge\"\n").unwrap();
+        assert_eq!((typo.game, typo.appearance.text_size), (Game::Poe2, TextSize::Medium));
+        let from_qml: AppearanceConfig =
+            serde_json::from_str(r#"{"theme":"system","mode":"system","colors":"","text_size":"extra-large"}"#).unwrap();
+        assert_eq!(from_qml.text_size, TextSize::ExtraLarge);
     }
 
     #[test]

@@ -167,7 +167,7 @@ mod tests {
     use super::*;
 
     fn appearance(theme: &str, mode: ColorMode, colors: &str) -> AppearanceConfig {
-        AppearanceConfig { theme: theme.into(), mode, colors: colors.into() }
+        AppearanceConfig { theme: theme.into(), mode, colors: colors.into(), ..AppearanceConfig::default() }
     }
 
     #[test]

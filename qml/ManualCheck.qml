@@ -5,13 +5,11 @@ import dev.lootingglass
 import "textScale.js" as TextScale
 
 // Manual price check: paste item text copied from the game; results open in the overlay.
-ApplicationWindow {
+AppWindow {
     id: win
     title: "Looting Glass"
-    width: 560
-    height: 460
-    minimumWidth: 420
-    minimumHeight: 340
+    sizeAtTen: Qt.size(560, 460)
+    minimumSizeAtTen: Qt.size(420, 340)
     visible: false
     AppTheme { id: theme; target: win.palette }
     FirstFrameMark { window: win; mark: "manual" }

@@ -54,6 +54,7 @@ mod shortcut_role;
 mod shortcut_rows_model;
 mod stash_search;
 mod suggest;
+mod text_size;
 mod theme;
 mod trade;
 mod update;
