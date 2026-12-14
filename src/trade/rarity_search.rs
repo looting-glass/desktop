@@ -27,8 +27,8 @@ named_enum!(RaritySearch, "rarity search", {
 });
 
 impl RaritySearch {
-    /// Items of `rarity` only, or `None` for items sold by name (currency, gems, divination
-    /// cards), which have no rarity to search.
+    /// Items of `rarity` only, or `None` for items without a rarity of their own (currency, gems,
+    /// divination cards).
     pub fn of(rarity: Rarity) -> Option<Self> {
         match rarity {
             Rarity::Normal => Some(Self::Normal),

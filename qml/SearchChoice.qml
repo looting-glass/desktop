@@ -9,7 +9,7 @@ SearchOption {
     // What it picks, before the choice: "Rarity".
     required property string title
     // The choices' names, in the order listed.
-    required property var choices
+    required property list<string> choices
     required property string current
     property string unset: "any"
     signal chosen(string name)
@@ -17,7 +17,10 @@ SearchOption {
     text: title + ": " + current
     on: current !== unset
     mark: SearchOption.Mark.List
+    // A list to pick from, not the checkbox a ToggleRow is to screen readers.
     Accessible.role: Accessible.ComboBox
+    Accessible.checkable: false
+    Accessible.onPressAction: toggled()
     onToggled: menu.popup(choice, 0, choice.height)
 
     Menu {

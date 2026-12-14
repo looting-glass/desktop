@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 
-// A whole-search option (base type, corrupted), toggled like the filter rows below it. Drawn as a
+// A whole-search option (base type, corrupted, rarity), toggled like the filter rows below it. Drawn as a
 // chip, outlined so it reads as something to click, with a mark before its text: a check when an
 // on/off option is on, circling arrows on one that steps through states, a chevron on one that
 // opens a list. Its text is cut short when there's no room for all of it.

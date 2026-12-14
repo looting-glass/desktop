@@ -262,7 +262,7 @@ Item {
             editSpec(spec => spec.search_corrupted = "no")
             compare(option.text, "Corrupted: no")
         }
-    
+
         function test_rarity_lists_the_rarities_and_asks_for_the_one_picked() {
             const option = findChild(editor, "rarityOption")
             compare(option.text, "Rarity: rare")

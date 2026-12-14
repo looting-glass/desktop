@@ -100,7 +100,7 @@ ColumnLayout {
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                // Items sold by name (currency, gems, divination cards) have no rarity to search.
+                // Currency, gems and divination cards have no rarity of their own.
                 visible: editor.hasSpec && editor.spec.search_rarity != null
                 title: "Rarity"
                 // `RaritySearch`'s names, in its order.

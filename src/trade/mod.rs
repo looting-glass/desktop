@@ -456,13 +456,14 @@ pub(crate) mod tests {
         for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
             let mut spec = spec_for(sample, game);
             let filters = |s: &Spec| build_query(s)["query"]["filters"]["type_filters"]["filters"].clone();
-            for (searched, sent) in
-                [(Some(RaritySearch::Rare), json!({ "option": "rare" })), (Some(RaritySearch::Any), Value::Null), (None, Value::Null)]
-            {
-                spec.search_rarity = searched;
-                assert_eq!(filters(&spec)["rarity"], sent, "{game:?} {searched:?}");
+            let sent_for_each = [Value::Null, json!("nonunique"), json!("normal"), json!("magic"), json!("rare"), json!("unique")];
+            for (searched, option) in RaritySearch::ALL.into_iter().zip(sent_for_each) {
+                spec.search_rarity = Some(searched);
+                assert_eq!(filters(&spec)["rarity"]["option"], option, "{game:?} {searched:?}");
                 assert_eq!(filters(&spec)["category"], json!({ "option": "armour.boots" }), "{game:?}: beside the category");
             }
+            spec.search_rarity = None;
+            assert!(filters(&spec)["rarity"].is_null(), "{game:?}: no rarity of its own, no filter");
         }
     }
 
