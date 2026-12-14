@@ -27,14 +27,6 @@ Item {
             return found
         }
 
-        function links(item) {
-            // The bars between linked sockets: the visible 3-pixel-high rectangles.
-            let found = item instanceof Rectangle && item.height === 3 && item.visible ? 1 : 0
-            for (const child of item.children)
-                found += links(child)
-            return found
-        }
-
         function test_nothing_without_sockets() {
             view.sockets = { kind: "none" }
             verify(!view.visible)
@@ -42,13 +34,23 @@ Item {
             verify(!view.visible)
         }
 
-        function test_poe1_sockets_show_their_colours_and_links() {
-            view.sockets = { kind: "linked", groups: [["R", "G", "B"], ["W"]] }
+        function test_poe1_sockets_sit_where_rust_placed_them_in_their_colours() {
+            // R-G linked across the first row, B under G, unlinked (as `Sockets::Linked` gives them).
+            view.sockets = { kind: "linked", columns: 2, sockets: [
+                { colour: "R", row: 0, column: 0, link: null },
+                { colour: "G", row: 0, column: 1, link: "left" },
+                { colour: "B", row: 1, column: 1, link: null },
+            ] }
             verify(view.visible)
             const sockets = named(view, "socket")
-            compare(sockets.map(socket => socket.children[0].text), ["R", "G", "B", "W"])
-            compare(links(view), 2, "R-G-B linked, W apart")
-            tryVerify(() => view.implicitHeight > 0, 1000, "laid out")
+            compare(sockets.map(socket => socket.colour), ["R", "G", "B"])
+            compare(sockets[0].color, view.socketColours.R.fill)
+            compare(sockets[2].Accessible.name, "Blue socket")
+            verify(sockets[1].parent.x > sockets[0].parent.x, "G right of R")
+            compare(sockets[2].parent.x, sockets[1].parent.x, "B under G")
+            verify(sockets[2].parent.y > sockets[1].parent.y)
+            compare(named(view, "link").length, 1, "only R-G linked")
+            compare(view.implicitHeight, 2 * view.step + 8, "two rows")
         }
 
         function test_poe2_sockets_show_what_is_in_them() {

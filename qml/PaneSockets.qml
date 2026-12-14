@@ -7,14 +7,14 @@ import "colors.js" as Colors
 import "textScale.js" as TextScale
 
 // A listed item's sockets in the item pane, drawn as its game has them (`Sockets` in
-// src/trade/listed_item/sockets.rs). PoE 1: a dot per socket with its colour's letter, joined by a
-// bar where linked, so a 6-link reads at a glance. PoE 2: each augment socket with what's in it,
-// the rune, soul core or talisman's art and name, or an empty ring.
+// src/trade/listed_item/sockets.rs). PoE 1: the sockets as the game draws them on the item, in
+// their colours, linked by bars, so a 6-link reads at a glance. PoE 2: each augment socket with
+// what's in it, the rune, soul core or talisman's art and name, or an empty ring.
 Item {
     id: view
     // The window's AppTheme, for the faded colours.
     required property var appTheme
-    // The sockets as JSON parsed: { kind: "none" }, { kind: "linked", groups } or
+    // The sockets as JSON parsed: { kind: "none" }, { kind: "linked", columns, sockets } or
     // { kind: "augment", slots }.
     required property var sockets
 
@@ -22,6 +22,20 @@ Item {
     readonly property string kind: sockets?.kind ?? "none"
     readonly property int socketSize: TextScale.pixels(24)
     readonly property color line: Colors.fade(palette.windowText, 0.35)
+    // Between the centres of two neighbouring PoE 1 sockets.
+    readonly property int step: socketSize + TextScale.pixels(12)
+
+    // The game's own socket and link colours: they say which gems fit, so like the item's art they
+    // stay the same in every theme. The rim around each socket keeps them apart from the pane.
+    readonly property var socketColours: ({
+        R: { fill: "#c0392b", name: "Red socket" },
+        G: { fill: "#5a9e32", name: "Green socket" },
+        B: { fill: "#3f6fd1", name: "Blue socket" },
+        W: { fill: "#e6e6e6", name: "White socket" },
+        A: { fill: "#2b2b38", name: "Abyss socket" },
+        DV: { fill: "#8a6a3b", name: "Delve socket" },
+    })
+    readonly property color linkColour: "#c8a060"
 
     visible: kind !== "none"
     implicitWidth: kind === "augment" ? augments.implicitWidth : linked.implicitWidth
@@ -37,42 +51,75 @@ Item {
         border.width: 1.5
     }
 
-    // PoE 1: groups of linked sockets side by side.
-    Flow {
+    // A PoE 1 socket's cell on the plate, by its row and column, 4 pixels in from the edge.
+    component Cell: Item {
+        required property var modelData
+        x: 4 + modelData.column * view.step
+        y: 4 + modelData.row * view.step
+        width: view.step
+        height: view.step
+    }
+
+    // PoE 1: the sockets on a plate the item's width, each placed by its row and column.
+    Rectangle {
         id: linked
+        readonly property var placed: view.kind === "linked" ? view.sockets.sockets : []
+        readonly property int rows: placed.reduce((most, socket) => Math.max(most, socket.row + 1), 0)
         visible: view.kind === "linked"
-        width: view.width
-        spacing: 14
+        implicitWidth: (view.sockets?.columns ?? 0) * view.step + 8
+        implicitHeight: rows * view.step + 8
+        radius: 8
+        color: Colors.fade(view.palette.windowText, 0.06)
+
+        // The links first, so the sockets sit on top of them.
         Repeater {
-            model: linked.visible ? view.sockets.groups : []
-            delegate: Row {
-                id: group
-                required property var modelData
-                Repeater {
-                    model: group.modelData
-                    delegate: Row {
-                        id: socket
-                        required property string modelData
-                        required property int index
-                        // The link to the socket before.
-                        Rectangle {
-                            visible: socket.index > 0
-                            width: 8
-                            height: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: view.line
-                        }
-                        Socket {
-                            objectName: "socket"
-                            Label {
-                                anchors.centerIn: parent
-                                text: socket.modelData
-                                font.pointSize: TextScale.points(8)
-                                font.bold: true
-                                color: view.appTheme.secondaryText
-                            }
-                        }
+            model: linked.placed
+            delegate: Cell {
+                id: cell
+                // The link to the socket before, from this socket's centre to that one's.
+                Rectangle {
+                    objectName: "link"
+                    visible: cell.modelData.link !== null
+                    readonly property bool across: cell.modelData.link !== "up"
+                    width: across ? view.step : 5
+                    height: across ? 5 : view.step
+                    radius: 2
+                    x: cell.modelData.link === "left" ? -view.step / 2 : across ? view.step / 2 : (view.step - width) / 2
+                    y: across ? (view.step - height) / 2 : -view.step / 2
+                    color: view.linkColour
+                }
+            }
+        }
+        Repeater {
+            model: linked.placed
+            delegate: Cell {
+                id: socket
+                readonly property var look: view.socketColours[modelData.colour]
+                    ?? { fill: view.palette.mid, name: modelData.colour + " socket" }
+                Rectangle {
+                    objectName: "socket"
+                    // The letter, for tests and anyone who reads the colour by name.
+                    readonly property string colour: socket.modelData.colour
+                    anchors.centerIn: parent
+                    width: view.socketSize
+                    height: view.socketSize
+                    radius: width / 2
+                    color: socket.look.fill
+                    border.color: Colors.fade(view.palette.windowText, 0.55)
+                    border.width: 2
+                    // A darker centre, as the game's empty sockets have.
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: parent.width * 0.42
+                        height: width
+                        radius: width / 2
+                        color: Qt.darker(socket.look.fill, 1.6)
                     }
+                    HoverHandler { id: hover }
+                    ToolTip.visible: hover.hovered
+                    ToolTip.text: socket.look.name
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: socket.look.name
                 }
             }
         }

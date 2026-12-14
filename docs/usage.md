@@ -89,9 +89,9 @@ explicit, crafted, …). Each prefix and suffix shows its tier, P for a prefix a
 tier rolls in. Values the item's own mods raise are in the accent colour, as the game shows them
 in blue. Corrupted, mirrored, unidentified and influences show under the name.
 
-Sockets show as each game has them. In PoE 1, each socket is a dot with its colour's letter (R, G,
-B, W for white, A for abyss, DV for delve), joined by a bar where linked, with the count and the
-longest link beside the heading ("4 sockets · 4-link"). In PoE 2, each augment socket shows the
+Sockets show as each game has them. In PoE 1, they're drawn as the game draws them on the item, in
+their colours and joined by a bar where linked (hover one for its colour's name), with the count
+and the longest link beside the heading ("4 sockets · 4-link"). In PoE 2, each augment socket shows the
 rune, soul core or talisman in it, or *Empty*, with how many are filled ("1 of 2 filled").
 
 The overlay grows to the right to make room, moving left only as far as the edge of the screen

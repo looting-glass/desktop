@@ -16,11 +16,34 @@ pub enum Sockets {
     /// No sockets, or none the reply gives.
     #[default]
     None,
-    /// PoE 1: the colours ("R", "G", "B", "W", "A" for abyss, "DV" for delve) in groups of
-    /// linked sockets, in the item's order: [["W", "W"], ["W"]] reads "W-W W".
-    Linked { groups: Vec<Vec<String>> },
+    /// PoE 1: each socket in the item's order, placed on the item as the game draws it.
+    Linked {
+        /// How many sockets fit across: the item's width in inventory cells, 1 or 2.
+        columns: u32,
+        sockets: Vec<LinkedSocket>,
+    },
     /// PoE 2: each augment socket in order, with what's in it.
     Augment { slots: Vec<Augment> },
+}
+
+/// One of a PoE 1 item's sockets, where it sits on the item and whether it's linked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LinkedSocket {
+    /// "R", "G", "B", "W" (white, any gem), "A" (abyss) or "DV" (delve).
+    pub colour: String,
+    pub row: u32,
+    pub column: u32,
+    /// Where the socket before it is, where the two are linked; `None` where they aren't.
+    pub link: Option<Toward>,
+}
+
+/// Which way a socket's link runs to the socket before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Toward {
+    Left,
+    Right,
+    Up,
 }
 
 /// One of a PoE 2 item's augment sockets.
@@ -42,8 +65,8 @@ impl Sockets {
         }
     }
 
-    /// PoE 1's sockets in their linked groups: each reply's socket names its `group`, and the
-    /// sockets of one group are linked.
+    /// PoE 1's sockets: each reply's socket names its `group`, and the sockets of one group are
+    /// linked. The item's width (`w`) says how they sit on it.
     fn linked(item: &Value) -> Sockets {
         let mut groups: Vec<Vec<String>> = Vec::new();
         let mut last_group = None;
@@ -57,7 +80,8 @@ impl Sockets {
             }
             last_group = group;
         }
-        if groups.is_empty() { Sockets::None } else { Sockets::Linked { groups } }
+        let columns = item["w"].as_u64().map_or(2, |w| w.clamp(1, 2) as u32);
+        if groups.is_empty() { Sockets::None } else { placed(groups, columns) }
     }
 
     /// PoE 2's augment sockets, each with the socketed item that names it as its `socket`.
@@ -81,13 +105,17 @@ impl Sockets {
     pub fn summary(&self) -> String {
         match self {
             Sockets::None => String::new(),
-            Sockets::Linked { groups } => {
-                let count: usize = groups.iter().map(Vec::len).sum();
-                let sockets = if count == 1 { "1 socket".to_string() } else { format!("{count} sockets") };
-                match groups.iter().map(Vec::len).max() {
-                    Some(links) if links > 1 => format!("{sockets} · {links}-link"),
-                    _ => sockets,
-                }
+            Sockets::Linked { sockets, .. } => {
+                let count = if sockets.len() == 1 { "1 socket".to_string() } else { format!("{} sockets", sockets.len()) };
+                let longest_link = sockets
+                    .iter()
+                    .scan(0, |run, socket| {
+                        *run = if socket.link.is_some() { *run + 1 } else { 1 };
+                        Some(*run)
+                    })
+                    .max()
+                    .unwrap_or(0);
+                if longest_link > 1 { format!("{count} · {longest_link}-link") } else { count }
             }
             Sockets::Augment { slots } => {
                 let filled = slots.iter().filter(|slot| !slot.name.is_empty()).count();
@@ -97,10 +125,41 @@ impl Sockets {
     }
 }
 
-/// Linked sockets from their colours, group by group, for tests: `linked(&[&["W", "W"], &["W"]])`.
+/// PoE 1 sockets, given as groups of linked colours, placed as the game draws them on an item
+/// `columns` wide: left to right on the first row, back right to left on the next, and so on, so
+/// each socket sits beside or under the one before it. A 2-wide chest's six sockets:
+///
+/// ```text
+/// 1 - 2
+///     |
+/// 4 - 3
+/// |
+/// 5 - 6
+/// ```
+fn placed(groups: Vec<Vec<String>>, columns: u32) -> Sockets {
+    let mut sockets: Vec<LinkedSocket> = Vec::new();
+    for group in groups {
+        for (in_group, colour) in group.into_iter().enumerate() {
+            let i = sockets.len() as u32;
+            let row = i / columns;
+            let across = i % columns;
+            let column = if row.is_multiple_of(2) { across } else { columns - 1 - across };
+            let link = (in_group > 0).then(|| match sockets.last() {
+                Some(before) if before.row == row && before.column < column => Toward::Left,
+                Some(before) if before.row == row => Toward::Right,
+                _ => Toward::Up,
+            });
+            sockets.push(LinkedSocket { colour, row, column, link });
+        }
+    }
+    Sockets::Linked { columns, sockets }
+}
+
+/// Linked sockets on a 2-wide item from their colours, group by group, for tests:
+/// `linked(&[&["W", "W"], &["W"]])`.
 #[cfg(test)]
 pub(super) fn linked(groups: &[&[&str]]) -> Sockets {
-    Sockets::Linked { groups: groups.iter().map(|g| g.iter().map(|c| c.to_string()).collect()).collect() }
+    placed(groups.iter().map(|g| g.iter().map(|c| c.to_string()).collect()).collect(), 2)
 }
 
 #[cfg(test)]
@@ -122,6 +181,39 @@ mod tests {
         let item = json!({ "sockets": [{ "sColour": "R" }, { "sColour": "G" }, { "group": 0 }] });
         assert_eq!(Sockets::parse(&item, Game::Poe1), linked(&[&["R"], &["G"]]));
         assert_eq!(Sockets::parse(&json!({ "sockets": [{ "group": 0 }] }), Game::Poe1), Sockets::None);
+    }
+
+    fn spots(sockets: &Sockets) -> Vec<(u32, u32, Option<Toward>)> {
+        let Sockets::Linked { sockets, .. } = sockets else { panic!("linked sockets") };
+        sockets.iter().map(|s| (s.row, s.column, s.link)).collect()
+    }
+
+    #[test]
+    fn a_six_link_zigzags_down_a_two_wide_item() {
+        let chest = linked(&[&["R", "R", "G", "G", "B", "W"]]);
+        use Toward::*;
+        assert_eq!(
+            spots(&chest),
+            [(0, 0, None), (0, 1, Some(Left)), (1, 1, Some(Up)), (1, 0, Some(Right)), (2, 0, Some(Up)), (2, 1, Some(Left))]
+        );
+        assert_eq!(chest.summary(), "6 sockets · 6-link");
+    }
+
+    #[test]
+    fn a_socket_after_a_broken_link_sits_in_its_place_unlinked() {
+        let boots = linked(&[&["W", "W"], &["W"]]);
+        assert_eq!(spots(&boots), [(0, 0, None), (0, 1, Some(Toward::Left)), (1, 1, None)]);
+        assert_eq!(boots.summary(), "3 sockets · 2-link");
+    }
+
+    #[test]
+    fn a_one_wide_item_stacks_its_sockets() {
+        let wand =
+            json!({ "w": 1, "sockets": [{ "group": 0, "sColour": "B" }, { "group": 0, "sColour": "B" }, { "group": 1, "sColour": "G" }] });
+        let sockets = Sockets::parse(&wand, Game::Poe1);
+        assert_eq!(spots(&sockets), [(0, 0, None), (1, 0, Some(Toward::Up)), (2, 0, None)]);
+        let Sockets::Linked { columns, .. } = sockets else { unreachable!() };
+        assert_eq!(columns, 1);
     }
 
     #[test]

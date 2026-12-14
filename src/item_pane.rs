@@ -147,7 +147,14 @@ mod tests {
         let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe1-rare-boots.json")).unwrap();
         let listing = Listing { item: parse_listed_item(&items[0], Game::Poe1), ..kaoms_heart() };
         let pane = json(&ItemPane::new(&listing, 0, 1));
-        assert_eq!(pane["sockets"], serde_json::json!({ "kind": "linked", "groups": [["W", "W", "W", "W"]] }));
+        let white = |row, column, link| serde_json::json!({ "colour": "W", "row": row, "column": column, "link": link });
+        assert_eq!(
+            pane["sockets"],
+            serde_json::json!({ "kind": "linked", "columns": 2, "sockets": [
+                white(0, 0, serde_json::Value::Null), white(0, 1, "left".into()), white(1, 1, "up".into()), white(1, 0, "right".into()),
+            ] }),
+            "four linked sockets on a 2-wide pair of boots, zigzagging as the game draws them"
+        );
         assert_eq!(pane["sockets_summary"], "4 sockets · 4-link");
     }
 
