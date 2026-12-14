@@ -69,6 +69,11 @@ LOOTINGGLASS_HTTP_CACHE=/tmp/lg-cache LOOTINGGLASS_DEMO=dev/boots.txt cargo run
 LOOTINGGLASS_SNAPSHOT=/tmp/shots LOOTINGGLASS_DEMO=dev/boots.txt cargo run
 ```
 
+A run with `LOOTINGGLASS_DEMO`, `LOOTINGGLASS_SNAPSHOT` or `LOOTINGGLASS_MEASURE` runs beside
+the copy in your tray: it takes neither the instance lock nor the global shortcuts, so the tray's
+copy keeps its shortcuts while it runs and after it exits. Without one of those three, a run is a
+normal start, and exits if Looting Glass is already running.
+
 ## Measuring memory and speed
 
 Looting Glass spends nearly all its time in the tray, so its idle memory matters, and the price
@@ -111,10 +116,9 @@ runs the script on every pull request and puts the table in the run's summary.
 The overlay reports its own frames and its hiding, so "hidden" is certain, and a run fails if
 the overlay hides early. A frame counts when Qt hands it to the compositor. The script prints
 the medians as a table: put the before and after tables in any PR that changes memory use or
-speed. A measuring run doesn't take the shortcuts or the instance lock, so a Looting Glass in
-the tray keeps working while it runs. Without `--offscreen`, every run opens real windows on your
-screen and its overlay takes the keyboard while it's open, as the real one does: start it when
-you can leave the desktop alone.
+speed. Without `--offscreen`, every run opens real windows on your screen and its overlay takes
+the keyboard while it's open, as the real one does: start it when you can leave the desktop
+alone.
 
 ### What holds the memory
 
