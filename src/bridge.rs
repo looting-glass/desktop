@@ -407,7 +407,7 @@ impl qobject::Backend {
     }
 
     fn block_shortcuts(&self, on: bool) {
-        rt().spawn(Desktop::block_shortcuts(on));
+        crate::shortcut_pause::set(on);
     }
 
     fn refresh_leagues(&self) {

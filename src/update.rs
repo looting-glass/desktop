@@ -421,10 +421,14 @@ pub fn restart() {
 }
 
 /// Starts `exe` and exits; returns only with the reason it couldn't be started. The new process
-/// waits for this one's single-instance lock (`LOOTINGGLASS_RESTARTED`).
+/// waits for this one's single-instance lock (`LOOTINGGLASS_RESTARTED`). Blocking: call it off the
+/// runtime.
 pub fn relaunch(exe: &std::path::Path) -> std::io::Error {
     match command(exe).env("LOOTINGGLASS_RESTARTED", "1").spawn() {
-        Ok(_) => std::process::exit(0),
+        Ok(_) => {
+            crate::shortcut_pause::lift();
+            std::process::exit(0)
+        }
         Err(e) => e,
     }
 }
