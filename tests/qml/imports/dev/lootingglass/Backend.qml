@@ -136,9 +136,16 @@ QtObject {
         savedConfigs = savedConfigs.concat([json])
         return ""
     }
+    // The tiles `theme::choices` lists: System, the presets and Custom, so the page is as tall as
+    // in the app.
+    readonly property var themeChoices: [["system", "System"], ["looting-glass", "Looting Glass"], ["exile", "Exile"],
+                                         ["frost", "Frost"], ["verdant", "Verdant"], ["custom", "Custom"]].map(([id, label]) => ({
+        id: id, label: label,
+        swatches: id === "system" || id === "custom" ? null : { light: previewLook.swatches, dark: previewLook.swatches },
+    }))
     function themePreview(appearanceJson) {
         return JSON.stringify({ looks: { light: previewLook, dark: previewLook }, error: null,
-                                needsRestart: false, choices: [] })
+                                needsRestart: false, choices: themeChoices })
     }
     function themeCode(background, accent, selectionBar) { return "" }
     function relaunch() { return "" }

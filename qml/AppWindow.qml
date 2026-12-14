@@ -8,13 +8,14 @@ import "textScale.js" as TextScale
 ApplicationWindow {
     required property size sizeAtTen
     required property size minimumSizeAtTen
-    // The width the content needs, where that's more than `minimumSizeAtTen` scaled: a page that
-    // the style draws wider (Breeze's buttons) than the layouts were drawn for.
-    property real contentMinimumWidth: 0
+    // What the content needs at the least, where that's more than `minimumSizeAtTen` scaled: the
+    // text scales, but the style's padding, icons and fixed sizes don't, and a style may draw
+    // wider (Breeze's buttons) than the layouts were drawn for.
+    property size contentMinimumSize: Qt.size(0, 0)
 
     font.pointSize: TextScale.points(10)
     width: Math.max(TextScale.pixels(sizeAtTen.width), minimumWidth)
-    height: TextScale.pixels(sizeAtTen.height)
-    minimumWidth: Math.max(TextScale.pixels(minimumSizeAtTen.width), Math.ceil(contentMinimumWidth))
-    minimumHeight: TextScale.pixels(minimumSizeAtTen.height)
+    height: Math.max(TextScale.pixels(sizeAtTen.height), minimumHeight)
+    minimumWidth: Math.max(TextScale.pixels(minimumSizeAtTen.width), Math.ceil(contentMinimumSize.width))
+    minimumHeight: Math.max(TextScale.pixels(minimumSizeAtTen.height), Math.ceil(contentMinimumSize.height))
 }

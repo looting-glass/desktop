@@ -40,8 +40,9 @@ Item {
             window: settingsWindow.window(), item: settingsWindow.window().content, file: file,
             prepare: () => {
                 const w = settingsWindow.window()
-                // Its own width, which fits the widest page; a height given at the 10-point font.
-                w.height = TextScale.pixels(height || 440)
+                // Its own width, which fits the widest page; a height given at the 10-point font, but
+                // no less than the pages and footer need.
+                w.height = Math.max(TextScale.pixels(height || 440), w.minimumHeight)
                 // Showing loads the config, which the appearance preview goes back to.
                 w.show()
                 w.showPage(page)

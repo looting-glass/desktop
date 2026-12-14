@@ -101,7 +101,7 @@ Item {
         // Each page's right edge at the narrowest it can be, with room to spare, is inside the
         // window: no page runs under its edge, whatever the style's button widths or the text size.
         function test_every_page_fits_the_window_data() {
-            return [{ tag: "at M", scale: 1 }, { tag: "at XL", scale: 1.3 }]
+            return [{ tag: "at S", scale: 0.9 }, { tag: "at M", scale: 1 }, { tag: "at XL", scale: 1.3 }]
         }
         function test_every_page_fits_the_window(data) {
             Backend.textScale = data.scale
@@ -110,6 +110,29 @@ Item {
                 waitForRendering(settings.contentItem)
                 const right = page.mapToItem(settings.contentItem, page.Layout.minimumWidth, 0).x
                 verify(right + 16 <= settings.width, page.title + ": ends at " + right + " in a window " + settings.width + " wide")
+            }
+        }
+
+        // At the smallest it can be made, each page still has room above the footer and Save is in
+        // full. Appearance with a preset is the tallest page (its variant row and theme code), and
+        // its buttons' padding and tiles don't shrink with the text.
+        function test_the_footer_stays_in_the_window_data() {
+            return test_every_page_fits_the_window_data()
+        }
+        function test_the_footer_stays_in_the_window(data) {
+            Backend.textScale = data.scale
+            settings.show()
+            settings.previewAppearance({ theme: "looting-glass", mode: "dark", colors: "", text_size: "medium" })
+            settings.height = settings.minimumHeight
+            const save = findChild(settings.contentItem, "saveButton")
+            for (const page of settings.listedPages) {
+                settings.showPage(page.title)
+                waitForRendering(settings.contentItem)
+                const pageBottom = page.mapToItem(settings.contentItem, 0, page.Layout.minimumHeight).y
+                const saveTop = save.mapToItem(settings.contentItem, 0, 0).y
+                verify(pageBottom <= saveTop, page.title + ": ends at " + pageBottom + ", under Save at " + saveTop)
+                verify(saveTop + save.height <= settings.height,
+                       page.title + ": Save ends at " + (saveTop + save.height) + " in a window " + settings.height + " high")
             }
         }
 

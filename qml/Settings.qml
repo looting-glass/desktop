@@ -12,9 +12,9 @@ AppWindow {
     title: "Looting Glass Settings"
     sizeAtTen: Qt.size(760, 500)
     minimumSizeAtTen: Qt.size(620, 420)
-    // What the sidebar and the widest page need at the least. Not their implicit width, which
-    // counts a wrapping label as one long line.
-    contentMinimumWidth: sidebarAndPages.Layout.minimumWidth
+    // What the sidebar, the widest and tallest page and the footer need at the least. Not their
+    // implicit size, which counts a wrapping label as one long line.
+    contentMinimumSize: Qt.size(body.Layout.minimumWidth, body.Layout.minimumHeight)
     visible: false
 
     property var cfg: ({})
@@ -171,11 +171,11 @@ AppWindow {
         color: win.palette.window
 
         ColumnLayout {
+            id: body
             anchors.fill: parent
             spacing: 0
 
             RowLayout {
-                id: sidebarAndPages
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
@@ -299,6 +299,7 @@ AppWindow {
                 Layout.margins: 8
                 Label { id: saveStatus; color: theme.secondaryText; Layout.fillWidth: true }
                 Button {
+                    objectName: "saveButton"
                     text: "Save"
                     icon.name: theme.desktopIcons ? "document-save" : ""
                     icon.source: theme.iconSource("qml/icons/save.svg")
