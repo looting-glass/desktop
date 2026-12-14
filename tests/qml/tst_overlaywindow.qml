@@ -205,19 +205,59 @@ Item {
             corrupted: false, mirrored: false, unidentified: false,
         })
 
+        // Open the pane and wait until it has slid all the way out.
+        function openPane() {
+            Backend.itemPane = itemPane
+            tryCompare(overlay, "paneWidth", overlay.paneFullWidth)
+        }
+
+        function closePane() {
+            Backend.itemPane = ""
+            compare(overlay.paneWidth, 0)
+        }
+
         function test_an_open_listing_widens_the_card_by_the_pane() {
             showResult()
             // A copy: a rect read from a property follows it.
             const r = overlay.placedRect
             const before = Qt.rect(r.x, r.y, r.width, r.height)
-            Backend.itemPane = itemPane
             Backend.openListing = 0
-            compare(overlay.placedRect.width, before.width + overlay.paneWidth)
+            openPane()
+            compare(overlay.placedRect.width, before.width + overlay.paneFullWidth)
             compare(overlay.placedRect.y, before.y)
             // The pane opens on the right; the overlay moves left only as far as the monitor needs.
-            compare(overlay.placedRect.x, Math.min(before.x, overlay.monitorSize.width - before.width - overlay.paneWidth))
+            compare(overlay.placedRect.x, Math.min(before.x, overlay.monitorSize.width - before.width - overlay.paneFullWidth))
+            closePane()
+            // The unfolded filters' height arrives with the next layout pass.
+            tryCompare(overlay, "placedRect", before, 1000, "closed again")
+        }
+
+        function test_the_pane_slides_out_and_closes_at_once() {
+            showResult()
+            Backend.itemPane = itemPane
+            verify(overlay.paneWidth < overlay.paneFullWidth, "slides out rather than appearing at once")
+            tryCompare(overlay, "paneWidth", overlay.paneFullWidth)
             Backend.itemPane = ""
-            compare(overlay.placedRect, before, "closed again")
+            compare(overlay.paneWidth, 0, "closes with its listing, all of it at once")
+        }
+
+        function test_near_the_right_edge_the_overlay_slides_left_with_the_pane() {
+            showResult()
+            // Against the right edge, where the pane only fits with the overlay moved left.
+            Backend.side = 0
+            Backend.marginSide = 0
+            const placed = []
+            const follow = () => placed.push(overlay.placedRect.x)
+            overlay.placedRectChanged.connect(follow)
+            Backend.itemPane = itemPane
+            tryCompare(overlay, "paneWidth", overlay.paneFullWidth)
+            overlay.placedRectChanged.disconnect(follow)
+            compare(overlay.placedRect.x + overlay.placedRect.width, overlay.monitorSize.width, "against the edge")
+            verify(placed.length > 1, "slid over several frames: " + placed)
+            verify(placed.every((x, i) => i === 0 || x <= placed[i - 1]), "always leftward: " + placed)
+            closePane()
+            compare(overlay.placedRect.x, overlay.cardX, "back in its place")
+            Backend.marginSide = 24
         }
 
         function test_the_title_bar_drags_from_where_the_pane_pushed_the_overlay() {
@@ -225,11 +265,11 @@ Item {
             // Against the right edge, where the pane only fits with the overlay moved left.
             Backend.side = 0
             Backend.marginSide = 0
-            Backend.itemPane = itemPane
+            openPane()
             verify(overlay.placedRect.x < overlay.cardX, "moved left for the pane")
             const header = findChild(overlay.contentItem, "overlayHeader")
             compare(header.corner, Qt.point(overlay.placedRect.x, overlay.placedRect.y))
-            Backend.itemPane = ""
+            closePane()
             Backend.marginSide = 24
         }
 

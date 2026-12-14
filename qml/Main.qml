@@ -42,12 +42,17 @@ ApplicationWindow {
     readonly property point cardCorner: Backend.overlayCorner(side, marginSide, marginTop, overlayWidth, monitorSize)
     readonly property int cardX: cardCorner.x
     readonly property int cardY: cardCorner.y
-    // The item pane beside the listings, while a listing is open: the card grows by its width to
-    // the right, and moves left only where the monitor's edge leaves the pane no room
-    // (`placement::with_pane_left_edge`). Its width follows the text size, like the listings'
-    // columns.
+    // The item pane beside the listings, while a listing is open: it slides out to the right, the
+    // card growing with it, and the card slides left with it only where the monitor's edge leaves
+    // the pane no room (`placement::with_pane_left_edge`). It closes at once, with everything that
+    // goes with it (its item, the lines around it, the filters' fold), rather than sliding back
+    // empty. Its width follows the text size, like the listings' columns.
     readonly property var itemPane: Json.parse(Backend.itemPane, null, "item pane")
-    readonly property int paneWidth: paneOpen ? TextScale.pixels(360) : 0
+    readonly property int paneFullWidth: TextScale.pixels(360)
+    // How far the pane is out, from 0 (closed) to 1.
+    property real paneOut: 0
+    readonly property int paneWidth: Math.round(paneOut * paneFullWidth)
+    NumberAnimation { id: paneSlide; target: win; property: "paneOut"; to: 1; duration: 180; easing.type: Easing.OutCubic }
     // The filters fold away while a listing's item is open, so the overlay is about as tall as the
     // pane beside it rather than leaving it a column of empty space; they unfold again when the
     // pane closes, if they were unfolded.
@@ -57,8 +62,12 @@ ApplicationWindow {
         if (paneOpen) {
             filtersWereExpanded = filterEditor.expanded
             filterEditor.expanded = false
-        } else if (filtersWereExpanded) {
-            filterEditor.expanded = true
+            paneSlide.restart()
+        } else {
+            paneSlide.stop()
+            paneOut = 0
+            if (filtersWereExpanded)
+                filterEditor.expanded = true
         }
     }
     // Everything drawn, the pane included, on the monitor (read from C++ to place a tool window).
@@ -166,7 +175,7 @@ ApplicationWindow {
     AppTheme { id: theme; target: win.palette }
     // The keys that hide the overlay. Pinned: only Esc (or ✕) closes, so Space and clicking the
     // game leave it open. While the item pane shows, Esc is the pane's and closes it first.
-    readonly property var hideKeys: [paneWidth > 0 ? "" : "Escape", Backend.pinned ? "" : "Space"].filter(key => key)
+    readonly property var hideKeys: [paneOpen ? "" : "Escape", Backend.pinned ? "" : "Space"].filter(key => key)
     // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
     Shortcut { enabled: !devRun.measuring; sequences: win.hideKeys; onActivated: Backend.hideOverlay() }
 
@@ -345,17 +354,25 @@ ApplicationWindow {
                 }
             }
         }
-        // After the overlay's own part, so Tab reaches the pane's Hide last.
-        ItemPane {
-            id: pane
-            appTheme: theme
-            item: win.itemPane
-            mods: PaneMods
-            x: win.overlayWidth + card.padding
-            y: card.bodyTop
-            width: win.paneWidth - 2 * card.padding
-            height: parent.height - card.bodyTop - card.padding
-            onHideClicked: Backend.closeListing()
+        // After the overlay's own part, so Tab reaches the pane's Hide last. Laid out at its full
+        // width while it slides out, so its text doesn't rewrap on the way; this slot shows as much
+        // of it as is out.
+        Item {
+            x: win.overlayWidth
+            width: win.paneWidth
+            height: parent.height
+            clip: true
+            ItemPane {
+                id: pane
+                appTheme: theme
+                item: win.itemPane
+                mods: PaneMods
+                x: card.padding
+                y: card.bodyTop
+                width: win.paneFullWidth - 2 * card.padding
+                height: parent.height - card.bodyTop - card.padding
+                onHideClicked: Backend.closeListing()
+            }
         }
         // Between the pane and the overlay's own part.
         Rectangle {

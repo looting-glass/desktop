@@ -81,25 +81,26 @@ pathofexile.com.
 
 ### A listing's item
 
-Click a listing, or move to it with Tab and press Enter, to see the item it sells in a pane beside
-the listings: its picture, name and base, rarity, item level and requirements, its properties,
-its sockets, and its mods under a heading for each kind (implicit, rune, fractured,
-explicit, crafted, …). Each prefix and suffix shows its tier, P for a prefix and S for a suffix,
-1 the best (P6 is a tier 6 prefix; tier 1 stands out in the accent colour), and the range that
-tier rolls in. Values the item's own mods raise are in the accent colour, as the game shows them
-in blue. Corrupted, mirrored, unidentified and influences show under the name.
+Click a listing, or move to it with Tab and press Enter or Space, to see the item it sells in a pane
+beside the listings: its picture, name and base, rarity, item level and requirements, its
+properties, its sockets, and its mods under a heading for each kind (implicit, rune, fractured,
+explicit, crafted, …). Each prefix and suffix shows its rank as the trade site writes it, P for a
+prefix and S for a suffix, 1 the best (P6 is a prefix of rank 6; rank 1 stands out in the accent
+colour), and the range that rank rolls in. Values the item's own mods raise are in the accent
+colour, as the game shows them in blue. Corrupted, mirrored, unidentified and influences show under
+the name.
 
 Sockets show as each game has them. In PoE 1, they're drawn as the game draws them on the item, in
-their colours and joined by a bar where linked (hover one for its colour's name), with the count
-and the longest link beside the heading ("4 sockets · 4-link"). In PoE 2, each augment socket shows the
+their colours and joined by a bar where linked (hover one for its colour's name), with the count and
+the longest link beside the heading ("4 sockets · 4-link"). In PoE 2, each augment socket shows the
 rune, soul core or talisman in it, or *Empty*, with how many are filled ("1 of 2 filled").
 
-The overlay grows to the right to make room, moving left only as far as the edge of the screen
-needs, and folds its filters away while the pane is open. Click another listing to see its item
-instead. Clicking the open listing again, *Hide*, Esc or a new price check closes the pane and
-unfolds the filters if they were open. The pane shows what the search already fetched, so it sends
-no trade requests; only the item's picture comes from the game's image server, as currency icons
-do.
+The pane slides out on the right of the listings, and near the edge of the screen the overlay slides
+left with it, only as far as the pane needs. The overlay folds its filters away while the pane is
+open. Click another listing to see its item instead. Clicking the open listing again, *Hide*, Esc or
+a new price check closes the pane and unfolds the filters if they were open. The pane shows what the
+search already fetched, so it sends no trade requests; only the item's picture comes from the game's
+image server, as currency icons do.
 
 <img src="screenshots/item-pane.png" alt="The overlay with a listing's item open in a pane beside it" width="600">
 
