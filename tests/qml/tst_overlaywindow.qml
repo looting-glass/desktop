@@ -58,8 +58,8 @@ Item {
             Backend.check++
             showFilters()
             Backend.overlayState = "result"
-            // The card's size, as cpp/main.cpp gives the window where it's the card (Windows), so
-            // clicks land where a player's would.
+            // The card's size, as cpp/tool_window_overlay.cpp gives the window where it's the card
+            // (Windows, or Linux off Wayland), so clicks land where a player's would.
             overlay.width = overlay.cardRect.width
             overlay.height = overlay.cardRect.height
             waitForRendering(overlay.contentItem)

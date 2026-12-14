@@ -2,9 +2,9 @@
 // so the grabbed spot stays under the cursor. Let go over another monitor and it moves there.
 //
 // Positions are worked out on the overlay's monitor, from where the drag started and how far the
-// cursor has moved since. On Linux the window covers the monitor and never moves (cpp/main.cpp),
-// so positions in it are already the monitor's; elsewhere the window moves with the overlay, so
-// they come from the cursor's position on the desktop.
+// cursor has moved since. A layer-shell window (Wayland) covers the monitor and never moves
+// (`coversMonitor`), so positions in it are already the monitor's; elsewhere the window moves with
+// the overlay, so they come from the cursor's position on the desktop.
 import QtQuick
 import dev.lootingglass
 

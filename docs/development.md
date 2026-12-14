@@ -157,8 +157,8 @@ allocation.
 | `src/pinned_trades_model.rs`, `src/checked_route_model.rs`, `src/item_search_model.rs` | cxx-qt list models of the currency window: the pinned trades, the route last checked on the exchange, and each item picker's search results |
 | `src/list_model.rs` | What every list model shares: role values and the safe row-notification wrappers |
 | `qml/` | Overlay, manual check, currency and settings views |
-| `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, the tray on Windows, the windows' setup |
-| `cpp/overlay.*`, `cpp/*_overlay.*` | The overlay's window: a layer-shell surface on Wayland, otherwise a tool window |
+| `cpp/main.cpp` | Small Qt bootstrap: Breeze or Fusion style, the tray on Windows, loading the QML |
+| `cpp/*overlay*` | The overlay's window: a layer-shell surface on Wayland, otherwise a tool window |
 | `cpp/bundled_svgs.*`, `cpp/item_icons.*` | Image providers for the bundled icons and GGG's item icons, so Qt loads no image plugins it doesn't need |
 | `docs/` | This documentation, also published on the website |
 

@@ -1,4 +1,5 @@
-// Price-check overlay. Made a layer-shell surface (overlay layer) from cpp/main.cpp.
+// Price-check overlay. cpp/overlay.cpp makes it a layer-shell surface (overlay layer) on Wayland,
+// otherwise a tool window.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -106,8 +107,8 @@ Window {
             else if (!devRun.unattended && !Backend.pinned) Backend.hideOverlay()
         }
     }
-    // While the game copies an item, the keyboard is the game's (cpp/main.cpp reads this); the
-    // overlay takes it back afterwards, so Esc and Space work on the new result.
+    // While the game copies an item, the keyboard is the game's (cpp/layer_shell_overlay.cpp reads
+    // this); the overlay takes it back afterwards, so Esc and Space work on the new result.
     readonly property bool wantsKeyboard: !Backend.copying
     Connections {
         target: Backend
