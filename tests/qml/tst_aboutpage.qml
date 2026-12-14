@@ -4,6 +4,7 @@ import "../../qml"
 
 // Settings → About: a newer release, and how this copy gets it.
 Item {
+    id: root
     width: 600
     height: 500
 
@@ -61,6 +62,20 @@ Item {
             page.updateMode = data.mode
             verify(!findChild(page, "installButton").visible)
             compare(findChild(page, "updateHow").text, data.how)
+        }
+
+        // StyledText colours links from linkColor; Markdown took the application palette's, which
+        // the theme doesn't set.
+        function test_note_links_take_the_palette_link_colour() {
+            page.updateVersion = "0.13.0"
+            page.updateNotes = '<a href="https://example.invalid">#99</a>'
+            const notes = findChild(page, "updateNotes")
+            root.palette.link = "#ff0000"
+            compare(notes.linkColor, root.palette.link)
+            root.palette.link = "#00ff00"
+            compare(notes.linkColor, root.palette.link)
+            waitForRendering(notes)
+            compare(notes.linkAt(4, notes.height / 2), "https://example.invalid")
         }
 
         function test_busy_checks_wait() {
