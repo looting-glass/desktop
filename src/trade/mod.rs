@@ -3,12 +3,14 @@
 mod default_search;
 mod filter_id;
 mod game_data;
+mod listed_item;
 mod rarity_search;
 
 use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
+pub use listed_item::ListedItem;
 pub use rarity_search::RaritySearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};
@@ -34,8 +36,8 @@ pub struct Listing {
     pub price: String,
     pub seller: String,
     pub age: String,
-    pub ilvl: Option<u64>,
-    pub corrupted: bool,
+    /// The item for sale, as the listing's pane shows it.
+    pub item: ListedItem,
     /// Listed so long ago that it's dimmed and left out of the suggested price (`suggest`).
     pub stale: bool,
     /// The price and when it was listed, for the suggestion; `None` without a price or a time.
@@ -219,8 +221,7 @@ fn listing(r: &Value, now: DateTime<Utc>) -> Listing {
         price,
         seller: l["account"]["name"].as_str().unwrap_or_default().to_string(),
         age: listed.map(|t| age(t, now)).unwrap_or_default(),
-        ilvl: r["item"]["ilvl"].as_u64(),
-        corrupted: r["item"]["corrupted"].as_bool().unwrap_or(false),
+        item: listed_item::parse(&r["item"]),
         stale: false,
         asking,
     }
@@ -776,12 +777,22 @@ pub(crate) mod tests {
         assert_eq!(r.total, 13);
         assert_eq!(r.listings.len(), 13, "10 + 3 ids over two fetches");
         assert_eq!(r.listings[0].price, "1 chaos");
-        assert!(r.listings[4].corrupted);
+        assert!(r.listings[4].item.corrupted);
         let first = r.listings[0].asking.as_ref().unwrap();
         assert_eq!((first.amount, first.currency.as_str()), (1.0, "chaos"));
         // The mock's cheapest is 84 days old (`mock.rs`), less the moment the fetch took.
         assert!(["83d", "84d"].contains(&r.listings[0].age.as_str()), "{}", r.listings[0].age);
         assert_eq!(r.url, "https://www.pathofexile.com/trade/search/Standard/mock");
+    }
+
+    #[test]
+    fn each_listing_keeps_the_item_its_fetch_returned() {
+        let poe1 = block(search(&spec_for(include_str!("../../dev/boots.txt"), Game::Poe1), &cfg(Game::Poe1))).unwrap();
+        assert_eq!(poe1.listings[0].item.name, "Maelström Road", "the mock's recorded PoE 1 boots");
+        assert_eq!(poe1.listings[0].item.sockets, "W-W-W-W");
+        let poe2 = block(search(&spec_for(include_str!("../../dev/boots-poe2.txt"), Game::Poe2), &cfg(Game::Poe2))).unwrap();
+        assert_eq!(poe2.listings[0].item.name, "Foe Trail", "fetched with realm=poe2");
+        assert_eq!(poe2.listings[0].item.mod_groups[0].kind, crate::item::ModKind::Rune);
     }
 
     #[test]
@@ -817,7 +828,7 @@ pub(crate) mod tests {
             "item": { "ilvl": 81, "corrupted": false },
         });
         let l = listing(&r, now);
-        assert_eq!((l.price.as_str(), l.age.as_str(), l.ilvl), ("4 exalted", "3h", Some(81)));
+        assert_eq!((l.price.as_str(), l.age.as_str(), l.item.item_level), ("4 exalted", "3h", Some(81)));
         let listed = DateTime::parse_from_rfc3339("2026-12-05T09:00:00Z").unwrap().to_utc();
         assert_eq!(l.asking, Some(Asking { amount: 4.0, currency: "exalted".into(), listed }));
     }

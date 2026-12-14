@@ -3,6 +3,7 @@
 //! The stats and bases cover the items in `dev/*.txt`; other mods show up as unmatched.
 
 use serde_json::{Value, json};
+use std::sync::LazyLock;
 
 /// Always on in unit tests, so tests never touch the network.
 pub fn enabled() -> bool {
@@ -180,6 +181,7 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
         return Some(json!({ "id": "mock", "total": 13, "result": ids }));
     }
     if let Some(ids) = path.split("/fetch/").nth(1) {
+        let items = if url.contains("realm=poe2") { &*POE2_ITEMS } else { &*POE1_ITEMS };
         let now = chrono::Utc::now();
         let result: Vec<Value> = ids
             .split(',')
@@ -195,13 +197,34 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
                         "account": { "name": format!("MockSeller#{}", 1000 + i * 37) },
                         "indexed": indexed.to_rfc3339(),
                     },
-                    "item": { "ilvl": 75 + (i * 3) % 9, "corrupted": i == 4 },
+                    "item": listed_item(items, i),
                 })
             })
             .collect();
         return Some(json!({ "result": result }));
     }
     None
+}
+
+/// Items the trade API returned for real searches (`dev/fetch/`, recorded with
+/// `LOOTINGGLASS_HTTP_CACHE`, the listings' sellers left out), which the mock lists in turn.
+static POE1_ITEMS: LazyLock<Vec<Value>> = LazyLock::new(|| {
+    [include_str!("../dev/fetch/poe1-rare-boots.json"), include_str!("../dev/fetch/poe1-unique.json")]
+        .into_iter()
+        .flat_map(|file| serde_json::from_str::<Vec<Value>>(file).unwrap())
+        .collect()
+});
+static POE2_ITEMS: LazyLock<Vec<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../dev/fetch/poe2-rare-boots.json")).unwrap());
+
+/// The item of the `i`th listing. None of the recorded items is corrupted, so the fifth stands in
+/// for one.
+fn listed_item(items: &[Value], i: usize) -> Value {
+    let mut item = items[i % items.len()].clone();
+    if i == 4 {
+        item["corrupted"] = json!(true);
+    }
+    item
 }
 
 /// Latest GitHub release: the running version, or v99.0.0 with `LOOTINGGLASS_MOCK_UPDATE=1` so the

@@ -1,0 +1,122 @@
+[
+ {
+  "verified": true,
+  "w": 2,
+  "h": 3,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9Cb2R5U3RyM0NVbmlxdWUiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MX1d/1027cdf1ad/BodyStr3CUnique.png",
+  "league": "Standard",
+  "id": "6f061c3473e7b8ca65c0b88a5cca8389d5135ec9a815defcf87e3449d0b4e12b",
+  "name": "Kaom's Heart",
+  "typeLine": "Glorious Plate",
+  "baseType": "Glorious Plate",
+  "rarity": "Unique",
+  "ilvl": 80,
+  "identified": true,
+  "properties": [
+   {
+    "name": "Armour",
+    "values": [
+     [
+      "862",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 16
+   }
+  ],
+  "requirements": [
+   {
+    "name": "Level",
+    "values": [
+     [
+      "68",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   },
+   {
+    "name": "Str",
+    "values": [
+     [
+      "191",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 63
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "Has no Sockets",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1493091477",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "min": "1",
+        "max": "1"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "description": "34% increased Fire Damage",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3962278098"
+   },
+   {
+    "description": "+500 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "min": "1000",
+        "max": "1000"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "flavourText": [
+   "The warrior who\r",
+   "fears will fall."
+  ],
+  "frameType": 3,
+  "frameTypeId": "Unique",
+  "extended": {
+   "base_defence_percentile": 74,
+   "ar": 1034,
+   "ar_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_1493091477",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_3962278098",
+      null
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       0
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9keSBBcm1vdXJzDQpSYXJpdHk6IFVuaXF1ZQ0KS2FvbSdzIEhlYXJ0DQpHbG9yaW91cyBQbGF0ZQ0KLS0tLS0tLS0NCkFybW91cjogODYyDQotLS0tLS0tLQ0KUmVxdWlyZW1lbnRzOg0KTGV2ZWw6IDY4DQpTdHI6IDE5MQ0KLS0tLS0tLS0NCkl0ZW0gTGV2ZWw6IDgwDQotLS0tLS0tLQ0KSGFzIG5vIFNvY2tldHMNCjM0JSBpbmNyZWFzZWQgRmlyZSBEYW1hZ2UNCis1MDAgdG8gbWF4aW11bSBMaWZlDQotLS0tLS0tLQ0KVGhlIHdhcnJpb3Igd2hvDQpmZWFycyB3aWxsIGZhbGwuDQo="
+  }
+ }
+]

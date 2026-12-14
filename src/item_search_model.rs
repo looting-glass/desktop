@@ -1,6 +1,6 @@
 //! `ItemSearch`, the QML list model of an item picker's results (ADR-0001). Each picker makes its
 //! own, so the currency window's two fields keep their own results. It searches the items
-//! `Market` loaded when QML asks, on the Qt thread; what each row shows is `listed_item_role`'s.
+//! `Market` loaded when QML asks, on the Qt thread; what each row shows is `item_search_role`'s.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -48,8 +48,8 @@ pub mod qobject {
     }
 }
 
+use crate::item_search_role::ItemSearchRole;
 use crate::list_model::list_model;
-use crate::listed_item_role::ListedItemRole;
 use crate::market::{Item, search};
 use crate::market_bridge::listed_items;
 use cxx_qt_lib::QString;
@@ -65,7 +65,7 @@ pub struct ItemSearchRust {
     rows: Vec<Item>,
 }
 
-list_model!(qobject::ItemSearch, rows: Item, roles: ListedItemRole);
+list_model!(qobject::ItemSearch, rows: Item, roles: ItemSearchRole);
 
 impl qobject::ItemSearch {
     fn search(self: Pin<&mut Self>, query: &QString) {

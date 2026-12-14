@@ -57,6 +57,10 @@ One item for sale that a search found: its price, item level, how long ago it wa
 seller.
 _Avoid_: result, offer
 
+**Listed item**:
+The item a listing sells, as the trade site's reply describes it: its name, properties, sockets and
+mods with their tiers. Kept with the listing, so it can be shown without another request.
+
 **Stale listing**:
 A listing older than a week, from a search that takes sellers who trade in person: shown dimmed,
 and left out of the suggested price, since it most likely won't sell. An instant-buyout search
