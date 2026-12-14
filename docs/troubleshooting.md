@@ -4,7 +4,8 @@
 
 On Linux, Looting Glass has to run as a native Wayland client to use layer-shell for the overlay.
 It overrides `QT_QPA_PLATFORM=xcb` for itself, unless you start it with
-`LOOTINGGLASS_ALLOW_X11=1`.
+`LOOTINGGLASS_ALLOW_X11=1`: then the overlay is a frameless window that asks to stay on top,
+which the desktop may not keep above a fullscreen game.
 
 On Windows, switch the game to **windowed fullscreen** (borderless). Windows can't draw the
 overlay above a game in exclusive fullscreen.

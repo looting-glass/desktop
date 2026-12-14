@@ -307,6 +307,8 @@ struct QtStart {
     quick_style: *const std::ffi::c_char,
     /// Draw with Qt Quick's software renderer rather than the GPU.
     software: bool,
+    /// Print Qt's messages, QML's included, on stderr even when it isn't a terminal.
+    log_to_stderr: bool,
 }
 
 unsafe extern "C" {
@@ -397,6 +399,9 @@ fn main() {
     let start = QtStart {
         quick_style: style.to_set(user_style).map_or(std::ptr::null(), std::ffi::CStr::as_ptr),
         software: renderer == renderer::Renderer::Software,
+        // A snapshot run says which picture failed through QML; piped, as in CI or a script, Qt
+        // would send that to the journal instead, and the run would fail without a word.
+        log_to_stderr: dev::is_set(dev::SNAPSHOT),
     };
     // SAFETY: the declaration matches `lootingglass_qt_main` in cpp/main.cpp, which reads the
     // struct (laid out the same on both sides by `repr(C)`) while `start` and its 'static style

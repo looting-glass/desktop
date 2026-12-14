@@ -244,7 +244,8 @@ static void makeLayerShellOverlay(QWindow *w)
         }
     });
 }
-#else
+#endif
+
 // Makes the overlay a frameless always-on-top tool window the size of the card, on the monitor
 // it was moved to or else the one under the cursor (the game's), where QML puts it.
 static void makeToolWindowOverlay(QWindow *w)
@@ -274,7 +275,21 @@ static void makeToolWindowOverlay(QWindow *w)
             place(false);
     });
 }
+
+// The overlay's window: a layer-shell surface where Qt talks to a Wayland compositor, otherwise a
+// tool window. Layer shell is a Wayland protocol, so off screen (QT_QPA_PLATFORM=offscreen for
+// snapshots and measuring) or on X11 (LOOTINGGLASS_ALLOW_X11) there's no compositor to make the
+// surface cover its monitor: the window would stay 1×1 pixels, with no room for the card.
+static void makeOverlay(QWindow *w)
+{
+#ifdef LOOTINGGLASS_LAYER_SHELL
+    if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        makeLayerShellOverlay(w);
+        return;
+    }
 #endif
+    makeToolWindowOverlay(w);
+}
 
 // Implemented in Rust (src/bridge.rs): Looting Glass's User-Agent as NUL-terminated UTF-8 in
 // buf, returning the size it needs with the NUL.
@@ -319,6 +334,8 @@ struct QtStart {
     const char *quickStyle;
     // Draw with Qt Quick's software renderer rather than the GPU (renderer::Renderer).
     bool software;
+    // Print Qt's messages, QML's included, on stderr even when it isn't a terminal.
+    bool logToStderr;
 };
 
 extern "C" int lootingglass_qt_main(const QtStart *start)
@@ -326,6 +343,8 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
     static int argc = 1;
     static char arg0[] = "lootingglass";
     static char *argv[] = {arg0, nullptr};
+    if (start->logToStderr)
+        qputenv("QT_FORCE_STDERR_LOGGING", "1");
 
 #ifdef LOOTINGGLASS_LAYER_SHELL
     const auto qpaBefore = preferWayland();
@@ -357,12 +376,7 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
     if (engine.rootObjects().isEmpty())
         return 1;
 
-    if (auto *overlay = qobject_cast<QWindow *>(engine.rootObjects().first())) {
-#ifdef LOOTINGGLASS_LAYER_SHELL
-        makeLayerShellOverlay(overlay);
-#else
-        makeToolWindowOverlay(overlay);
-#endif
-    }
+    if (auto *overlay = qobject_cast<QWindow *>(engine.rootObjects().first()))
+        makeOverlay(overlay);
     return app.exec();
 }
