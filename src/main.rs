@@ -49,6 +49,7 @@ mod renderer;
 mod search_filters;
 mod shared;
 mod shortcut_list;
+mod shortcut_pause;
 mod shortcut_role;
 mod shortcut_rows_model;
 mod stash_search;
@@ -175,7 +176,7 @@ pub fn start_background() {
 }
 
 /// Ctrl+C or a `kill` ends the app the way the tray's Quit does, so it cleans up after itself on
-/// the desktop (`shortcut_pause::lift`).
+/// the desktop (`shortcut_pause::lift`). A second one ends it at once, should quitting hang.
 #[cfg(unix)]
 async fn quit_on_signals() {
     use tokio::signal::unix::{SignalKind, signal};
@@ -183,8 +184,11 @@ async fn quit_on_signals() {
         match signal(kind) {
             Ok(mut signals) => {
                 tokio::spawn(async move {
-                    while signals.recv().await.is_some() {
+                    if signals.recv().await.is_some() {
                         quit(0);
+                    }
+                    if signals.recv().await.is_some() {
+                        std::process::exit(1);
                     }
                 });
             }
@@ -398,6 +402,6 @@ fn main() {
     // struct (laid out the same on both sides by `repr(C)`) while `start` and its 'static style
     // string are alive. It's called once, from the main thread, before any Qt object exists.
     let code = unsafe { lootingglass_qt_main(&start) };
-    platform::shortcut_pause::lift();
+    shortcut_pause::lift();
     std::process::exit(code);
 }

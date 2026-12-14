@@ -39,14 +39,18 @@ pub fn lift() {
     };
     // Closing the channel makes the owner lift the pause and end.
     drop(wanted);
-    if crate::rt().block_on(tokio::time::timeout(LIFT_WAIT, task)).is_err() {
-        log::warn!("the desktop didn't answer in {LIFT_WAIT:?}; its global shortcuts may still be paused");
+    match crate::rt().block_on(tokio::time::timeout(LIFT_WAIT, task)) {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => log::error!("the shortcut pause's task failed: {e}"),
+        Err(_) => log::warn!("the desktop didn't answer in {LIFT_WAIT:?}; its global shortcuts may still be paused"),
     }
 }
 
-/// The call that brings the desktop from the pause we last asked for (`sent`) to the one the
-/// settings window wants now, if any.
-fn call(sent: bool, wanted: bool) -> Option<bool> {
+/// The change to send the desktop, if any: from the pause we last asked for (`sent`) to the one the
+/// settings window wants, or to none once the app is quitting (`wanted` is None), since the desktop
+/// keeps a pause after we're gone.
+fn change(sent: bool, wanted: Option<bool>) -> Option<bool> {
+    let wanted = wanted.unwrap_or(false);
     (sent != wanted).then_some(wanted)
 }
 
@@ -57,9 +61,8 @@ async fn own<Blocked: Future<Output = ()>>(mut wanted: watch::Receiver<bool>, bl
     let mut sent = false;
     loop {
         let open = wanted.changed().await.is_ok();
-        // The desktop keeps the pause after we're gone, so the last thing sent is "off".
-        let now = open && *wanted.borrow_and_update();
-        if let Some(on) = call(sent, now) {
+        let now = open.then(|| *wanted.borrow_and_update());
+        if let Some(on) = change(sent, now) {
             block(on).await;
             sent = on;
         }
@@ -99,14 +102,20 @@ mod tests {
 
     #[test]
     fn a_change_is_sent() {
-        assert_eq!(call(false, true), Some(true));
-        assert_eq!(call(true, false), Some(false));
+        assert_eq!(change(false, Some(true)), Some(true));
+        assert_eq!(change(true, Some(false)), Some(false));
     }
 
     #[test]
     fn the_state_the_desktop_has_is_not_sent_again() {
-        assert_eq!(call(false, false), None);
-        assert_eq!(call(true, true), None);
+        assert_eq!(change(false, Some(false)), None);
+        assert_eq!(change(true, Some(true)), None);
+    }
+
+    #[test]
+    fn quitting_lifts_a_pause_and_leaves_no_pause_alone() {
+        assert_eq!(change(true, None), Some(false));
+        assert_eq!(change(false, None), None);
     }
 
     #[test]

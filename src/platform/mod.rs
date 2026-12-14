@@ -163,7 +163,6 @@ pub use linux::Linux as Desktop;
 mod game_clipboard;
 #[cfg(any(windows, test))]
 mod hotkey;
-pub mod shortcut_pause;
 pub use game_clipboard::clipboard_turn;
 
 #[cfg(windows)]
