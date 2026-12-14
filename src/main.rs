@@ -144,8 +144,20 @@ pub fn start_background() {
             show_error(problem);
         }
         tokio::spawn(update::run());
+        // A dev run leaves the shortcuts to the copy in the tray: two copies can't share them.
+        // On KDE the newest copy's portal session gets the keys, and once a dev run exits they
+        // stay switched off, so the price check's key goes to the game until the tray's copy
+        // restarts.
+        if !dev::dev_run() {
+            tokio::spawn(async move {
+                if let Err(e) = Desktop::run_shortcuts(tx).await {
+                    log::error!("{e:#}");
+                    show_error(format!("Global shortcuts unavailable: {e:#}"));
+                }
+            });
+        }
         // Dev aid: LOOTINGGLASS_MEASURE=item.txt measures memory and speed (`measure.rs`), now
-        // that the app is ready. It leaves the shortcuts to the copy in the tray.
+        // that the app is ready.
         if let Some(text) = dev::item_text(dev::MEASURE) {
             match measure::repeats(std::env::var(dev::MEASURE_REPEAT).ok().as_deref()) {
                 Ok(repeats) => {
@@ -156,13 +168,6 @@ pub fn start_background() {
                     quit(1);
                 }
             }
-        } else {
-            tokio::spawn(async move {
-                if let Err(e) = Desktop::run_shortcuts(tx).await {
-                    log::error!("{e:#}");
-                    show_error(format!("Global shortcuts unavailable: {e:#}"));
-                }
-            });
         }
         // Dev aid: LOOTINGGLASS_DEMO=item.txt price-checks that file's text once at startup.
         if let Some(text) = dev::item_text(dev::DEMO) {
