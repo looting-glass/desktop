@@ -6,6 +6,10 @@
 //! `LOOTINGGLASS_MOCK=1` answers the check from `mock.rs` without network; add
 //! `LOOTINGGLASS_MOCK_UPDATE=1` to make it report a newer version (for UI work and snapshots).
 
+mod notes;
+
+use notes::notes;
+
 use crate::bridge::{q, ui};
 use crate::config::Config;
 use crate::http;
@@ -167,93 +171,6 @@ pub fn verify_sha256(data: &[u8], sha_file: &str) -> Result<()> {
         bail!("checksum mismatch (expected {expected}, got {actual})");
     }
     Ok(())
-}
-
-/// A release's notes as Qt's StyledText for the About page, which colours its links from the
-/// window's palette (Markdown takes them from the application's, unreadable in some themes).
-/// Reads the Markdown the Release workflow writes: `###` sections of `*` bullets with `**bold**`
-/// and `[links](url)`. Headings become bold lines, since Qt draws them huge, and the version
-/// heading (`## [0.12.2](…) (2026-12-11)`) is left out: the About page names the version above.
-pub fn notes(body: &str) -> String {
-    let mut html = String::new();
-    let mut in_list = false;
-    for line in body.lines().map(str::trim).filter(|l| !l.is_empty() && !is_version_heading(l)) {
-        let item = line.strip_prefix("* ");
-        if item.is_some() != in_list {
-            html.push_str(if in_list { "</ul>" } else { "<ul>" });
-            in_list = !in_list;
-        }
-        match (item, heading(line)) {
-            (Some(item), _) => html.push_str(&format!("<li>{}</li>", inline(item))),
-            (None, Some(heading)) => html.push_str(&format!("<p><b>{}</b></p>", inline(heading))),
-            (None, None) => html.push_str(&format!("<p>{}</p>", inline(line))),
-        }
-    }
-    if in_list {
-        html.push_str("</ul>");
-    }
-    html
-}
-
-fn heading(line: &str) -> Option<&str> {
-    line.strip_prefix('#').map(|h| h.trim_start_matches('#').trim())
-}
-
-/// The heading the Release workflow starts the notes with, a link named after the version.
-fn is_version_heading(line: &str) -> bool {
-    heading(line)
-        .and_then(|h| h.strip_prefix('['))
-        .and_then(|h| h.split_once(']'))
-        .is_some_and(|(version, _)| parse_version(version).is_some())
-}
-
-/// One line's text in StyledText: the spans it marks up, and the rest as it is.
-fn inline(text: &str) -> String {
-    let mut html = String::new();
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        let (markup, after) = span(rest).unwrap_or_else(|| {
-            let (plain, after) = rest.split_at(c.len_utf8());
-            (escape(plain), after)
-        });
-        html.push_str(&markup);
-        rest = after;
-    }
-    html
-}
-
-/// The span `text` starts with, if it's one we mark up, and the text after it.
-fn span(text: &str) -> Option<(String, &str)> {
-    bold(text).or_else(|| code(text)).or_else(|| italic(text)).or_else(|| link(text))
-}
-
-fn bold(text: &str) -> Option<(String, &str)> {
-    let (bold, after) = text.strip_prefix("**")?.split_once("**")?;
-    Some((format!("<b>{}</b>", inline(bold)), after))
-}
-
-/// Code as plain text: StyledText has no monospace span, and `**` or `[` in it isn't markup.
-fn code(text: &str) -> Option<(String, &str)> {
-    let (code, after) = text.strip_prefix('`')?.split_once('`')?;
-    Some((escape(code), after))
-}
-
-/// Emphasis hugs its text, so a lone `*` (`2 * 3 * 4`) stays as it is.
-fn italic(text: &str) -> Option<(String, &str)> {
-    let (italic, after) = text.strip_prefix('*')?.split_once('*')?;
-    let hugs = !italic.is_empty() && italic.trim() == italic;
-    hugs.then(|| (format!("<i>{}</i>", inline(italic)), after))
-}
-
-fn link(text: &str) -> Option<(String, &str)> {
-    let (label, rest) = text.strip_prefix('[')?.split_once("](")?;
-    let (url, after) = rest.split_once(')')?;
-    Some((format!("<a href=\"{}\">{}</a>", escape(url), inline(label)), after))
-}
-
-/// `text` as StyledText shows it literally, in text or in a quoted attribute.
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 async fn latest(ua: &str) -> Result<Release> {
@@ -631,56 +548,6 @@ mod tests {
         assert!(!is_newer("v0.4.1", "0.4.1"));
         assert!(!is_newer("v0.4.0", "0.4.1"));
         assert!(!is_newer("nightly", "0.4.1"));
-    }
-
-    #[test]
-    fn release_notes_become_styled_text_without_the_version_line() {
-        let v = crate::mock::response("GET", LATEST).unwrap();
-        let r: Release = serde_json::from_value(v).unwrap();
-        assert_eq!(
-            notes(&r.body),
-            "<p><b>Features</b></p>\
-             <ul><li><b>overlay:</b> a mock feature (<a href=\"https://example.invalid\">#99</a>)</li></ul>\
-             <p><b>Bug Fixes</b></p>\
-             <ul><li>a mock fix</li></ul>"
-        );
-    }
-
-    #[test]
-    fn release_notes_keep_italics_and_code_from_real_releases() {
-        // From the 0.12.1 and 0.12.0 notes in CHANGELOG.md.
-        let body = "## [0.12.1](https://github.com/looting-glass/desktop/compare/v0.12.0...v0.12.1) (2026-12-08)\n\n\
-                    ### Upgrading\n\n\
-                    * To include sellers who trade in person, pick *Instant buyout and in person* in Settings → Trade.\n\
-                    * **windows:** `[shortcuts]` in `config.toml` now lists hotkeys by shortcut id (`price-check = \"Ctrl+D\"`).\n";
-        assert_eq!(
-            notes(body),
-            "<p><b>Upgrading</b></p><ul>\
-             <li>To include sellers who trade in person, pick <i>Instant buyout and in person</i> in Settings → Trade.</li>\
-             <li><b>windows:</b> [shortcuts] in config.toml now lists hotkeys by shortcut id (price-check = &quot;Ctrl+D&quot;).</li>\
-             </ul>"
-        );
-    }
-
-    #[test]
-    fn release_notes_of_an_empty_release_are_empty() {
-        assert_eq!(notes(""), "");
-        assert_eq!(notes("\n  \n"), "");
-    }
-
-    #[test]
-    fn release_notes_close_a_list_before_a_paragraph() {
-        assert_eq!(notes("* one\n* two\nThen this.\n* three"), "<ul><li>one</li><li>two</li></ul><p>Then this.</p><ul><li>three</li></ul>");
-    }
-
-    #[test]
-    fn release_notes_escape_markup() {
-        let body = "* parse Vec<String> & <b>tags</b> ([#1](https://x.invalid/?a=1&b=\"2\"))";
-        assert_eq!(
-            notes(body),
-            "<ul><li>parse Vec&lt;String&gt; &amp; &lt;b&gt;tags&lt;/b&gt; \
-             (<a href=\"https://x.invalid/?a=1&amp;b=&quot;2&quot;\">#1</a>)</li></ul>"
-        );
     }
 
     #[test]

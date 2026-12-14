@@ -20,10 +20,17 @@ Item {
     SignalSpy { id: checks; target: page; signalName: "checkClicked" }
 
     TestCase {
+        property color startLink
+
         name: "AboutPage"
         when: windowShown
 
+        function initTestCase() {
+            startLink = root.palette.link
+        }
+
         function init() {
+            root.palette.link = startLink
             page.updateVersion = ""
             page.updateMode = "install"
             page.updateReady = false
@@ -64,8 +71,8 @@ Item {
             compare(findChild(page, "updateHow").text, data.how)
         }
 
-        // StyledText colours links from linkColor; Markdown took the application palette's, which
-        // the theme doesn't set.
+        // The theme sets each window's palette, not the application's, so the notes' links take
+        // their colour from it.
         function test_note_links_take_the_palette_link_colour() {
             page.updateVersion = "0.13.0"
             page.updateNotes = '<a href="https://example.invalid">#99</a>'
@@ -75,7 +82,7 @@ Item {
             root.palette.link = "#00ff00"
             compare(notes.linkColor, root.palette.link)
             waitForRendering(notes)
-            compare(notes.linkAt(4, notes.height / 2), "https://example.invalid")
+            compare(notes.linkAt(notes.contentWidth / 2, notes.contentHeight / 2), "https://example.invalid")
         }
 
         function test_busy_checks_wait() {
