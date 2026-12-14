@@ -134,7 +134,7 @@ async fn search(game: Game, league: &str, status: ListingStatus, have: &str, wan
         .filter_map(offer)
         .collect();
     offers.sort_by(|a, b| a.unit.total_cmp(&b.unit));
-    Ok(Search { offers, total: v["total"].as_u64().unwrap_or(0), url: web_url(game, league, search_id) })
+    Ok(Search { offers, total: v["total"].as_u64().unwrap_or(0), url: game.web_exchange(league, search_id) })
 }
 
 fn offer(o: &Value) -> Option<Offer> {
@@ -150,14 +150,6 @@ fn offer(o: &Value) -> Option<Offer> {
 
 fn fmt_amount(v: f64) -> String {
     if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v}") }
-}
-
-fn web_url(game: Game, league: &str, id: &str) -> String {
-    let seg = match game {
-        Game::Poe1 => "trade",
-        Game::Poe2 => "trade2",
-    };
-    format!("https://www.pathofexile.com/{seg}/exchange/{}{}/{id}", game.realm_path(), urlencode(league))
 }
 
 #[cfg(test)]
@@ -184,7 +176,7 @@ mod tests {
     fn poe2_prices_in_exalted_and_divine_in_divine_itself() {
         let ex = block(lookup(Game::Poe2, "Mock League", ListingStatus::Securable, "Chaos Orb", "test")).unwrap().unwrap();
         assert_eq!(ex.best, "14.0 exalted · 0.04 divine", "400 exalted per divine in the mock");
-        assert_eq!(ex.url, "https://www.pathofexile.com/trade2/exchange/poe2/Mock%20League/mockex");
+        assert_eq!(ex.url, "https://pathofexile2.com/trade/exchange/poe2/Mock%20League/mockex");
         // The paying currency itself is priced in divine.
         let ex = block(lookup(Game::Poe2, "Standard", ListingStatus::Securable, "Exalted Orb", "test")).unwrap().unwrap();
         assert!(ex.best.ends_with(" divine") && !ex.best.contains('·'), "{}", ex.best);
