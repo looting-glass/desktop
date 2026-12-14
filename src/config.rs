@@ -930,8 +930,12 @@ mod tests {
     fn text_size_defaults_to_the_desktops_font_and_parses() {
         let old: Config = toml::from_str("[appearance]\ntheme = \"system\"\n").unwrap();
         assert_eq!(old.appearance.text_size, TextSize::Medium, "configs from before text sizes");
-        let large: Config = toml::from_str("[appearance]\ntext_size = \"large\"\n").unwrap();
-        assert_eq!(large.appearance.text_size, TextSize::Large);
+        for (name, size) in
+            [("small", TextSize::Small), ("medium", TextSize::Medium), ("large", TextSize::Large), ("extra-large", TextSize::ExtraLarge)]
+        {
+            let c: Config = toml::from_str(&format!("[appearance]\ntext_size = \"{name}\"\n")).unwrap();
+            assert_eq!(c.appearance.text_size, size, "{name}");
+        }
         // An unknown size keeps the rest of the config.
         let typo: Config = toml::from_str("game = \"poe2\"\n[appearance]\ntext_size = \"huge\"\n").unwrap();
         assert_eq!((typo.game, typo.appearance.text_size), (Game::Poe2, TextSize::Medium));

@@ -26,8 +26,12 @@ RowLayout {
 
     readonly property var modes: [["system", "Auto"], ["light", "Light"], ["dark", "Dark"]]
     // `TextSize`'s names, with the label and tooltip of each.
-    readonly property var textSizes: [["small", "S", "Small"], ["medium", "M", "Medium: your desktop's font"],
-                                      ["large", "L", "Large"], ["extra-large", "XL", "Extra large"]]
+    readonly property var textSizes: [
+        { name: "small", label: "S", tip: "Small" },
+        { name: "medium", label: "M", tip: "Medium: your desktop's font" },
+        { name: "large", label: "L", tip: "Large" },
+        { name: "extra-large", label: "XL", tip: "Extra large" },
+    ]
     property string themeId: "system"
     property string mode: "system"
     property string colors: ""
@@ -205,14 +209,14 @@ RowLayout {
                 model: page.textSizes
                 Button {
                     required property var modelData
-                    objectName: "textSize-" + modelData[0]
-                    text: modelData[1]
+                    objectName: "textSize-" + modelData.name
+                    text: modelData.label
                     // As narrow as the letters need, so the row fits the column beside the preview.
                     Layout.preferredWidth: TextScale.pixels(48)
-                    highlighted: page.textSize === modelData[0]
+                    highlighted: page.textSize === modelData.name
                     ToolTip.visible: hovered
-                    ToolTip.text: modelData[2]
-                    onClicked: page.textSize = modelData[0]
+                    ToolTip.text: modelData.tip
+                    onClicked: page.textSize = modelData.name
                 }
             }
         }

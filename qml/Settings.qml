@@ -7,16 +7,11 @@ import "json.js" as Json
 import "textScale.js" as TextScale
 
 // Settings window: category sidebar (like KDE System Settings) + one short form per page.
-ApplicationWindow {
+AppWindow {
     id: win
     title: "Looting Glass Settings"
-    // The desktop's font at the text size chosen in Settings, for every control in the window.
-    font.pointSize: TextScale.points(10)
-    // Sized for the text, at any text size.
-    width: TextScale.pixels(760)
-    height: TextScale.pixels(500)
-    minimumWidth: TextScale.pixels(620)
-    minimumHeight: TextScale.pixels(420)
+    sizeAtTen: Qt.size(760, 500)
+    minimumSizeAtTen: Qt.size(620, 420)
     visible: false
 
     property var cfg: ({})

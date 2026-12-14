@@ -41,7 +41,7 @@ Item {
             prepare: () => {
                 const w = settingsWindow.window()
                 // Sizes at the 10-point font, scaled like the window's own.
-                w.width = TextScale.pixels(760)
+                w.width = TextScale.pixels(w.sizeAtTen.width)
                 w.height = TextScale.pixels(height || 440)
                 // Showing loads the config, which the appearance preview goes back to.
                 w.show()

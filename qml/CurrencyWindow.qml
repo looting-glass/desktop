@@ -8,16 +8,11 @@ import "textScale.js" as TextScale
 // The currency window: pick what you have (and what you want) to see its price and the best
 // way to trade it, from GGG's Currency Exchange history; check a route on the bulk exchange.
 // Pinned trades sit in a sidebar, one click from filling both fields.
-ApplicationWindow {
+AppWindow {
     id: win
     title: "Looting Glass — Currency"
-    // The desktop's font at the text size chosen in Settings, for every control in the window.
-    font.pointSize: TextScale.points(10)
-    // Sized for the text, at any text size.
-    width: TextScale.pixels(700)
-    height: TextScale.pixels(520)
-    minimumWidth: TextScale.pixels(600)
-    minimumHeight: TextScale.pixels(420)
+    sizeAtTen: Qt.size(700, 520)
+    minimumSizeAtTen: Qt.size(600, 420)
     visible: false
     AppTheme { id: theme; target: win.palette }
 
