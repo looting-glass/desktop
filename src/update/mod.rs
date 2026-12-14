@@ -6,6 +6,10 @@
 //! `LOOTINGGLASS_MOCK=1` answers the check from `mock.rs` without network; add
 //! `LOOTINGGLASS_MOCK_UPDATE=1` to make it report a newer version (for UI work and snapshots).
 
+mod notes;
+
+use notes::notes;
+
 use crate::bridge::{q, ui};
 use crate::config::Config;
 use crate::http;
@@ -167,20 +171,6 @@ pub fn verify_sha256(data: &[u8], sha_file: &str) -> Result<()> {
         bail!("checksum mismatch (expected {expected}, got {actual})");
     }
     Ok(())
-}
-
-/// Release notes for the About page: headings become bold lines, since Qt renders Markdown
-/// headings huge.
-pub fn notes(body: &str) -> String {
-    body.lines()
-        .map(|l| match l.strip_prefix('#') {
-            Some(h) => format!("**{}**", h.trim_start_matches('#').trim()),
-            None => l.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-        .trim()
-        .to_string()
 }
 
 async fn latest(ua: &str) -> Result<Release> {
@@ -558,12 +548,6 @@ mod tests {
         assert!(!is_newer("v0.4.1", "0.4.1"));
         assert!(!is_newer("v0.4.0", "0.4.1"));
         assert!(!is_newer("nightly", "0.4.1"));
-    }
-
-    #[test]
-    fn release_notes_shrink_headings() {
-        let body = "### Bug Fixes\n\n* **windows:** a fix\n";
-        assert_eq!(notes(body), "**Bug Fixes**\n\n* **windows:** a fix");
     }
 
     #[test]

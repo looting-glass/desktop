@@ -14,7 +14,7 @@ ColumnLayout {
     // The window's AppTheme, for the faded colours and the icon set.
     required property var appTheme
     property string version
-    // A newer release (`update.rs`): its version (empty for none), notes in Markdown and page.
+    // A newer release (`update.rs`): its version (empty for none), notes in StyledText and page.
     property string updateVersion
     property string updateNotes
     property string updateUrl
@@ -59,9 +59,11 @@ ColumnLayout {
                 Layout.minimumHeight: 40
                 clip: true
                 Label {
+                    objectName: "updateNotes"
                     width: parent.width
                     text: page.updateNotes
-                    textFormat: Text.MarkdownText
+                    textFormat: Text.StyledText
+                    linkColor: palette.link
                     wrapMode: Text.Wrap
                     onLinkActivated: link => Qt.openUrlExternally(link)
                 }
