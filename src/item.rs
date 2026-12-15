@@ -20,19 +20,23 @@ pub enum Rarity {
     Other,
 }
 
+// Named as the game and the trade site write them.
+named_enum!(Rarity, "rarity", {
+    Normal => "Normal",
+    Magic => "Magic",
+    Rare => "Rare",
+    Unique => "Unique",
+    Currency => "Currency",
+    Gem => "Gem",
+    DivinationCard => "Divination Card",
+    Other => "Other",
+});
+
 impl Rarity {
-    /// The rarity the game and the trade site name ("Rare", "Divination Card").
+    /// The rarity the game and the trade site name ("Rare", "Divination Card"); `Other` for one
+    /// the app doesn't know ("Sanctified").
     pub fn from_name(name: &str) -> Rarity {
-        match name {
-            "Normal" => Rarity::Normal,
-            "Magic" => Rarity::Magic,
-            "Rare" => Rarity::Rare,
-            "Unique" => Rarity::Unique,
-            "Currency" => Rarity::Currency,
-            "Gem" => Rarity::Gem,
-            "Divination Card" => Rarity::DivinationCard,
-            _ => Rarity::Other,
-        }
+        name.parse().unwrap_or(Rarity::Other)
     }
 
     /// Sold by its name alone, so poe.ninja and the bulk exchange price it. Other items are priced
@@ -375,6 +379,20 @@ pub fn roll_range(a: f64, b: f64) -> (f64, f64) {
     (a.min(b), a.max(b))
 }
 
+/// Roll ranges as the overlay writes them: "40–49", a mod with two values "1–2, 3–4", and a
+/// value that can only roll one way, as PoE 2's 15% movement speed tier, "15".
+pub fn ranges_text(ranges: &[(f64, f64)]) -> String {
+    let range = |&(low, high): &(f64, f64)| {
+        if low == high { number_text(low) } else { format!("{}–{}", number_text(low), number_text(high)) }
+    };
+    ranges.iter().map(range).collect::<Vec<_>>().join(", ")
+}
+
+/// 40 as "40", 0.5 as "0.5".
+fn number_text(x: f64) -> String {
+    if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }
+}
+
 fn parse_mod(line: &str) -> Mod {
     let mut kind = ModKind::Explicit;
     // Advanced descriptions flag some map mods: "Area has increased monster variety — Unscalable Value".
@@ -483,6 +501,15 @@ mod tests {
         assert_eq!(it.mods.iter().map(|m| m.tier).collect::<Vec<_>>(), vec![Some(1), Some(1), Some(3)]);
         assert_eq!(it.mods[2].ranges, vec![(5.0, 7.0), (11.0, 13.0)]);
         assert_eq!(it.mods[2].values, vec![6.0, 12.0]);
+    }
+
+    #[test]
+    fn roll_ranges_read_low_to_high_and_drop_needless_decimals() {
+        assert_eq!(ranges_text(&[(40.0, 49.0)]), "40–49");
+        assert_eq!(ranges_text(&[(5.0, 7.0), (11.0, 13.0)]), "5–7, 11–13");
+        assert_eq!(ranges_text(&[(0.5, 1.5)]), "0.5–1.5");
+        assert_eq!(ranges_text(&[(15.0, 15.0)]), "15", "one value, no range");
+        assert_eq!(ranges_text(&[]), "");
     }
 
     #[test]

@@ -7,10 +7,11 @@ use crate::bridge::{q, qobject::Backend, ui};
 use crate::check::Ticket;
 use crate::edited_spec::EditedSpec;
 use crate::filter_row::FilterRow;
+use crate::item_pane::PaneMod;
 use crate::overlay_lists::{FilterRowsChange, SentLists};
 use crate::overlay_view::OverlayView;
 use crate::trade::Listing;
-use crate::{Event, listings_model, search_filters, send_event};
+use crate::{Event, listings_model, pane_mods_model, search_filters, send_event};
 use std::cell::Cell;
 use std::pin::Pin;
 use std::sync::{LazyLock, Mutex};
@@ -57,20 +58,25 @@ pub fn update_if(still_wanted: impl FnOnce() -> bool + Send + 'static, change: i
     });
 }
 
-// The next two are for the Backend's invokables, which QML calls on the Qt thread. They apply at
+// The next three are for the Backend's invokables, which QML calls on the Qt thread. They apply at
 // once, so a Search pressed in the same moment as an edit (pressing it ends the min or max being
 // typed) searches with it. QML can also call them while the view is being set, from a handler on
 // a property set there: the search waiting for `overlay_state` to leave "loading", or a field that
 // loses focus as its row goes. Then the view is locked, and the call is queued to run right after.
 
-/// Edit the spec the overlay shows, if it shows one.
-pub fn edit(b: Pin<&mut Backend>, change: impl FnOnce(&mut EditedSpec) + Send + 'static) {
+/// Change the view from the overlay: a listing opened or closed.
+pub fn change(b: Pin<&mut Backend>, apply: impl FnOnce(&mut OverlayView) + Send + 'static) {
     if SETTING.get() {
-        return ui(|b| edit(b, change));
+        return ui(|b| change(b, apply));
     }
-    set(b, |view| {
+    set(b, apply);
+}
+
+/// Edit the spec the overlay shows, if it shows one.
+pub fn edit(b: Pin<&mut Backend>, apply: impl FnOnce(&mut EditedSpec) + Send + 'static) {
+    change(b, |view| {
         if let Some(spec) = &mut view.spec {
-            change(spec);
+            apply(spec);
         }
     });
 }
@@ -94,6 +100,11 @@ pub fn search(b: Pin<&mut Backend>) {
 /// The listings the overlay shows.
 pub fn shown_listings() -> Vec<Listing> {
     SHOWN.lock().unwrap().view.listings.clone()
+}
+
+/// The mod lines of the listing open in the item pane; none with no listing open.
+pub fn shown_pane_mods() -> Vec<PaneMod> {
+    SHOWN.lock().unwrap().view.pane_mods()
 }
 
 /// The rows of the filters the overlay shows.
@@ -131,6 +142,11 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     if let Some(listings) = lists.listings {
         listings_model::replace(listings);
     }
+    if let Some(lines) = lists.pane_mods {
+        pane_mods_model::replace(lines);
+    }
+    b.as_mut().set_item_pane(q(json.item_pane));
+    b.as_mut().set_open_listing(view.open_listing.map_or(-1, crate::list_model::qt_count));
     b.as_mut().set_trade_url(q(&view.trade_url));
     b.as_mut().set_suggestion(q(&view.suggestion));
     b.as_mut().set_price_note(q(&view.price_note));

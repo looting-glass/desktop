@@ -43,6 +43,10 @@ Item {
             Backend.placed = []
             Backend.ninja = ""
             Backend.ninjaDetail = ""
+            Backend.itemPane = ""
+            Backend.openListing = -1
+            Backend.side = 0
+            Backend.pinned = false
             Listings.clear()
             SearchFilters.clear()
             SearchFilters.enabledCount = 0
@@ -192,6 +196,144 @@ Item {
             tryVerify(() => tip.opened)
             fuzzyCompare(tip.font.pointSize, atM * 1.3, 1e-6)
             settings.ToolTip.hide()
+        }
+
+        // The pane's JSON for the first listing, as `ItemPane` gives it.
+        readonly property string itemPane: JSON.stringify({
+            listing: "Listing 1 of 1 · 1 chaos · 2h ago", name: "Havoc Stride", base: "Slink Boots", name_colour: "caution",
+            rarity_line: "Rare · Item level 75", icon: "", tiles: [], lines: [], requirements: "", sockets: { kind: "none" },
+            sockets_summary: "", marks: [],
+        })
+
+        // Open the pane and wait until it has slid all the way out.
+        function openPane() {
+            Backend.itemPane = itemPane
+            tryCompare(overlay, "paneWidth", overlay.paneFullWidth)
+        }
+
+        function closePane() {
+            Backend.itemPane = ""
+            compare(overlay.paneWidth, 0)
+        }
+
+        function test_an_open_listing_widens_the_card_by_the_pane() {
+            showResult()
+            // A copy: a rect read from a property follows it.
+            const r = overlay.placedRect
+            const before = Qt.rect(r.x, r.y, r.width, r.height)
+            Backend.openListing = 0
+            openPane()
+            compare(overlay.placedRect.width, before.width + overlay.paneFullWidth)
+            compare(overlay.placedRect.y, before.y)
+            // The pane opens on the right; the overlay moves left only as far as the monitor needs.
+            compare(overlay.placedRect.x, Math.min(before.x, overlay.monitorSize.width - before.width - overlay.paneFullWidth))
+            closePane()
+            // The unfolded filters' height arrives with the next layout pass.
+            tryCompare(overlay, "placedRect", before, 1000, "closed again")
+        }
+
+        function test_the_pane_slides_out_and_closes_at_once() {
+            showResult()
+            Backend.itemPane = itemPane
+            verify(overlay.paneWidth < overlay.paneFullWidth, "slides out rather than appearing at once")
+            tryCompare(overlay, "paneWidth", overlay.paneFullWidth)
+            Backend.itemPane = ""
+            compare(overlay.paneWidth, 0, "closes with its listing, all of it at once")
+        }
+
+        function test_near_the_right_edge_the_overlay_slides_left_with_the_pane() {
+            showResult()
+            // Against the right edge, where the pane only fits with the overlay moved left.
+            Backend.side = 0
+            Backend.marginSide = 0
+            const placed = []
+            const follow = () => placed.push(overlay.placedRect.x)
+            overlay.placedRectChanged.connect(follow)
+            Backend.itemPane = itemPane
+            tryCompare(overlay, "paneWidth", overlay.paneFullWidth)
+            overlay.placedRectChanged.disconnect(follow)
+            compare(overlay.placedRect.x + overlay.placedRect.width, overlay.monitorSize.width, "against the edge")
+            verify(placed.length > 1, "slid over several frames: " + placed)
+            verify(placed.every((x, i) => i === 0 || x <= placed[i - 1]), "always leftward: " + placed)
+            closePane()
+            compare(overlay.placedRect.x, overlay.cardX, "back in its place")
+            Backend.marginSide = 24
+        }
+
+        function test_the_title_bar_drags_from_where_the_pane_pushed_the_overlay() {
+            showResult()
+            // Against the right edge, where the pane only fits with the overlay moved left.
+            Backend.side = 0
+            Backend.marginSide = 0
+            openPane()
+            verify(overlay.placedRect.x < overlay.cardX, "moved left for the pane")
+            const header = findChild(overlay.contentItem, "overlayHeader")
+            compare(header.corner, Qt.point(overlay.placedRect.x, overlay.placedRect.y))
+            closePane()
+            Backend.marginSide = 24
+        }
+
+        function test_clicking_a_listing_asks_for_its_item() {
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
+            showResult()
+            Backend.listingClicks = []
+            mouseClick(findChild(overlay.contentItem, "listingRow"))
+            compare(Backend.listingClicks, [0])
+        }
+
+        function test_space_on_a_listing_opens_it_rather_than_hiding_the_overlay() {
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
+            showResult()
+            verify(!Backend.pinned, "unpinned, where Space hides the overlay")
+            Backend.listingClicks = []
+            findChild(overlay.contentItem, "listingRow").forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            compare(Backend.listingClicks, [0])
+            verify(Backend.overlayVisible, "still shown")
+        }
+
+        function test_the_filters_fold_while_a_listing_is_open() {
+            showResult()
+            const editor = findChild(overlay.contentItem, "filterEditor")
+            verify(editor.expanded)
+            Backend.itemPane = itemPane
+            verify(!editor.expanded, "folded beside the pane")
+            Backend.itemPane = ""
+            verify(editor.expanded, "unfolded again")
+            editor.expanded = false
+            Backend.itemPane = itemPane
+            Backend.itemPane = ""
+            verify(!editor.expanded, "folded before, so folded after")
+        }
+
+        function test_esc_closes_the_pane_before_the_overlay() {
+            showResult()
+            Backend.listingCloses = 0
+            Backend.openListing = 0
+            Backend.itemPane = itemPane
+            keyClick(Qt.Key_Escape)
+            compare(Backend.listingCloses, 1)
+            verify(Backend.overlayVisible, "the overlay stays")
+            Backend.itemPane = ""
+            keyClick(Qt.Key_Escape)
+            verify(!Backend.overlayVisible, "with the pane closed, Esc hides the overlay")
+        }
+
+        function test_space_hides_the_overlay_only_unpinned() {
+            compare(overlay.hideKeys, ["Space"])
+            Backend.pinned = true
+            compare(overlay.hideKeys, [], "pinned: only Esc and ✕")
+        }
+
+        function test_closing_the_pane_hands_the_focus_back_to_its_listing() {
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
+            showResult()
+            Backend.openListing = 0
+            openPane()
+            const hide = findChild(overlay.contentItem, "hideButton")
+            hide.forceActiveFocus()
+            mouseClick(hide)
+            verify(findChild(overlay.contentItem, "listingRow").activeFocus, "the row it came from")
         }
     }
 }

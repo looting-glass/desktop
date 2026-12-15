@@ -35,6 +35,9 @@ QtObject {
     property string ninjaDetail: ""
     property string exchange: ""
     property string mapInfo: ""
+    // The listing open in the item pane (-1 for none), and its item as JSON.
+    property int openListing: -1
+    property string itemPane: ""
     property string tradeUrl: ""
     property string suggestion: ""
     property string priceNote: ""
@@ -97,6 +100,9 @@ QtObject {
     // The overlay's edits to its spec, each as [invokable, arguments…], and its searches.
     property var specEdits: []
     property int searches: 0
+    // The listings clicked, by row, and how often the item pane was closed.
+    property var listingClicks: []
+    property int listingCloses: 0
 
     signal openManual()
     signal openCurrency()
@@ -123,6 +129,12 @@ QtObject {
     function stepCorruptedSearch() { recordEdit(["stepCorruptedSearch"]) }
     function chooseRarity(rarity) { recordEdit(["chooseRarity", rarity]) }
     function toggleSellers() { recordEdit(["toggleSellers"]) }
+    function clickListing(row) { listingClicks = listingClicks.concat([row]) }
+    function closeListing() { listingCloses++ }
+    // As `placement::with_pane_left_edge`: moved left only as far as the pane needs.
+    function withPaneLeftEdge(x, width, pane, monitor) {
+        return Math.max(0, Math.min(x, monitor.width - width - pane))
+    }
     function markMapMod(template, level) {}
     function overlayCorner(side, marginSide, marginTop, width, monitor) {
         return Qt.point(side === 1 ? marginSide : monitor.width - width - marginSide, marginTop)

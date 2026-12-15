@@ -25,6 +25,7 @@ ApplicationWindow {
     readonly property int minimumCardWidth: Math.ceil(col.Layout.minimumWidth + scroll.leftPadding + scroll.rightPadding)
                                             + 2 * card.padding
     // A height set with the bottom resize edge is fixed (content scrolls); otherwise fit the content.
+    // The item pane scrolls within that height.
     readonly property int overlayHeight: Math.min(Backend.overlayMaxHeight > 0 && !devRun.fitsContent ? Backend.overlayMaxHeight : card.implicitHeight,
                                                   Backend.overlayHeightLimit(cardY, monitorSize))
     property int marginTop: Backend.marginTop
@@ -41,8 +42,38 @@ ApplicationWindow {
     readonly property point cardCorner: Backend.overlayCorner(side, marginSide, marginTop, overlayWidth, monitorSize)
     readonly property int cardX: cardCorner.x
     readonly property int cardY: cardCorner.y
-    readonly property rect cardRect: coversMonitor ? Qt.rect(cardX, cardY, overlayWidth, overlayHeight)
-                                                   : Qt.rect(0, 0, overlayWidth, overlayHeight)
+    // The item pane beside the listings, while a listing is open: it slides out to the right, the
+    // card growing with it, and the card slides left with it only where the monitor's edge leaves
+    // the pane no room (`placement::with_pane_left_edge`). It closes at once, with everything that
+    // goes with it (its item, the lines around it, the filters' fold), rather than sliding back
+    // empty. Its width follows the text size, like the listings' columns.
+    readonly property var itemPane: Json.parse(Backend.itemPane, null, "item pane")
+    readonly property int paneFullWidth: TextScale.pixels(360)
+    // How far the pane is out, from 0 (closed) to 1.
+    property real paneOut: 0
+    readonly property int paneWidth: Math.round(paneOut * paneFullWidth)
+    NumberAnimation { id: paneSlide; target: win; property: "paneOut"; to: 1; duration: 180; easing.type: Easing.OutCubic }
+    // The filters fold away while a listing's item is open, so the overlay is about as tall as the
+    // pane beside it rather than leaving it a column of empty space; they unfold again when the
+    // pane closes, if they were unfolded.
+    readonly property bool paneOpen: itemPane !== null
+    property bool filtersWereExpanded: false
+    onPaneOpenChanged: {
+        if (paneOpen) {
+            filtersWereExpanded = filterEditor.expanded
+            filterEditor.expanded = false
+            paneSlide.restart()
+        } else {
+            paneSlide.stop()
+            paneOut = 0
+            if (filtersWereExpanded)
+                filterEditor.expanded = true
+        }
+    }
+    // Everything drawn, the pane included, on the monitor (read from C++ to place a tool window).
+    readonly property rect placedRect: Qt.rect(paneWidth > 0 ? Backend.withPaneLeftEdge(cardX, overlayWidth, paneWidth, monitorSize) : cardX,
+                                               cardY, overlayWidth + paneWidth, overlayHeight)
+    readonly property rect cardRect: coversMonitor ? placedRect : Qt.rect(0, 0, placedRect.width, placedRect.height)
     OverlayDrag { id: overlayDrag; window: win; handle: header.handle }
     // Resize for a ResizeEdge dragged dx across or dy down since the press. On the right-hand
     // side the free edge is the left one: the margin keeps the right edge in place as the
@@ -142,9 +173,24 @@ ApplicationWindow {
     // the controls always agree (SystemPalette can differ from the Quick Controls palette).
     readonly property var pal: win.palette
     AppTheme { id: theme; target: win.palette }
-    // Pinned: only Esc (or ✕) closes, so Space and clicking the game leave it open.
+    // The keys that hide the overlay besides Esc. Pinned: only Esc (or ✕) closes, so Space and
+    // clicking the game leave it open.
+    readonly property var hideKeys: Backend.pinned ? [] : ["Space"]
     // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
-    Shortcut { enabled: !devRun.measuring; sequences: Backend.pinned ? ["Escape"] : ["Escape", "Space"]; onActivated: Backend.hideOverlay() }
+    Shortcut { enabled: !devRun.measuring; sequences: win.hideKeys; onActivated: Backend.hideOverlay() }
+    // Esc closes what's on top: the item pane while it shows, else the overlay.
+    Shortcut {
+        enabled: !devRun.measuring
+        sequence: "Escape"
+        onActivated: win.paneOpen ? win.closePane() : Backend.hideOverlay()
+    }
+    // Close the item pane, handing the keyboard focus back to its listing's row, so Tab and Space
+    // carry on from there rather than from the hidden pane.
+    function closePane() {
+        const row = Backend.openListing
+        Backend.closeListing()
+        listingsTable.focusRow(row)
+    }
 
     Rectangle {
         id: card
@@ -154,14 +200,55 @@ ApplicationWindow {
         y: win.cardRect.y
         width: win.cardRect.width
         height: win.cardRect.height
-        implicitHeight: col.implicitHeight + 2 * padding
+        // Between the title bar and the content below it, and with the pane open, on each side of
+        // the line under the title bar.
+        readonly property int headerGap: 6
+        readonly property int headerBottom: header.y + header.height
+        // The line under the title bar, while the pane is open.
+        readonly property int headerRuleY: headerBottom + headerGap
+        // Where the overlay's content and the pane start, below the title bar and, with the pane
+        // open, the line under it.
+        readonly property int bodyTop: pane.visible ? headerRuleY + 1 + headerGap : headerBottom + headerGap
+        implicitHeight: bodyTop + Math.max(col.implicitHeight, pane.visible ? pane.contentHeight : 0) + padding
         radius: 8
         color: pal.window
         border.color: pal.mid
 
+        // The title bar, over the overlay and the item pane alike, so the two read as one window.
+        OverlayHeader {
+            id: header
+            objectName: "overlayHeader"
+            x: card.padding
+            y: card.padding
+            width: card.width - 2 * card.padding
+            appTheme: theme
+            overlayDrag: overlayDrag
+            // Where the overlay is shown, so a drag follows the cursor from the first pixel even
+            // while an open pane has pushed it left of its own place.
+            corner: Qt.point(win.placedRect.x, win.placedRect.y)
+            title: win.hasSpec ? (win.spec.class || "Item") : mapView.visible ? mapView.map.class : "Looting Glass"
+            pinned: Backend.pinned
+            onMoved: to => Backend.placeOverlay(to, win.overlayWidth, win.monitorSize)
+            onStepsDone: Backend.saveOverlay()
+            onSettingsClicked: Backend.openSettingsWindow()
+            onPinToggled: pinned => {
+                Backend.pinned = pinned
+                Backend.saveOverlay()
+            }
+            onCloseClicked: Backend.hideOverlay()
+        }
+        Rectangle {
+            visible: pane.visible
+            y: card.headerRuleY
+            width: parent.width
+            height: 1
+            color: pal.mid
+        }
+
         ScrollView {
             id: scroll
-            anchors { fill: parent; margins: card.padding }
+            anchors { fill: parent; margins: card.padding; topMargin: card.bodyTop
+                      rightMargin: card.padding + win.paneWidth }
             contentWidth: availableWidth
 
             ColumnLayout {
@@ -169,23 +256,6 @@ ApplicationWindow {
                 width: parent.width
                 spacing: 6
 
-                OverlayHeader {
-                    id: header
-                    Layout.fillWidth: true
-                    appTheme: theme
-                    overlayDrag: overlayDrag
-                    corner: win.cardCorner
-                    title: win.hasSpec ? (win.spec.class || "Item") : mapView.visible ? mapView.map.class : "Looting Glass"
-                    pinned: Backend.pinned
-                    onMoved: to => Backend.placeOverlay(to, win.overlayWidth, win.monitorSize)
-                    onStepsDone: Backend.saveOverlay()
-                    onSettingsClicked: Backend.openSettingsWindow()
-                    onPinToggled: pinned => {
-                        Backend.pinned = pinned
-                        Backend.saveOverlay()
-                    }
-                    onCloseClicked: Backend.hideOverlay()
-                }
                 Label {
                     visible: Backend.overlayState !== "error"
                     text: Backend.title
@@ -239,6 +309,8 @@ ApplicationWindow {
                     onMarked: (template, level) => Backend.markMapMod(template, level)
                 }
                 FilterEditor {
+                    id: filterEditor
+                    objectName: "filterEditor"
                     appTheme: theme
                     spec: win.spec
                     hasSpec: win.hasSpec
@@ -276,11 +348,14 @@ ApplicationWindow {
                     }
                 }
                 ListingsTable {
+                    id: listingsTable
                     appTheme: theme
                     listings: Listings
                     searched: Backend.overlayState === "result"
                     blurSellers: devRun.hidesPrivate
+                    openRow: Backend.openListing
                     Layout.fillWidth: true
+                    onListingClicked: row => Backend.clickListing(row)
                 }
                 OverlayFooter {
                     appTheme: theme
@@ -293,12 +368,43 @@ ApplicationWindow {
                 }
             }
         }
+        // After the overlay's own part, so Tab reaches the pane's Hide last. Laid out at its full
+        // width while it slides out, so its text doesn't rewrap on the way; this slot shows as much
+        // of it as is out.
+        Item {
+            x: win.overlayWidth
+            width: win.paneWidth
+            height: parent.height
+            clip: true
+            ItemPane {
+                id: pane
+                appTheme: theme
+                item: win.itemPane
+                mods: PaneMods
+                x: card.padding
+                y: card.bodyTop
+                width: win.paneFullWidth - 2 * card.padding
+                height: parent.height - card.bodyTop - card.padding
+                onHideClicked: win.closePane()
+            }
+        }
+        // Between the pane and the overlay's own part.
+        Rectangle {
+            visible: pane.visible
+            x: win.overlayWidth - 1
+            width: 1
+            // From under the line under the title bar.
+            y: card.headerRuleY + 1
+            height: parent.height - y
+            color: pal.mid
+        }
+
         // Resize handles on the free edges (the other edges sit against the screen).
         ResizeEdge {
             horizontal: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.side === 1 ? 0 : parent.width - width
+            x: win.side === 1 ? 0 : win.overlayWidth - width
             width: 6
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -309,8 +415,8 @@ ApplicationWindow {
             vertical: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            anchors.left: parent.left
-            anchors.right: parent.right
+            x: 0
+            width: win.overlayWidth
             anchors.bottom: parent.bottom
             height: 6
             cursorShape: Qt.SizeVerCursor
@@ -322,7 +428,7 @@ ApplicationWindow {
             vertical: true
             overlayDrag: overlayDrag
             accent: pal.highlight
-            x: win.side === 1 ? 0 : parent.width - width
+            x: win.side === 1 ? 0 : win.overlayWidth - width
             anchors.bottom: parent.bottom
             width: 16
             height: 16

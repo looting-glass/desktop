@@ -7,6 +7,7 @@ use crate::config::ListingStatus;
 use crate::edited_spec::EditedSpec;
 use crate::exchange::Exchange;
 use crate::filter_row::FilterRow;
+use crate::item_pane::{ItemPane, PaneMod, mod_lines};
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
 use crate::trade::{CorruptedSearch, Listing, RaritySearch, Spec};
@@ -51,6 +52,8 @@ pub struct OverlayView {
     pub exchange: Option<Exchange>,
     /// The listings the search found, cheapest first.
     pub listings: Vec<Listing>,
+    /// The listing whose item the pane beside the listings shows, by its row; none for no pane.
+    pub open_listing: Option<usize>,
     pub trade_url: String,
     pub suggestion: String,
     pub price_note: String,
@@ -93,6 +96,8 @@ pub struct OverlayJson {
     pub spec: String,
     pub map_info: String,
     pub exchange: String,
+    /// The open listing's item, above its mods (`ItemPane`).
+    pub item_pane: String,
 }
 
 impl OverlayView {
@@ -112,6 +117,7 @@ impl OverlayView {
         self.state = OverlayState::Error;
         self.message = message;
         self.listings.clear();
+        self.open_listing = None;
         self.trade_url.clear();
         self.suggestion.clear();
         self.price_note.clear();
@@ -130,10 +136,37 @@ impl OverlayView {
         self.state = OverlayState::Result;
         self.message = format!("Matched: {total}");
         self.listings = listings;
+        self.open_listing = None;
         self.trade_url = trade_url;
         if let Some(spec) = &mut self.spec {
             spec.listings_found();
         }
+    }
+
+    /// The listing in `row` was clicked: its item opens in the pane, in place of the one there,
+    /// and the open listing clicked again closes it.
+    pub fn click_listing(&mut self, row: usize) {
+        self.open_listing = (self.open_listing != Some(row) && row < self.listings.len()).then_some(row);
+    }
+
+    /// The pane was closed.
+    pub fn close_listing(&mut self) {
+        self.open_listing = None;
+    }
+
+    /// The listing open in the pane, if one is.
+    fn opened_listing(&self) -> Option<&Listing> {
+        self.listings.get(self.open_listing?)
+    }
+
+    /// The pane's header and properties for the open listing, if one is.
+    fn item_pane(&self) -> Option<ItemPane<'_>> {
+        Some(ItemPane::new(self.opened_listing()?, self.open_listing?, self.listings.len()))
+    }
+
+    /// The mod lines of the open listing's item; none with no listing open.
+    pub fn pane_mods(&self) -> Vec<PaneMod> {
+        self.opened_listing().map(|listing| mod_lines(&listing.item)).unwrap_or_default()
     }
 
     /// The search failed with `message`; what the one before found stays.
@@ -164,6 +197,7 @@ impl OverlayView {
             spec: json_or_empty(self.spec.as_ref().map(|spec| SpecValues::from(spec.spec())).as_ref()),
             map_info: json_or_empty(self.map_info.as_ref()),
             exchange: json_or_empty(self.exchange.as_ref()),
+            item_pane: json_or_empty(self.item_pane().as_ref()),
         }
     }
 }
@@ -357,7 +391,8 @@ mod tests {
     #[test]
     fn the_overlay_reads_nothing_as_empty_and_shows_no_listings() {
         let view = OverlayView::default();
-        assert_eq!(view.json(), OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new() });
+        let nothing = OverlayJson { spec: String::new(), map_info: String::new(), exchange: String::new(), item_pane: String::new() };
+        assert_eq!(view.json(), nothing);
         assert_eq!(view.listings, []);
     }
 
@@ -377,5 +412,56 @@ mod tests {
             "the filters are the SearchFilters model's rows"
         );
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
+    }
+
+    fn with_listings(count: usize) -> OverlayView {
+        let mut view = checked();
+        view.found(vec![listing(); count], count as u64, "https://trade/abc".into());
+        view
+    }
+
+    #[test]
+    fn a_clicked_listing_opens_in_the_pane_and_another_takes_its_place() {
+        let mut view = with_listings(3);
+        assert_eq!(view.open_listing, None);
+        view.click_listing(1);
+        assert_eq!(view.open_listing, Some(1));
+        view.click_listing(2);
+        assert_eq!(view.open_listing, Some(2));
+        assert!(view.json().item_pane.starts_with(r#"{"listing":"Listing 3 of 3 · "#), "{}", view.json().item_pane);
+    }
+
+    #[test]
+    fn the_pane_closes_on_its_listing_clicked_again_or_on_close() {
+        let mut view = with_listings(3);
+        view.click_listing(1);
+        view.click_listing(1);
+        assert_eq!(view.open_listing, None, "clicked again");
+        view.click_listing(1);
+        view.close_listing();
+        assert_eq!((view.open_listing, view.json().item_pane.as_str()), (None, ""));
+    }
+
+    #[test]
+    fn new_listings_or_a_failed_check_close_the_pane() {
+        let mut view = with_listings(3);
+        view.click_listing(0);
+        view.found(vec![listing()], 1, "https://trade/def".into());
+        assert_eq!(view.open_listing, None, "a refined search's listings");
+        view.click_listing(0);
+        view.fail("The trade site is down".into());
+        assert_eq!(view.open_listing, None);
+    }
+
+    #[test]
+    fn a_new_price_check_starts_with_no_listing_open() {
+        assert_eq!(OverlayView::checking("Slink Boots".into(), None).open_listing, None);
+    }
+
+    #[test]
+    fn a_row_past_the_listings_opens_nothing() {
+        let mut view = with_listings(2);
+        view.click_listing(2);
+        assert_eq!(view.open_listing, None);
     }
 }

@@ -59,7 +59,26 @@ _Avoid_: result, offer
 
 **Listed item**:
 The item a listing sells, as the trade site's reply describes it: its name, properties, sockets and
-mods with their tiers. Kept with the listing, so it can be shown without another request.
+mods with their affix ranks. Kept with the listing, so it can be shown without another request.
+
+**Item pane**:
+The pane that opens beside the overlay's listings when the player clicks one, showing its listed
+item.
+_Avoid_: details window, popup
+
+**Affix rank**:
+How good an affix rolled among that mod's ranks, as the trade site writes it: P for a prefix, S for
+a suffix, and a rank where 1 is the best ("P6", "S1"). Each rank rolls in its own range. Not the
+game's tier in advanced item text ("Tier: 4"), which is numbered differently.
+_Avoid_: tier, grade, level
+
+**Linked sockets**:
+PoE 1's sockets, each with a colour, in groups whose gems support each other; a "6-link" has all
+six in one group.
+
+**Augment socket**:
+A PoE 2 socket, without colour or links, that holds a rune, soul core or talisman, or is empty.
+_Avoid_: rune socket (it holds more than runes)
 
 **Stale listing**:
 A listing older than a week, from a search that takes sellers who trade in person: shown dimmed,
@@ -90,6 +109,10 @@ Turning an amount of one currency into another at the Currency Exchange's latest
 **Route**:
 The steps a conversion goes through, such as exalted to chaos to divine, when that gets more than
 trading directly.
+
+**Traded item**:
+An item the Currency Exchange traded in its latest hour, which the currency window offers to pick.
+_Avoid_: listed item (that is a listing's item)
 
 **Pinned trade**:
 A conversion the player keeps in the currency window to see its rate at a glance.

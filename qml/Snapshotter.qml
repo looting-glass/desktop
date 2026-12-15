@@ -4,7 +4,8 @@ import "json.js" as Json
 import "textScale.js" as TextScale
 
 // LOOTINGGLASS_SNAPSHOT: pictures of the windows for docs/screenshots, saved in `dir` once the
-// demo price check's result is on screen: the overlay (or the map check), the manual check, the
+// demo price check's result is on screen: the overlay (or the map check), the overlay with its
+// first listing's item open (not for a map check, which has no listings), the manual check, the
 // currency window and the Settings pages, then the app quits. Each step sets a window up and
 // waits until what it shows has arrived and stopped changing, then saves a picture of it. A step
 // that doesn't get there in time, or a picture that can't be saved, ends the run with exit code 1
@@ -52,12 +53,17 @@ Item {
             // settles, or not at all (no network).
             ready: () => settingsWindow.window().visible,
         })
+        const mapCheck = Backend.mapInfo !== ""
+        const itemPane = { window: overlay, item: overlayCard, file: "item-pane.png",
+                           prepare: () => Backend.clickListing(0),
+                           ready: () => Backend.itemPane !== "" && PaneMods.count > 0 }
         return [
             { window: overlay, item: overlayCard,
-              file: Backend.mapInfo !== "" ? "map-check.png" : "overlay.png",
+              file: mapCheck ? "map-check.png" : "overlay.png",
               prepare: () => logPalette(),
               // A map check's stash search is built after the result.
               ready: () => Json.parse(Backend.mapInfo, {}, "map check").search !== null },
+            ...(mapCheck ? [] : [itemPane]),
             { window: manualWindow.window(), item: manualWindow.window().content, file: "manual-check.png",
               prepare: () => {
                   const w = manualWindow.window()

@@ -67,9 +67,9 @@ jobs:
           XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen LOOTINGGLASS_ALLOW_X11=1 \
             LOOTINGGLASS_MOCK=1 LOOTINGGLASS_DEMO=dev/boots.txt LOOTINGGLASS_SNAPSHOT="$PWD/shots" \
             timeout 120 target/debug/lootingglass
-          # The overlay, the manual check, the currency window and six Settings pages.
+          # The overlay, its item pane, the manual check, the currency window and six Settings pages.
           ls shots
-          test "$(ls shots/*.png | wc -l)" -eq 9
+          test "$(ls shots/*.png | wc -l)" -eq 10
 
   windows:
     runs-on: windows-latest
@@ -123,8 +123,9 @@ jobs:
             }
             "${mode}: $((Get-ChildItem $out -Filter *.png).Name -join ', ')"
           }
-          # The overlay, the manual check, the currency window and six Settings pages, per mode.
-          if ((Get-ChildItem shots -Recurse -Filter *.png).Count -lt 18) { Get-Content shots/*.log; exit 1 }
+          # The overlay, its item pane, the manual check, the currency window and six Settings
+          # pages, per mode.
+          if ((Get-ChildItem shots -Recurse -Filter *.png).Count -lt 20) { Get-Content shots/*.log; exit 1 }
 
       - uses: actions/upload-artifact@v7
         if: always()

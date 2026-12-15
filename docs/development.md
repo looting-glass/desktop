@@ -56,7 +56,7 @@ without hitting the trade API's rate limits on every run:
 | `LOOTINGGLASS_MOCK=1` | Uses canned API replies from `src/mock.rs`: no network. |
 | `LOOTINGGLASS_MOCK_UPDATE=1` | With `LOOTINGGLASS_MOCK`, also fakes a newer release, to work on the update UI. |
 | `LOOTINGGLASS_HTTP_CACHE=<dir>` | Records real API replies once and replays them on later runs. |
-| `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay, the manual check, the currency window and the settings, the source of `docs/screenshots`, then quits. A picture that doesn't come out is named on stderr, and the run exits with an error. |
+| `LOOTINGGLASS_SNAPSHOT=<dir>` | Saves screenshots of the overlay, the overlay with its first listing's item open, the manual check, the currency window and the settings, the source of `docs/screenshots`, then quits. A picture that doesn't come out is named on stderr, and the run exits with an error. |
 | `LOOTINGGLASS_MEASURE=dev/boots.txt` | Measures memory and speed while price checking the file's text, prints them and exits (see below). |
 
 For example:
@@ -96,9 +96,10 @@ manual check, and reports:
 - the time from opening Settings, and the manual check, to its first frame. Both are created the
   first time they're opened, so these are the first open's times.
 
-`--repeat 200` price checks the item 200 more times per run, sampling private memory after each,
-and fits a straight line through the samples (leaving out the first few checks, which still
-fill caches): the growth per check and how well the line fits (R², 1 is a perfect line). A steady
+`--repeat 200` price checks the item 200 more times per run, opening the first listing's item
+pane in each, sampling private memory after each, and fits a straight line through the samples
+(leaving out the first few checks, which still fill caches): the growth per check and how well
+the line fits (R², 1 is a perfect line). A steady
 climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise.
 A second line fits the later half of the checks alone: a leak climbs there as fast as before,
 while a cache that fills up slows down.

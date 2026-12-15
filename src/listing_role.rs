@@ -27,10 +27,12 @@ named_enum!(ListingRole, "listing role", {
 });
 
 impl ListingRole {
-    /// What `listing` shows for this role. An item level reads 0 when there's none, as the table
-    /// shows "—" for it: the QML tests' stand-in, a `ListModel`, can't hold a null role.
+    /// What `listing` shows for this role: "—" for a price the seller didn't set. An item level
+    /// reads 0 when there's none, as the table shows "—" for it: the QML tests' stand-in, a
+    /// `ListModel`, can't hold a null role.
     pub fn value(self, listing: &Listing) -> RoleValue<'_> {
         match self {
+            ListingRole::Price if listing.price.is_empty() => RoleValue::Text("—"),
             ListingRole::Price => RoleValue::Text(&listing.price),
             ListingRole::Seller => RoleValue::Text(&listing.seller),
             ListingRole::Age => RoleValue::Text(&listing.age),
@@ -71,6 +73,12 @@ mod tests {
                 RoleValue::Flag(false),
             ]
         );
+    }
+
+    #[test]
+    fn a_listing_without_a_price_reads_a_dash() {
+        let listing = Listing { price: String::new(), ..listing() };
+        assert_eq!(ListingRole::Price.value(&listing), RoleValue::Text("—"));
     }
 
     #[test]

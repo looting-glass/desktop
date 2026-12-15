@@ -2,6 +2,7 @@
 //! without touching the network, so UI work can run as often as needed without rate limits.
 //! The stats and bases cover the items in `dev/*.txt`; other mods show up as unmatched.
 
+use crate::config::Game;
 use serde_json::{Value, json};
 use std::sync::LazyLock;
 
@@ -181,7 +182,7 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
         return Some(json!({ "id": "mock", "total": 13, "result": ids }));
     }
     if let Some(ids) = path.split("/fetch/").nth(1) {
-        let items = if url.contains("realm=poe2") { &*POE2_ITEMS } else { &*POE1_ITEMS };
+        let items = fetched_items(if url.contains("realm=poe2") { Game::Poe2 } else { Game::Poe1 });
         let now = chrono::Utc::now();
         let result: Vec<Value> = ids
             .split(',')
@@ -207,7 +208,7 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
 }
 
 /// Items the trade API returned for real searches (`dev/fetch/`, recorded with
-/// `LOOTINGGLASS_HTTP_CACHE`, the listings' sellers left out), which the mock lists in turn.
+/// `LOOTINGGLASS_HTTP_CACHE`, the listings' sellers left out).
 static POE1_ITEMS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     [include_str!("../dev/fetch/poe1-rare-boots.json"), include_str!("../dev/fetch/poe1-unique.json")]
         .into_iter()
@@ -216,6 +217,15 @@ static POE1_ITEMS: LazyLock<Vec<Value>> = LazyLock::new(|| {
 });
 static POE2_ITEMS: LazyLock<Vec<Value>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../dev/fetch/poe2-rare-boots.json")).unwrap());
+
+/// The items the trade API returned for real searches in `game`, which the mock lists in turn and
+/// tests read as the trade API gives them: rare boots, then in PoE 1 Kaom's Heart.
+pub fn fetched_items(game: Game) -> &'static [Value] {
+    match game {
+        Game::Poe1 => &POE1_ITEMS,
+        Game::Poe2 => &POE2_ITEMS,
+    }
+}
 
 /// The item of the `i`th listing. None of the recorded items is corrupted, so the fifth stands in
 /// for one.

@@ -79,6 +79,14 @@ pub fn height_limit(top: i32, screen: ScreenSize) -> i32 {
     screen.height - top - BOTTOM_GAP
 }
 
+/// The left edge of an overlay `width` pixels wide, whose own left edge is at `x`, with a
+/// listing's item pane, `pane` pixels wide, open on its right: where it was if the pane fits
+/// there, else moved left just enough to keep the pane on the monitor. The pane stays on the
+/// right, after the listings it details, wherever the overlay sits.
+pub fn with_pane_left_edge(x: i32, width: i32, pane: i32, screen: ScreenSize) -> i32 {
+    x.min(screen.width - width - pane).max(0)
+}
+
 /// `value` rounded into `min..=max`; `min` wins when the range is empty (nothing fits).
 fn clamp(value: f64, min: i32, max: i32) -> i32 {
     (value.round() as i32).min(max).max(min)
@@ -177,6 +185,24 @@ mod tests {
         assert_eq!(dragged_height(80.0, 400.0, -1000.0, SCREEN), 150);
         assert_eq!(dragged_height(80.0, 400.0, 5000.0, SCREEN), 1320);
         assert_eq!(height_limit(80, SCREEN), 1320);
+    }
+
+    #[test]
+    fn the_overlay_stays_put_where_its_pane_fits_on_the_right() {
+        assert_eq!(with_pane_left_edge(24, 380, 420, SCREEN), 24, "at the left edge");
+        assert_eq!(with_pane_left_edge(1760, 380, 420, SCREEN), 1760, "just fits: 2560 - 1760 - 380 = 420");
+    }
+
+    #[test]
+    fn near_the_right_edge_the_overlay_moves_left_to_make_room_for_its_pane() {
+        assert_eq!(with_pane_left_edge(1761, 380, 420, SCREEN), 1760, "a pixel short");
+        assert_eq!(with_pane_left_edge(2156, 380, 420, SCREEN), 1760, "against the edge");
+    }
+
+    #[test]
+    fn on_a_monitor_narrower_than_both_they_start_at_its_left_edge() {
+        let small = ScreenSize { width: 700, height: 800 };
+        assert_eq!(with_pane_left_edge(300, 380, 420, small), 0);
     }
 
     #[test]
