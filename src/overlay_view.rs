@@ -203,8 +203,7 @@ mod tests {
             price: "12 chaos".into(),
             seller: "Seller".into(),
             age: "3h".into(),
-            ilvl: Some(81),
-            corrupted: false,
+            item: crate::trade::ListedItem { item_level: Some(81), ..Default::default() },
             stale: false,
             asking: None,
         }

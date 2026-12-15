@@ -1,0 +1,2317 @@
+[
+ {
+  "baseType": "Wyrmscale Boots",
+  "explicitMods": [
+   {
+    "description": "7% increased Armour and Evasion",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2451402625",
+    "mods": [
+     {
+      "level": 2,
+      "magnitudes": [
+       {
+        "max": "13",
+        "min": "6"
+       }
+      ],
+      "name": "Beetle's",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+47 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 18,
+      "magnitudes": [
+       {
+        "max": "54",
+        "min": "40"
+       }
+      ],
+      "name": "Stalwart",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+25% to Fire Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 36,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Kiln",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+22% to Cold Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "level": 26,
+      "magnitudes": [
+       {
+        "max": "23",
+        "min": "18"
+       }
+      ],
+      "name": "of the Penguin",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "+11% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "11",
+        "min": "6"
+       }
+      ],
+      "name": "of the Cloud",
+      "tier": "S8"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "7% increased Stun and Block Recovery",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2511217560",
+    "mods": [
+     {
+      "level": 2,
+      "magnitudes": [
+       {
+        "max": "7",
+        "min": "6"
+       }
+      ],
+      "name": "Beetle's",
+      "tier": "P6"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 119,
+   "base_defence_percentile": 9,
+   "ev": 119,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2451402625",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_2511217560",
+      [
+       5
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KTWFlbHN0csO2bSBSb2FkDQpXeXJtc2NhbGUgQm9vdHMNCi0tLS0tLS0tDQpRdWFsaXR5OiArMjAlIChhdWdtZW50ZWQpDQpBcm1vdXI6IDExOSAoYXVnbWVudGVkKQ0KRXZhc2lvbiBSYXRpbmc6IDExOSAoYXVnbWVudGVkKQ0KLS0tLS0tLS0NClJlcXVpcmVtZW50czoNCkxldmVsOiA1MQ0KU3RyOiA0OA0KRGV4OiA0OA0KLS0tLS0tLS0NClNvY2tldHM6IFctVy1XLVcgDQotLS0tLS0tLQ0KSXRlbSBMZXZlbDogNTQNCi0tLS0tLS0tDQo3JSBpbmNyZWFzZWQgQXJtb3VyIGFuZCBFdmFzaW9uDQorNDcgdG8gbWF4aW11bSBMaWZlDQorMjUlIHRvIEZpcmUgUmVzaXN0YW5jZQ0KKzIyJSB0byBDb2xkIFJlc2lzdGFuY2UNCisxMSUgdG8gTGlnaHRuaW5nIFJlc2lzdGFuY2UNCjI1JSBpbmNyZWFzZWQgTW92ZW1lbnQgU3BlZWQNCjclIGluY3JlYXNlZCBTdHVuIGFuZCBCbG9jayBSZWNvdmVyeQ0KLS0tLS0tLS0NCk5vdGU6IH5iL28gMSBjaGFvcw0K"
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0ckRleDMiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/3418ad050e/BootsStrDex3.png",
+  "id": "ae457367e4da6891a73e3f8dc7c160db792bba7a964b35c447ac0da197184bd8",
+  "identified": true,
+  "ilvl": 54,
+  "league": "Covens",
+  "name": "Maelström Road",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Quality",
+    "type": 6,
+    "values": [
+     [
+      "+20%",
+      1
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "119",
+      1
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "Evasion Rating",
+    "type": 17,
+    "values": [
+     [
+      "119",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "51",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "48",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Dex",
+    "type": 64,
+    "values": [
+     [
+      "48",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Wyrmscale Boots",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Steelscale Boots",
+  "explicitMods": [
+   {
+    "description": "+69 to Armour",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3484657501",
+    "mods": [
+     {
+      "level": 38,
+      "magnitudes": [
+       {
+        "max": "85",
+        "min": "49"
+       }
+      ],
+      "name": "Durable",
+      "tier": "P1"
+     }
+    ]
+   },
+   {
+    "description": "+56 to Evasion Rating",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_53045048",
+    "mods": [
+     {
+      "level": 38,
+      "magnitudes": [
+       {
+        "max": "85",
+        "min": "49"
+       }
+      ],
+      "name": "Durable",
+      "tier": "P1"
+     }
+    ]
+   },
+   {
+    "description": "+53 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 18,
+      "magnitudes": [
+       {
+        "max": "54",
+        "min": "40"
+       }
+      ],
+      "name": "Stalwart",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+6% to [PlayerItemRarity|Item Rarity]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3917489142",
+    "mods": [
+     {
+      "level": 3,
+      "magnitudes": [
+       {
+        "max": "10",
+        "min": "6"
+       }
+      ],
+      "name": "of Plunder",
+      "tier": "S2"
+     }
+    ]
+   },
+   {
+    "description": "+21% to Fire Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 24,
+      "magnitudes": [
+       {
+        "max": "23",
+        "min": "18"
+       }
+      ],
+      "name": "of the Drake",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "+31% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 49,
+      "magnitudes": [
+       {
+        "max": "35",
+        "min": "30"
+       }
+      ],
+      "name": "of the Tempest",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 163,
+   "ar_aug": true,
+   "base_defence_percentile": 20,
+   "ev": 148,
+   "ev_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_3484657501",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_53045048",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_3917489142",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       2
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KV29lIEhvb2YNClN0ZWVsc2NhbGUgQm9vdHMNCi0tLS0tLS0tDQpBcm1vdXI6IDEzNiAoYXVnbWVudGVkKQ0KRXZhc2lvbiBSYXRpbmc6IDEyMyAoYXVnbWVudGVkKQ0KLS0tLS0tLS0NClJlcXVpcmVtZW50czoNCkxldmVsOiAzOQ0KU3RyOiAzNQ0KRGV4OiAzNQ0KLS0tLS0tLS0NClNvY2tldHM6IFctVyANCi0tLS0tLS0tDQpJdGVtIExldmVsOiA3MQ0KLS0tLS0tLS0NCis2OSB0byBBcm1vdXINCis1NiB0byBFdmFzaW9uIFJhdGluZw0KKzUzIHRvIG1heGltdW0gTGlmZQ0KKzYlIHRvIEl0ZW0gUmFyaXR5DQorMjElIHRvIEZpcmUgUmVzaXN0YW5jZQ0KKzMxJSB0byBMaWdodG5pbmcgUmVzaXN0YW5jZQ0KMjUlIGluY3JlYXNlZCBNb3ZlbWVudCBTcGVlZA0KLS0tLS0tLS0NCk5vdGU6IH5iL28gMSBjaGFvcw0K"
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0ckRleDEiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/bae77b3a2c/BootsStrDex1.png",
+  "id": "3d9dcc4f012b8e36307d3c7a70946c83cb5d5ef5ca64fcc5cd14b01e4856cd26",
+  "identified": true,
+  "ilvl": 71,
+  "league": "Covens",
+  "name": "Woe Hoof",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "136",
+      1
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "Evasion Rating",
+    "type": 17,
+    "values": [
+     [
+      "123",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "39",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "35",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Dex",
+    "type": 64,
+    "values": [
+     [
+      "35",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Steelscale Boots",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Goliath Greaves",
+  "explicitMods": [
+   {
+    "description": "+7 to Armour",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3484657501",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "12",
+        "min": "6"
+       }
+      ],
+      "name": "Lacquered",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+56 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 24,
+      "magnitudes": [
+       {
+        "max": "69",
+        "min": "55"
+       }
+      ],
+      "name": "Stout",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+36% to Fire Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 60,
+      "magnitudes": [
+       {
+        "max": "41",
+        "min": "36"
+       }
+      ],
+      "name": "of the Volcano",
+      "tier": "S3"
+     }
+    ]
+   },
+   {
+    "description": "+21% to Cold Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "level": 26,
+      "magnitudes": [
+       {
+        "max": "23",
+        "min": "18"
+       }
+      ],
+      "name": "of the Penguin",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 234,
+   "ar_aug": true,
+   "base_defence_percentile": 34,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_3484657501",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       2
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KSGF2b2MgRGFzaA0KR29saWF0aCBHcmVhdmVzDQotLS0tLS0tLQ0KQXJtb3VyOiAxOTUgKGF1Z21lbnRlZCkNCi0tLS0tLS0tDQpSZXF1aXJlbWVudHM6DQpMZXZlbDogNTQNClN0cjogOTUNCi0tLS0tLS0tDQpTb2NrZXRzOiBXLVIgUi1XIA0KLS0tLS0tLS0NCkl0ZW0gTGV2ZWw6IDcyDQotLS0tLS0tLQ0KKzcgdG8gQXJtb3VyDQorNTYgdG8gbWF4aW11bSBMaWZlDQorMzYlIHRvIEZpcmUgUmVzaXN0YW5jZQ0KKzIxJSB0byBDb2xkIFJlc2lzdGFuY2UNCjI1JSBpbmNyZWFzZWQgTW92ZW1lbnQgU3BlZWQNCi0tLS0tLS0tDQpOb3RlOiB+Yi9vIDEgY2hhb3MNCg=="
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0cjQiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/82bedfd1e0/BootsStr4.png",
+  "id": "e484aa5eb69d9a8558a1f4bec54cb6684df1ff2ff044283e3377c6d315f47434",
+  "identified": true,
+  "ilvl": 72,
+  "league": "Covens",
+  "name": "Havoc Dash",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "195",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "54",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "95",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "S",
+    "group": 0,
+    "sColour": "R"
+   },
+   {
+    "attr": "S",
+    "group": 1,
+    "sColour": "R"
+   },
+   {
+    "attr": "G",
+    "group": 1,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Goliath Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Hydrascale Boots",
+  "explicitMods": [
+   {
+    "description": "+48 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 18,
+      "magnitudes": [
+       {
+        "max": "54",
+        "min": "40"
+       }
+      ],
+      "name": "Stalwart",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+19% to Cold Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "level": 26,
+      "magnitudes": [
+       {
+        "max": "23",
+        "min": "18"
+       }
+      ],
+      "name": "of the Penguin",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "+38% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 60,
+      "magnitudes": [
+       {
+        "max": "41",
+        "min": "36"
+       }
+      ],
+      "name": "of the Maelstrom",
+      "tier": "S3"
+     }
+    ]
+   },
+   {
+    "description": "+19% to Chaos Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2923486259",
+    "mods": [
+     {
+      "level": 44,
+      "magnitudes": [
+       {
+        "max": "20",
+        "min": "16"
+       }
+      ],
+      "name": "of Eviction",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 133,
+   "ar_aug": true,
+   "base_defence_percentile": 31,
+   "ev": 133,
+   "ev_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_3299347043",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_2923486259",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       2
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KVGVtcGVzdCBTbGlwcGVycw0KSHlkcmFzY2FsZSBCb290cw0KLS0tLS0tLS0NCkFybW91cjogMTExDQpFdmFzaW9uIFJhdGluZzogMTExDQotLS0tLS0tLQ0KUmVxdWlyZW1lbnRzOg0KTGV2ZWw6IDU5DQpTdHI6IDU2DQpEZXg6IDU2DQotLS0tLS0tLQ0KU29ja2V0czogVy1XLVctVyANCi0tLS0tLS0tDQpJdGVtIExldmVsOiA3Mg0KLS0tLS0tLS0NCis0OCB0byBtYXhpbXVtIExpZmUNCisxOSUgdG8gQ29sZCBSZXNpc3RhbmNlDQorMzglIHRvIExpZ2h0bmluZyBSZXNpc3RhbmNlDQorMTklIHRvIENoYW9zIFJlc2lzdGFuY2UNCjI1JSBpbmNyZWFzZWQgTW92ZW1lbnQgU3BlZWQNCi0tLS0tLS0tDQpOb3RlOiB+Yi9vIDEgY2hhb3MNCg=="
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0ckRleDIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/d5b5430d4c/BootsStrDex2.png",
+  "id": "e2893e13435cdb2241efca98db1ce193b70a413d92223b37c3b33633d1b74761",
+  "identified": true,
+  "ilvl": 72,
+  "league": "Covens",
+  "name": "Tempest Slippers",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "111",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "Evasion Rating",
+    "type": 17,
+    "values": [
+     [
+      "111",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "59",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "56",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Dex",
+    "type": 64,
+    "values": [
+     [
+      "56",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Hydrascale Boots",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Ambush Boots",
+  "explicitMods": [
+   {
+    "description": "+49 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 18,
+      "magnitudes": [
+       {
+        "max": "54",
+        "min": "40"
+       }
+      ],
+      "name": "Stalwart",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "Regenerate 9.8 Life per second",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3325883026",
+    "mods": [
+     {
+      "level": 19,
+      "magnitudes": [
+       {
+        "max": "16",
+        "min": "8.1"
+       }
+      ],
+      "name": "of the Flatworm",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "+45 to maximum Mana",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1050105434",
+    "mods": [
+     {
+      "level": 42,
+      "magnitudes": [
+       {
+        "max": "49",
+        "min": "45"
+       }
+      ],
+      "name": "Opalescent",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+29% to Fire Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 36,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Kiln",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+27% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 37,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Thunderhead",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "base_defence_percentile": 60,
+   "es": 23,
+   "es_aug": true,
+   "ev": 110,
+   "ev_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_3299347043",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3325883026",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_1050105434",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       0
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KU3Rvcm0gU3BhcmsNCkFtYnVzaCBCb290cw0KLS0tLS0tLS0NCkV2YXNpb24gUmF0aW5nOiA5Mg0KRW5lcmd5IFNoaWVsZDogMTkNCi0tLS0tLS0tDQpSZXF1aXJlbWVudHM6DQpMZXZlbDogNDcNCkRleDogNDUNCkludDogNDUNCi0tLS0tLS0tDQpTb2NrZXRzOiBXLVctVyBXIA0KLS0tLS0tLS0NCkl0ZW0gTGV2ZWw6IDQ4DQotLS0tLS0tLQ0KKzQ5IHRvIG1heGltdW0gTGlmZQ0KUmVnZW5lcmF0ZSA5LjggTGlmZSBwZXIgc2Vjb25kDQorNDUgdG8gbWF4aW11bSBNYW5hDQorMjklIHRvIEZpcmUgUmVzaXN0YW5jZQ0KKzI3JSB0byBMaWdodG5pbmcgUmVzaXN0YW5jZQ0KMjUlIGluY3JlYXNlZCBNb3ZlbWVudCBTcGVlZA0KLS0tLS0tLS0NCk5vdGU6IH5iL28gMSBjaGFvcw0K"
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c0RleEludDMiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/0c80b843d0/BootsDexInt3.png",
+  "id": "226259ffb3cba7e467965e305d42c000a506bcfe1c378936e4e5f4075e205776",
+  "identified": true,
+  "ilvl": 48,
+  "league": "Covens",
+  "name": "Storm Spark",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Evasion Rating",
+    "type": 17,
+    "values": [
+     [
+      "92",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "Energy Shield",
+    "type": 18,
+    "values": [
+     [
+      "19",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "47",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Dex",
+    "type": 64,
+    "values": [
+     [
+      "45",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Int",
+    "type": 65,
+    "values": [
+     [
+      "45",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 1,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Ambush Boots",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Dragonscale Boots",
+  "explicitMods": [
+   {
+    "description": "+57 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 24,
+      "magnitudes": [
+       {
+        "max": "69",
+        "min": "55"
+       }
+      ],
+      "name": "Stout",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+25% to Fire Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 36,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Kiln",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+24% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 37,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Thunderhead",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 162,
+   "ar_aug": true,
+   "base_defence_percentile": 78,
+   "ev": 162,
+   "ev_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_3299347043",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       1
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KSGF2b2MgVHJhaWwNCkRyYWdvbnNjYWxlIEJvb3RzDQotLS0tLS0tLQ0KQXJtb3VyOiAxMzUNCkV2YXNpb24gUmF0aW5nOiAxMzUNCi0tLS0tLS0tDQpSZXF1aXJlbWVudHM6DQpMZXZlbDogNjUNClN0cjogNjINCkRleDogNjINCi0tLS0tLS0tDQpTb2NrZXRzOiBXIFcgDQotLS0tLS0tLQ0KSXRlbSBMZXZlbDogNzgNCi0tLS0tLS0tDQorNTcgdG8gbWF4aW11bSBMaWZlDQorMjUlIHRvIEZpcmUgUmVzaXN0YW5jZQ0KKzI0JSB0byBMaWdodG5pbmcgUmVzaXN0YW5jZQ0KMjUlIGluY3JlYXNlZCBNb3ZlbWVudCBTcGVlZA0KLS0tLS0tLS0NCk5vdGU6IH5iL28gMSBjaGFvcw0K"
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0ckRleDMiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/3418ad050e/BootsStrDex3.png",
+  "id": "15ed095bc27e0bd33650f8e8bf716f658a43411f01498b2e67e4ea53c6abbd95",
+  "identified": true,
+  "ilvl": 78,
+  "league": "Covens",
+  "name": "Havoc Trail",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "135",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "Evasion Rating",
+    "type": 17,
+    "values": [
+     [
+      "135",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "65",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "62",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Dex",
+    "type": 64,
+    "values": [
+     [
+      "62",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 1,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Dragonscale Boots",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Ancient Greaves",
+  "explicitMods": [
+   {
+    "description": "48% increased Armour",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1062208444",
+    "mods": [
+     {
+      "level": 29,
+      "magnitudes": [
+       {
+        "max": "55",
+        "min": "43"
+       }
+      ],
+      "name": "Lobstered",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+27% to Cold Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "level": 38,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Yeti",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+32% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 49,
+      "magnitudes": [
+       {
+        "max": "35",
+        "min": "30"
+       }
+      ],
+      "name": "of the Tempest",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "24% increased Stun and Block Recovery",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2511217560",
+    "mods": [
+     {
+      "level": 56,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "23"
+       }
+      ],
+      "name": "of Adamantite Skin",
+      "tier": "S2"
+     }
+    ]
+   },
+   {
+    "description": "+51 to maximum Life",
+    "domain": "crafted",
+    "flags": {
+     "crafted": true
+    },
+    "hash": "stat.crafted.stat_3299347043",
+    "mods": [
+     {
+      "level": 68,
+      "magnitudes": [
+       {
+        "max": "55",
+        "min": "41"
+       }
+      ],
+      "name": "Upgraded",
+      "tier": "R3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 304,
+   "ar_aug": true,
+   "base_defence_percentile": 87,
+   "hashes": {
+    "crafted": [
+     [
+      "crafted.stat_3299347043",
+      [
+       0
+      ]
+     ]
+    ],
+    "explicit": [
+     [
+      "explicit.stat_1062208444",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_2511217560",
+      [
+       1
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KTW9yYmlkIFVyZ2UNCkFuY2llbnQgR3JlYXZlcw0KLS0tLS0tLS0NCkFybW91cjogMjUzIChhdWdtZW50ZWQpDQotLS0tLS0tLQ0KUmVxdWlyZW1lbnRzOg0KTGV2ZWw6IDU0DQpTdHI6IDgyDQotLS0tLS0tLQ0KU29ja2V0czogVyANCi0tLS0tLS0tDQpJdGVtIExldmVsOiA3MA0KLS0tLS0tLS0NCjQ4JSBpbmNyZWFzZWQgQXJtb3VyDQorMjclIHRvIENvbGQgUmVzaXN0YW5jZQ0KKzMyJSB0byBMaWdodG5pbmcgUmVzaXN0YW5jZQ0KMjUlIGluY3JlYXNlZCBNb3ZlbWVudCBTcGVlZA0KMjQlIGluY3JlYXNlZCBTdHVuIGFuZCBCbG9jayBSZWNvdmVyeQ0KKzUxIHRvIG1heGltdW0gTGlmZQ0KLS0tLS0tLS0NCk5vdGU6IH5iL28gMSBjaGFvcw0K"
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0cjMiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/56efa25c50/BootsStr3.png",
+  "id": "daa140c07467163976bbe226758064f897744fab18e1f64282b876d9758090d8",
+  "identified": true,
+  "ilvl": 70,
+  "league": "Covens",
+  "name": "Morbid Urge",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "253",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "54",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "82",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Ancient Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Vaal Greaves",
+  "explicitMods": [
+   {
+    "description": "+50 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 18,
+      "magnitudes": [
+       {
+        "max": "54",
+        "min": "40"
+       }
+      ],
+      "name": "Stalwart",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+24% to Fire Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 36,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Kiln",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+27% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 37,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Thunderhead",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "12% increased Stun and Block Recovery",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2511217560",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "13",
+        "min": "11"
+       }
+      ],
+      "name": "of Thick Skin",
+      "tier": "S6"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 301,
+   "ar_aug": true,
+   "base_defence_percentile": 94,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_3299347043",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_2511217560",
+      [
+       3
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KQ29ycnVwdGlvbiBTbGlwcGVycw0KVmFhbCBHcmVhdmVzDQotLS0tLS0tLQ0KQXJtb3VyOiAyNTENCi0tLS0tLS0tDQpSZXF1aXJlbWVudHM6DQpMZXZlbDogNjINClN0cjogMTE3DQotLS0tLS0tLQ0KU29ja2V0czogUi1XLVcgDQotLS0tLS0tLQ0KSXRlbSBMZXZlbDogNzINCi0tLS0tLS0tDQorNTAgdG8gbWF4aW11bSBMaWZlDQorMjQlIHRvIEZpcmUgUmVzaXN0YW5jZQ0KKzI3JSB0byBMaWdodG5pbmcgUmVzaXN0YW5jZQ0KMjUlIGluY3JlYXNlZCBNb3ZlbWVudCBTcGVlZA0KMTIlIGluY3JlYXNlZCBTdHVuIGFuZCBCbG9jayBSZWNvdmVyeQ0KLS0tLS0tLS0NCk5vdGU6IH5iL28gMSBjaGFvcw0K"
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0cjMiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/56efa25c50/BootsStr3.png",
+  "id": "4b30072579a09803244de35c044efeab2a91f444f02ee99e86f34db40c05641d",
+  "identified": true,
+  "ilvl": 72,
+  "league": "Covens",
+  "name": "Corruption Slippers",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "251",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "62",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "117",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "S",
+    "group": 0,
+    "sColour": "R"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Vaal Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Goliath Greaves",
+  "explicitMods": [
+   {
+    "description": "+89 to Armour",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3484657501",
+    "mods": [
+     {
+      "level": 29,
+      "magnitudes": [
+       {
+        "max": "101",
+        "min": "83"
+       }
+      ],
+      "name": "Plated",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "15% increased Life Regeneration rate",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_44972811",
+    "mods": [
+     {
+      "level": 68,
+      "magnitudes": [
+       {
+        "max": "17",
+        "min": "15"
+       }
+      ],
+      "name": "of Vivification",
+      "tier": "S3"
+     }
+    ]
+   },
+   {
+    "description": "+27% to Cold Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "level": 38,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Yeti",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+30% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 49,
+      "magnitudes": [
+       {
+        "max": "35",
+        "min": "30"
+       }
+      ],
+      "name": "of the Tempest",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "+46 to maximum Life",
+    "domain": "crafted",
+    "flags": {
+     "crafted": true
+    },
+    "hash": "stat.crafted.stat_3299347043",
+    "mods": [
+     {
+      "level": 68,
+      "magnitudes": [
+       {
+        "max": "55",
+        "min": "41"
+       }
+      ],
+      "name": "Upgraded",
+      "tier": "R3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 354,
+   "ar_aug": true,
+   "base_defence_percentile": 91,
+   "hashes": {
+    "crafted": [
+     [
+      "crafted.stat_3299347043",
+      [
+       0
+      ]
+     ]
+    ],
+    "explicit": [
+     [
+      "explicit.stat_3484657501",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_44972811",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       4
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KSG9ub3VyIFNwdXINCkdvbGlhdGggR3JlYXZlcw0KLS0tLS0tLS0NCkFybW91cjogMjk1IChhdWdtZW50ZWQpDQotLS0tLS0tLQ0KUmVxdWlyZW1lbnRzOg0KTGV2ZWw6IDU0DQpTdHI6IDk1DQotLS0tLS0tLQ0KU29ja2V0czogVy1XIFcgDQotLS0tLS0tLQ0KSXRlbSBMZXZlbDogNzgNCi0tLS0tLS0tDQorODkgdG8gQXJtb3VyDQoxNSUgaW5jcmVhc2VkIExpZmUgUmVnZW5lcmF0aW9uIHJhdGUNCisyNyUgdG8gQ29sZCBSZXNpc3RhbmNlDQorMzAlIHRvIExpZ2h0bmluZyBSZXNpc3RhbmNlDQoyNSUgaW5jcmVhc2VkIE1vdmVtZW50IFNwZWVkDQorNDYgdG8gbWF4aW11bSBMaWZlDQotLS0tLS0tLQ0KTm90ZTogfmIvbyAxIGNoYW9zDQo="
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c1N0cjQiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/82bedfd1e0/BootsStr4.png",
+  "id": "c39e0da68627e819ed7a22ff3f36c90550d08ce0845096d3f584de396ae46a2e",
+  "identified": true,
+  "ilvl": 78,
+  "league": "Covens",
+  "name": "Honour Spur",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Armour",
+    "type": 16,
+    "values": [
+     [
+      "295",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "54",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Str",
+    "type": 63,
+    "values": [
+     [
+      "95",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 1,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Goliath Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Samite Slippers",
+  "explicitMods": [
+   {
+    "description": "+53 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 18,
+      "magnitudes": [
+       {
+        "max": "54",
+        "min": "40"
+       }
+      ],
+      "name": "Stalwart",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "Regenerate 28.3 Life per second",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3325883026",
+    "mods": [
+     {
+      "level": 44,
+      "magnitudes": [
+       {
+        "max": "32",
+        "min": "24.1"
+       }
+      ],
+      "name": "of the Hydra",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "+26% to Lightning Resistance",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 37,
+      "magnitudes": [
+       {
+        "max": "29",
+        "min": "24"
+       }
+      ],
+      "name": "of the Thunderhead",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "25% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "25"
+       }
+      ],
+      "name": "Gazelle's",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "+28% to Cold Resistance",
+    "domain": "crafted",
+    "flags": {
+     "crafted": true
+    },
+    "hash": "stat.crafted.stat_4220027924",
+    "mods": [
+     {
+      "level": 30,
+      "magnitudes": [
+       {
+        "max": "28",
+        "min": "21"
+       }
+      ],
+      "name": "of Craft",
+      "tier": "R2"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "base_defence_percentile": 80,
+   "es": 41,
+   "es_aug": true,
+   "hashes": {
+    "crafted": [
+     [
+      "crafted.stat_4220027924",
+      [
+       0
+      ]
+     ]
+    ],
+    "explicit": [
+     [
+      "explicit.stat_3299347043",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_3325883026",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_2250533757",
+      [
+       3
+      ]
+     ]
+    ]
+   },
+   "text": "SXRlbSBDbGFzczogQm9vdHMNClJhcml0eTogUmFyZQ0KQmVhc3QgU3B1cg0KU2FtaXRlIFNsaXBwZXJzDQotLS0tLS0tLQ0KRW5lcmd5IFNoaWVsZDogMzQNCi0tLS0tLS0tDQpSZXF1aXJlbWVudHM6DQpMZXZlbDogNDQNCkludDogNzkNCi0tLS0tLS0tDQpTb2NrZXRzOiBXLVcgVyANCi0tLS0tLS0tDQpJdGVtIExldmVsOiA0NQ0KLS0tLS0tLS0NCis1MyB0byBtYXhpbXVtIExpZmUNClJlZ2VuZXJhdGUgMjguMyBMaWZlIHBlciBzZWNvbmQNCisyNiUgdG8gTGlnaHRuaW5nIFJlc2lzdGFuY2UNCjI1JSBpbmNyZWFzZWQgTW92ZW1lbnQgU3BlZWQNCisyOCUgdG8gQ29sZCBSZXNpc3RhbmNlDQotLS0tLS0tLQ0KTm90ZTogfmIvbyAxIGNoYW9zDQo="
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9Cb290c0ludDMiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MX1d/036cf97e61/BootsInt3.png",
+  "id": "19e1f1bc25026360b8a5a6fa4a9da20ce847560e88916110bdeca210597e4f22",
+  "identified": true,
+  "ilvl": 45,
+  "league": "Covens",
+  "name": "Beast Spur",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Energy Shield",
+    "type": 18,
+    "values": [
+     [
+      "34",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "44",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "Int",
+    "type": 65,
+    "values": [
+     [
+      "79",
+      0
+     ]
+    ]
+   }
+  ],
+  "sockets": [
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 0,
+    "sColour": "W"
+   },
+   {
+    "attr": "G",
+    "group": 1,
+    "sColour": "W"
+   }
+  ],
+  "typeLine": "Samite Slippers",
+  "verified": true,
+  "w": 2
+ }
+]

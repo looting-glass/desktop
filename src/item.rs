@@ -1,6 +1,8 @@
 //! Parser for the text PoE 1 / PoE 2 put on the clipboard when you press Ctrl+C on an item.
 
+use crate::named_enum::named_enum;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+(?:\.\d+)?").unwrap());
@@ -19,6 +21,20 @@ pub enum Rarity {
 }
 
 impl Rarity {
+    /// The rarity the game and the trade site name ("Rare", "Divination Card").
+    pub fn from_name(name: &str) -> Rarity {
+        match name {
+            "Normal" => Rarity::Normal,
+            "Magic" => Rarity::Magic,
+            "Rare" => Rarity::Rare,
+            "Unique" => Rarity::Unique,
+            "Currency" => Rarity::Currency,
+            "Gem" => Rarity::Gem,
+            "Divination Card" => Rarity::DivinationCard,
+            _ => Rarity::Other,
+        }
+    }
+
     /// Sold by its name alone, so poe.ninja and the bulk exchange price it. Other items are priced
     /// by their rolls, through the trade search.
     pub fn has_market_prices(self) -> bool {
@@ -26,31 +42,29 @@ impl Rarity {
     }
 }
 
+/// Where a mod comes from, as the game's tooltip groups them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModKind {
-    Explicit,
-    Implicit,
-    Crafted,
     Enchant,
-    Fractured,
+    Implicit,
     Rune,
+    Fractured,
+    Explicit,
     Desecrated,
+    Crafted,
 }
 
-impl ModKind {
-    /// Stat group id used by the trade API's `/data/stats`.
-    pub fn trade_type(self) -> &'static str {
-        match self {
-            ModKind::Explicit => "explicit",
-            ModKind::Implicit => "implicit",
-            ModKind::Crafted => "crafted",
-            ModKind::Enchant => "enchant",
-            ModKind::Fractured => "fractured",
-            ModKind::Rune => "rune",
-            ModKind::Desecrated => "desecrated",
-        }
-    }
-}
+// Named as the trade API's `/data/stats` groups and a fetched mod's `domain`; `ALL` runs in the
+// tooltip's order.
+named_enum!(ModKind, "mod kind", {
+    Enchant => "enchant",
+    Implicit => "implicit",
+    Rune => "rune",
+    Fractured => "fractured",
+    Explicit => "explicit",
+    Desecrated => "desecrated",
+    Crafted => "crafted",
+});
 
 #[derive(Debug, Clone)]
 pub struct Mod {
@@ -229,16 +243,7 @@ pub fn parse(text: &str) -> Option<Item> {
         it.class = c.to_string();
         i = 1;
     }
-    it.rarity = match head.get(i)?.strip_prefix("Rarity: ")? {
-        "Normal" => Rarity::Normal,
-        "Magic" => Rarity::Magic,
-        "Rare" => Rarity::Rare,
-        "Unique" => Rarity::Unique,
-        "Currency" => Rarity::Currency,
-        "Gem" => Rarity::Gem,
-        "Divination Card" => Rarity::DivinationCard,
-        _ => Rarity::Other,
-    };
+    it.rarity = Rarity::from_name(head.get(i)?.strip_prefix("Rarity: ")?);
     let names = &head[i + 1..];
     match names {
         [] => return None,
@@ -359,19 +364,23 @@ static MAP_BONUS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][A-Za-z
 /// `(Tier: 4)` in an advanced description's mod header. Crafted mods have a `(Rank: N)` instead.
 static TIER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\(Tier: (\d+)\)").unwrap());
 
+/// `text` without PoE 2's keyword markup: "+54 to [Evasion] Rating" reads "+54 to Evasion Rating".
+pub fn without_markup(text: &str) -> Cow<'_, str> {
+    KEYWORD.replace_all(text, "$1")
+}
+
+/// A roll range low to high: some are listed high to low ("28(30-25)% less Cooldown Recovery
+/// Rate").
+pub fn roll_range(a: f64, b: f64) -> (f64, f64) {
+    (a.min(b), a.max(b))
+}
+
 fn parse_mod(line: &str) -> Mod {
     let mut kind = ModKind::Explicit;
     // Advanced descriptions flag some map mods: "Area has increased monster variety — Unscalable Value".
     let line = line.strip_suffix(" — Unscalable Value").unwrap_or(line);
-    let clean = KEYWORD.replace_all(line, "$1");
-    let ranges = ROLL_RANGE
-        .captures_iter(&clean)
-        .filter_map(|c| {
-            let (a, b): (f64, f64) = (c[2].parse().ok()?, c[3].parse().ok()?);
-            // Some ranges are listed high to low ("28(30-25)% less Cooldown Recovery Rate").
-            Some((a.min(b), a.max(b)))
-        })
-        .collect();
+    let clean = without_markup(line);
+    let ranges = ROLL_RANGE.captures_iter(&clean).filter_map(|c| Some(roll_range(c[2].parse().ok()?, c[3].parse().ok()?))).collect();
     let clean = ROLL_RANGE.replace_all(&clean, "$1").into_owned();
     let line = clean.as_str();
     let mut text = line;
@@ -435,7 +444,7 @@ mod tests {
     fn parses_poe2_advanced_description() {
         let it = parse(include_str!("../dev/sceptre-poe2.txt")).unwrap();
         assert!(it.has_local_props, "Spirit: makes increased Spirit local");
-        let t: Vec<(&str, &str)> = it.mods.iter().map(|m| (m.kind.trade_type(), m.template.as_str())).collect();
+        let t: Vec<(&str, &str)> = it.mods.iter().map(|m| (m.kind.name(), m.template.as_str())).collect();
         assert_eq!(
             t,
             vec![
@@ -458,7 +467,7 @@ mod tests {
     #[test]
     fn parses_poe1_advanced_description() {
         let it = parse("Item Class: Boots\nRarity: Rare\nX\nSlink Boots\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Virile\" (Tier: 4) — Life }\n+52(50-59) to maximum Life\n{ Master Crafted Suffix Modifier \"of Craft\" (Rank: 1) }\n+29(28-35)% to Lightning Resistance (crafted)\n").unwrap();
-        let t: Vec<(&str, &str)> = it.mods.iter().map(|m| (m.kind.trade_type(), m.template.as_str())).collect();
+        let t: Vec<(&str, &str)> = it.mods.iter().map(|m| (m.kind.name(), m.template.as_str())).collect();
         assert_eq!(t, vec![("explicit", "+# to maximum Life"), ("crafted", "+#% to Lightning Resistance")]);
         assert_eq!(it.mods[0].values, vec![52.0]);
         assert_eq!((it.mods[0].tier, &it.mods[0].ranges), (Some(4), &vec![(50.0, 59.0)]));

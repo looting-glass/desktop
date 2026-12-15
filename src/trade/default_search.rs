@@ -227,7 +227,7 @@ fn stat_filters<'a>(item: &'a Item, game: Game, data: &GameData, trade: &TradeCo
 /// The filter for the item's mod `m`, around its roll, or none when the trade site has no stat
 /// for it.
 fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeConfig) -> Option<Filter> {
-    let group = m.kind.trade_type();
+    let group = m.kind.name();
     // PoE 2's trade data drops the leading "+" ("# to maximum Mana"); PoE 1 keeps it, so the
     // fallback is PoE 2-only to avoid matching a different PoE 1 stat.
     let ids = data

@@ -34,8 +34,8 @@ impl ListingRole {
             ListingRole::Price => RoleValue::Text(&listing.price),
             ListingRole::Seller => RoleValue::Text(&listing.seller),
             ListingRole::Age => RoleValue::Text(&listing.age),
-            ListingRole::Ilvl => RoleValue::Number(listing.ilvl.unwrap_or(0)),
-            ListingRole::Corrupted => RoleValue::Flag(listing.corrupted),
+            ListingRole::Ilvl => RoleValue::Number(listing.item.item_level.unwrap_or(0)),
+            ListingRole::Corrupted => RoleValue::Flag(listing.item.corrupted),
             ListingRole::Stale => RoleValue::Flag(listing.stale),
         }
     }
@@ -44,14 +44,14 @@ impl ListingRole {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trade::ListedItem;
 
     fn listing() -> Listing {
         Listing {
             price: "12 chaos".into(),
             seller: "Seller".into(),
             age: "3h".into(),
-            ilvl: Some(81),
-            corrupted: true,
+            item: ListedItem { item_level: Some(81), corrupted: true, ..ListedItem::default() },
             stale: false,
             asking: None,
         }
@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn no_item_level_reads_zero() {
-        let listing = Listing { ilvl: None, ..listing() };
+        let listing = Listing { item: ListedItem::default(), ..listing() };
         assert_eq!(ListingRole::Ilvl.value(&listing), RoleValue::Number(0));
     }
 

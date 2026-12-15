@@ -60,8 +60,8 @@ pub struct Item {
     pub worth: Option<f64>,
 }
 
-/// The item with exchange id `id` among `items`, which [`items`] listed.
-pub fn listed_item<'a>(items: &'a [Item], id: &str) -> Option<&'a Item> {
+/// The item with exchange id `id` among `items`, which [`items`] found.
+pub fn traded_item<'a>(items: &'a [Item], id: &str) -> Option<&'a Item> {
     items.iter().find(|item| item.id == id)
 }
 
@@ -70,10 +70,10 @@ pub fn listed_item<'a>(items: &'a [Item], id: &str) -> Option<&'a Item> {
 pub async fn items(scope: &Scope) -> Result<Vec<Item>> {
     let trades = history::trade_hour(scope.game, &scope.league, &scope.ua).await?;
     let prices = crate::ninja::table(scope.game, &scope.league, &scope.ua).await;
-    Ok(listed(&trades, scope.game, &prices))
+    Ok(traded(&trades, scope.game, &prices))
 }
 
-fn listed(trades: &TradeHour, game: Game, prices: &crate::ninja::Table) -> Vec<Item> {
+fn traded(trades: &TradeHour, game: Game, prices: &crate::ninja::Table) -> Vec<Item> {
     let mut items: Vec<(f64, Item)> = trades
         .items()
         .filter_map(|id| {
@@ -123,7 +123,7 @@ pub struct Converted {
 }
 
 /// The ways to trade `amount` of `have` into `want` (exchange ids) at the latest hour's rates.
-/// `items` are what [`items`] listed, for the icons.
+/// `items` are what [`items`] found, for the icons.
 pub async fn convert(scope: &Scope, items: &[Item], have: &str, want: &str, amount: f64) -> Result<Converted> {
     let trades = history::trade_hour(scope.game, &scope.league, &scope.ua).await?;
     Ok(converted(scope, &trades, items, have, want, amount))
@@ -160,7 +160,7 @@ fn converted(scope: &Scope, trades: &TradeHour, items: &[Item], have: &str, want
 /// what each step gets.
 fn route_points(scope: &Scope, items: &[Item], route: &Route) -> Vec<RoutePoint> {
     let point = |id: &str, amount: f64| RoutePoint {
-        icon: listed_item(items, id).map(|i| i.icon.clone()).unwrap_or_default(),
+        icon: traded_item(items, id).map(|i| i.icon.clone()).unwrap_or_default(),
         text: format!("{} {}", number::short(amount), scope.name(id)),
     };
     let start = route.steps.first().map(|s| point(&s.from, s.amount));
@@ -272,12 +272,12 @@ mod tests {
     }
 
     #[test]
-    fn route_points_take_their_icons_from_the_listed_items() {
-        let listed = |id: &str, icon: &str| Item { id: id.into(), icon: icon.into(), ..Item::default() };
-        let items = [listed(EXALTED, "ex.png"), listed(CHAOS, "chaos.png")];
+    fn route_points_take_their_icons_from_the_traded_items() {
+        let traded = |id: &str, icon: &str| Item { id: id.into(), icon: icon.into(), ..Item::default() };
+        let items = [traded(EXALTED, "ex.png"), traded(CHAOS, "chaos.png")];
         let c = block(convert(&scope(Game::Poe2), &items, EXALTED, DIVINE, 300.0)).unwrap();
         let icons: Vec<_> = c.view.better.iter().map(|p| p.icon.as_str()).collect();
-        assert_eq!(icons, ["ex.png", "chaos.png", ""], "divine isn't listed: no icon");
+        assert_eq!(icons, ["ex.png", "chaos.png", ""], "divine isn't traded: no icon");
     }
 
     #[test]

@@ -69,11 +69,11 @@ use std::sync::{Arc, LazyLock, Mutex};
 /// What `Market.load` found last. Kept here rather than on the `Market` object so that each
 /// picker's `ItemSearch` reads the same list: `Market` replaces it whole, and a reader holds its
 /// own `Arc` of the list it got, never a copy.
-static LISTED: LazyLock<Mutex<Arc<Vec<Item>>>> = LazyLock::new(Mutex::default);
+static TRADED: LazyLock<Mutex<Arc<Vec<Item>>>> = LazyLock::new(Mutex::default);
 
 /// The items traded right now, as `Market.load` found them, for searching, pins and the fields.
-pub fn listed_items() -> Arc<Vec<Item>> {
-    LISTED.lock().unwrap().clone()
+pub fn traded_items() -> Arc<Vec<Item>> {
+    TRADED.lock().unwrap().clone()
 }
 
 /// The window's jobs. Each has its own latest request, so a newer one of the same job wins
@@ -138,7 +138,7 @@ impl qobject::Market {
                 Ok(items) => (items, QString::default()),
                 Err(e) => (Vec::new(), shown(&e)),
             };
-            *LISTED.lock().unwrap() = Arc::new(items);
+            *TRADED.lock().unwrap() = Arc::new(items);
             m.as_mut().set_error(error);
             m.show_pins();
         });
@@ -150,7 +150,7 @@ impl qobject::Market {
         self.as_mut().rust_mut().route = None;
         let scope = Scope::of(&Config::current());
         let (have, want) = (have.to_string(), want.to_string());
-        let items = listed_items();
+        let items = traded_items();
         self.as_mut().run(Job::Convert, async move { market::convert(&scope, &items, &have, &want, amount).await }, |mut m, found| {
             checked_route_model::clear();
             match found {
@@ -213,16 +213,16 @@ impl qobject::Market {
     }
 
     fn item(&self, id: &QString) -> QString {
-        json(&market::listed_item(&listed_items(), &id.to_string()))
+        json(&market::traded_item(&traded_items(), &id.to_string()))
     }
 
     fn best_match(&self, query: &QString) -> QString {
-        json(&search::search(&listed_items(), &query.to_string(), 1).first())
+        json(&search::search(&traded_items(), &query.to_string(), 1).first())
     }
 
     fn show_pins(self: Pin<&mut Self>) {
         let cfg = Config::current();
-        pinned_trades_model::replace(pins::pinned(&listed_items(), &cfg.game_cfg(cfg.game).currency_pins));
+        pinned_trades_model::replace(pins::pinned(&traded_items(), &cfg.game_cfg(cfg.game).currency_pins));
         self.pinned_trades_changed();
     }
 

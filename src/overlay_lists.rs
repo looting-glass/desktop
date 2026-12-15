@@ -71,7 +71,7 @@ mod tests {
     }
 
     fn listing(price: &str) -> Listing {
-        Listing { price: price.into(), seller: "Seller".into(), age: "3h".into(), ilvl: None, corrupted: false, stale: false, asking: None }
+        Listing { price: price.into(), seller: "Seller".into(), age: "3h".into(), item: Default::default(), stale: false, asking: None }
     }
 
     #[test]

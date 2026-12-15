@@ -1,0 +1,2578 @@
+[
+ {
+  "baseType": "Hunting Shoes",
+  "desecrated": true,
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "fractured",
+    "flags": {
+     "forgemarked": true,
+     "fractured": true
+    },
+    "hash": "stat.fractured.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+35 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+13% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 12,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "11"
+       }
+      ],
+      "name": "of the Salamander",
+      "tier": "S7"
+     }
+    ]
+   },
+   {
+    "description": "+4% to [Resistances|Chaos Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2923486259",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "7",
+        "min": "4"
+       }
+      ],
+      "name": "of the Lost",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "42% reduced [Shock|Shock] duration on you",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_99927264",
+    "mods": [
+     {
+      "level": 36,
+      "magnitudes": [
+       {
+        "max": "45",
+        "min": "41"
+       }
+      ],
+      "name": "of Insulation",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "+54 to [Evasion] Rating",
+    "domain": "desecrated",
+    "flags": {
+     "desecrated": true
+    },
+    "hash": "stat.desecrated.stat_53045048",
+    "mods": [
+     {
+      "level": 33,
+      "magnitudes": [
+       {
+        "max": "64",
+        "min": "42"
+       }
+      ],
+      "name": "Sylph's",
+      "tier": "P2"
+     }
+    ]
+   },
+   {
+    "description": "+16 to maximum [EnergyShield|Energy Shield]",
+    "domain": "desecrated",
+    "flags": {
+     "desecrated": true
+    },
+    "hash": "stat.desecrated.stat_4052037485",
+    "mods": [
+     {
+      "level": 33,
+      "magnitudes": [
+       {
+        "max": "21",
+        "min": "16"
+       }
+      ],
+      "name": "Sylph's",
+      "tier": "P2"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "es": 46,
+   "es_aug": true,
+   "ev": 143,
+   "ev_aug": true,
+   "hashes": {
+    "desecrated": [
+     [
+      "desecrated.stat_53045048",
+      [
+       0
+      ]
+     ],
+     [
+      "desecrated.stat_4052037485",
+      [
+       0
+      ]
+     ]
+    ],
+    "explicit": [
+     [
+      "explicit.stat_3299347043",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_2923486259",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_99927264",
+      [
+       0
+      ]
+     ]
+    ],
+    "fractured": [
+     [
+      "fractured.stat_2250533757",
+      [
+       0
+      ]
+     ]
+    ],
+    "rune": [
+     [
+      "rune.stat_3372524247",
+      null
+     ],
+     [
+      "rune.stat_2280525771",
+      null
+     ],
+     [
+      "rune.stat_2926029365",
+      null
+     ]
+    ]
+   }
+  },
+  "forgemarked": true,
+  "fractured": true,
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNEZXhJbnQwMyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f36ea8ace2/BootsDexInt03.png",
+  "id": "52b23698be4d24aa9efe9cee36487fb8a10fc1fd413b17af975e9076027c07c5",
+  "identified": true,
+  "ilvl": 37,
+  "league": "Conquerors of Wraeclast",
+  "name": "Foe Trail",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Evasion|Evasion Rating]",
+    "type": 17,
+    "values": [
+     [
+      "119",
+      1
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "[EnergyShield|Energy Shield]",
+    "type": 18,
+    "values": [
+     [
+      "38",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "33",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Dexterity|Dex]",
+    "type": 64,
+    "values": [
+     [
+      "26",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Intelligence|Int]",
+    "type": 65,
+    "values": [
+     [
+      "26",
+      0
+     ]
+    ]
+   }
+  ],
+  "runeMods": [
+   {
+    "description": "+10% to [Resistances|Fire Resistance]",
+    "domain": "rune",
+    "hash": "stat.rune.stat_3372524247"
+   },
+   {
+    "description": "[ShamanOnlyMods|Bonded]: +20 to maximum Life",
+    "domain": "rune",
+    "hash": "stat.rune.stat_2280525771"
+   },
+   {
+    "description": "[ShamanOnlyMods|Bonded]: +20 to maximum Mana",
+    "domain": "rune",
+    "hash": "stat.rune.stat_2926029365"
+   }
+  ],
+  "socketedItems": [
+   {
+    "baseType": "Lesser Desert Rune",
+    "bondedMods": [
+     "[ShamanOnlyMods|Bonded]:",
+     "[MartialWeapon|Martial Weapon]: 30% increased [Ignite|Ignite] [BuffMagnitude|Magnitude]",
+     "Wand or Staff: 30% increased [Ignite|Ignite] [BuffMagnitude|Magnitude]",
+     "Armour:",
+     "+20 to maximum Life",
+     "+20 to maximum Mana"
+    ],
+    "descrText": "Place into an empty [Augment] Socket in a Weapon or Armour to apply its effect to that item. Once socketed it cannot be retrieved but can be replaced by other [Augment] items.",
+    "explicitMods": [
+     {
+      "description": "[MartialWeapon|Martial Weapon]: Adds 4 to 6 [Fire|Fire] Damage"
+     },
+     {
+      "description": "Wand or Staff: [Gain] 12% of Damage as Extra [Fire] Damage"
+     },
+     {
+      "description": "Armour: +10% to [Resistances|Fire Resistance]"
+     }
+    ],
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRmlyZVJ1bmVUaWVyMSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9802df9d3d/FireRuneTier1.png",
+    "id": "8c62a401f39cbb6647271b6951346a0b5d6ee8d2fd99387e94696767d0d1a8fa",
+    "identified": true,
+    "ilvl": 0,
+    "league": "Conquerors of Wraeclast",
+    "maxStackSize": 10,
+    "name": "",
+    "properties": [
+     {
+      "displayMode": 0,
+      "name": "Stack Size",
+      "type": 32,
+      "values": [
+       [
+        "1/10",
+        0
+       ]
+      ]
+     },
+     {
+      "displayMode": 0,
+      "name": "[Rune|Rune]",
+      "values": []
+     }
+    ],
+    "realm": "poe2",
+    "socket": 0,
+    "socketedIcon": "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1VJSW1hZ2VzL0luR2FtZS9SdW5lU29ja2V0RmlsbGVkIiwicmVhbG0iOiJwb2UyIn1d/d02d26cbf0/RuneSocketFilled.png",
+    "stackSize": 1,
+    "typeLine": "Lesser Desert Rune",
+    "verified": true,
+    "w": 1
+   }
+  ],
+  "sockets": [
+   {
+    "group": 0,
+    "type": "rune"
+   }
+  ],
+  "typeLine": "Hunting Shoes",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Secured Leggings",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+36 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+12 to maximum Mana",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1050105434",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "14",
+        "min": "10"
+       }
+      ],
+      "name": "Beryl",
+      "tier": "P9"
+     }
+    ]
+   },
+   {
+    "description": "9% increased [ItemRarity|Rarity of Items] found",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3917489142",
+    "mods": [
+     {
+      "level": 3,
+      "magnitudes": [
+       {
+        "max": "10",
+        "min": "6"
+       }
+      ],
+      "name": "of Plunder",
+      "tier": "S3"
+     }
+    ]
+   },
+   {
+    "description": "+14% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 12,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "11"
+       }
+      ],
+      "name": "of the Salamander",
+      "tier": "S7"
+     }
+    ]
+   },
+   {
+    "description": "+13% to [Resistances|Lightning Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 13,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "11"
+       }
+      ],
+      "name": "of the Squall",
+      "tier": "S7"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 49,
+   "ar_aug": true,
+   "es": 18,
+   "es_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_1050105434",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_3917489142",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       2
+      ]
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnRTdHIwMiIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/d3128f0287/BootsIntStr02.png",
+  "id": "4046e0e8cd90fcd5858170f258a4312bfb5cee17216499c57033d3622d7dfc43",
+  "identified": true,
+  "ilvl": 23,
+  "league": "Conquerors of Wraeclast",
+  "name": "Cataclysm Stride",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Armour]",
+    "type": 16,
+    "values": [
+     [
+      "41",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "[EnergyShield|Energy Shield]",
+    "type": 18,
+    "values": [
+     [
+      "15",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "16",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Strength|Str]",
+    "type": 63,
+    "values": [
+     [
+      "14",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Intelligence|Int]",
+    "type": 65,
+    "values": [
+     [
+      "14",
+      0
+     ]
+    ]
+   }
+  ],
+  "typeLine": "Secured Leggings",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Bladed Shoes",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+34 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+25% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 36,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "21"
+       }
+      ],
+      "name": "of the Kiln",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "Gain [Deflect|Deflection Rating] equal to 12% of [Evasion|Evasion Rating]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3033371881",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "14",
+        "min": "12"
+       }
+      ],
+      "name": "of Bending",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "50% reduced [Chill|Chill] Duration on you",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1874553720",
+    "mods": [
+     {
+      "level": 49,
+      "magnitudes": [
+       {
+        "max": "50",
+        "min": "46"
+       }
+      ],
+      "name": "of Entropy",
+      "tier": "S3"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "es": 42,
+   "es_aug": true,
+   "ev": 138,
+   "ev_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_3033371881",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_1874553720",
+      [
+       3
+      ]
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNEZXhJbnQwNiIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6bb971c02c/BootsDexInt06.png",
+  "id": "9bea2a14052e4595d40808510ba71c228c87fcc6028120fce2830acfc3e15ee8",
+  "identified": true,
+  "ilvl": 66,
+  "league": "Conquerors of Wraeclast",
+  "name": "Demon Trail",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Evasion|Evasion Rating]",
+    "type": 17,
+    "values": [
+     [
+      "115",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "[EnergyShield|Energy Shield]",
+    "type": 18,
+    "values": [
+     [
+      "35",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "61",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Dexterity|Dex]",
+    "type": 64,
+    "values": [
+     [
+      "45",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Intelligence|Int]",
+    "type": 65,
+    "values": [
+     [
+      "45",
+      0
+     ]
+    ]
+   }
+  ],
+  "typeLine": "Bladed Shoes",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Rough Greaves",
+  "explicitMods": [
+   {
+    "description": "+12 to maximum Mana",
+    "domain": "fractured",
+    "flags": {
+     "forgemarked": true,
+     "fractured": true
+    },
+    "hash": "stat.fractured.stat_1050105434",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "14",
+        "min": "10"
+       }
+      ],
+      "name": "Beryl",
+      "tier": "P9"
+     }
+    ]
+   },
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+89 to [Armour|Armour]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3484657501",
+    "mods": [
+     {
+      "level": 25,
+      "magnitudes": [
+       {
+        "max": "98",
+        "min": "78"
+       }
+      ],
+      "name": "Fortified",
+      "tier": "P4"
+     }
+    ]
+   },
+   {
+    "description": "+21 to [Strength|Strength]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4080418644",
+    "mods": [
+     {
+      "level": 44,
+      "magnitudes": [
+       {
+        "max": "24",
+        "min": "21"
+       }
+      ],
+      "name": "of the Gorilla",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "+22% to [Resistances|Lightning Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 37,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "21"
+       }
+      ],
+      "name": "of the Thunderhead",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+19% of [Armour|Armour] also applies to [ElementalDamage|Elemental Damage]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3362812763",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "19",
+        "min": "14"
+       }
+      ],
+      "name": "of Covering",
+      "tier": "S5"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 133,
+   "ar_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_3484657501",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_4080418644",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3362812763",
+      [
+       2
+      ]
+     ]
+    ],
+    "fractured": [
+     [
+      "fractured.stat_1050105434",
+      [
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  "forgemarked": true,
+  "fractured": true,
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNTdHIwMSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/81d947fe49/BootsStr01.png",
+  "id": "013f508933fe7ec788277d881993c6d8365dc92969731a5ef3d22f6b42134258",
+  "identified": true,
+  "ilvl": 44,
+  "league": "Conquerors of Wraeclast",
+  "name": "Rapture Tread",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Armour]",
+    "type": 16,
+    "values": [
+     [
+      "111",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "35",
+      0
+     ]
+    ]
+   }
+  ],
+  "typeLine": "Rough Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Reefsteel Greaves",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "45% increased [Armour|Armour]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1062208444",
+    "mods": [
+     {
+      "level": 35,
+      "magnitudes": [
+       {
+        "max": "55",
+        "min": "43"
+       }
+      ],
+      "name": "Lobstered",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+64 to maximum Mana",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1050105434",
+    "mods": [
+     {
+      "level": 33,
+      "magnitudes": [
+       {
+        "max": "64",
+        "min": "55"
+       }
+      ],
+      "name": "Cerulean",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+17 to [Strength|Strength]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4080418644",
+    "mods": [
+     {
+      "level": 33,
+      "magnitudes": [
+       {
+        "max": "20",
+        "min": "17"
+       }
+      ],
+      "name": "of the Lion",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+9% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "10",
+        "min": "6"
+       }
+      ],
+      "name": "of the Whelpling",
+      "tier": "S8"
+     }
+    ]
+   },
+   {
+    "description": "+44 to [StunThreshold|Stun Threshold]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_915769802",
+    "mods": [
+     {
+      "level": 15,
+      "magnitudes": [
+       {
+        "max": "49",
+        "min": "30"
+       }
+      ],
+      "name": "of Stone Skin",
+      "tier": "S9"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 303,
+   "ar_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_1062208444",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_1050105434",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_4080418644",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_915769802",
+      [
+       5
+      ]
+     ]
+    ],
+    "rune": [
+     [
+      "rune.stat_3372524247",
+      null
+     ],
+     [
+      "rune.stat_2280525771",
+      null
+     ],
+     [
+      "rune.stat_2926029365",
+      null
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNTdHIwNiIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4c3e83f5cc/BootsStr06.png",
+  "id": "81419cf377512b09d63d8a96b252e63a5402601c3f089e54562e98b645334de5",
+  "identified": true,
+  "ilvl": 54,
+  "league": "Conquerors of Wraeclast",
+  "name": "Havoc Slippers",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Armour]",
+    "type": 16,
+    "values": [
+     [
+      "252",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "45",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Strength|Str]",
+    "type": 63,
+    "values": [
+     [
+      "60",
+      0
+     ]
+    ]
+   }
+  ],
+  "runeMods": [
+   {
+    "description": "+14% to [Resistances|Fire Resistance]",
+    "domain": "rune",
+    "hash": "stat.rune.stat_3372524247"
+   },
+   {
+    "description": "[ShamanOnlyMods|Bonded]: +20 to maximum Life",
+    "domain": "rune",
+    "hash": "stat.rune.stat_2280525771"
+   },
+   {
+    "description": "[ShamanOnlyMods|Bonded]: +20 to maximum Mana",
+    "domain": "rune",
+    "hash": "stat.rune.stat_2926029365"
+   }
+  ],
+  "socketedItems": [
+   {
+    "baseType": "Desert Rune",
+    "bondedMods": [
+     "[ShamanOnlyMods|Bonded]:",
+     "[MartialWeapon|Martial Weapon]: 30% increased [Ignite|Ignite] [BuffMagnitude|Magnitude]",
+     "Wand or Staff: 30% increased [Ignite|Ignite] [BuffMagnitude|Magnitude]",
+     "Armour:",
+     "+20 to maximum Life",
+     "+20 to maximum Mana"
+    ],
+    "descrText": "Place into an empty [Augment] Socket in a Weapon or Armour to apply its effect to that item. Once socketed it cannot be retrieved but can be replaced by other [Augment] items.",
+    "explicitMods": [
+     {
+      "description": "[MartialWeapon|Martial Weapon]: Adds 7 to 11 [Fire|Fire] Damage"
+     },
+     {
+      "description": "Wand or Staff: [Gain] 14% of Damage as Extra [Fire] Damage"
+     },
+     {
+      "description": "Armour: +14% to [Resistances|Fire Resistance]"
+     }
+    ],
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvRmlyZVJ1bmUiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b4db9cf64f/FireRune.png",
+    "id": "bb6d4efc6c439054bcf92b84bc823dc0c6b9054fd41eda0f851d8690c48723ed",
+    "identified": true,
+    "ilvl": 0,
+    "league": "Conquerors of Wraeclast",
+    "maxStackSize": 10,
+    "name": "",
+    "properties": [
+     {
+      "displayMode": 0,
+      "name": "Stack Size",
+      "type": 32,
+      "values": [
+       [
+        "1/10",
+        0
+       ]
+      ]
+     },
+     {
+      "displayMode": 0,
+      "name": "[Rune|Rune]",
+      "values": []
+     }
+    ],
+    "realm": "poe2",
+    "requirements": [
+     {
+      "displayMode": 0,
+      "name": "Level",
+      "type": 62,
+      "values": [
+       [
+        "15",
+        0
+       ]
+      ]
+     }
+    ],
+    "socket": 0,
+    "socketedIcon": "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1VJSW1hZ2VzL0luR2FtZS9SdW5lU29ja2V0RmlsbGVkIiwicmVhbG0iOiJwb2UyIn1d/d02d26cbf0/RuneSocketFilled.png",
+    "stackSize": 1,
+    "typeLine": "Desert Rune",
+    "verified": true,
+    "w": 1
+   }
+  ],
+  "sockets": [
+   {
+    "group": 0,
+    "type": "rune"
+   }
+  ],
+  "typeLine": "Reefsteel Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Studded Sandals",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+39 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+81 to maximum Mana",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1050105434",
+    "mods": [
+     {
+      "level": 46,
+      "magnitudes": [
+       {
+        "max": "89",
+        "min": "80"
+       }
+      ],
+      "name": "Opalescent",
+      "tier": "P3"
+     }
+    ]
+   },
+   {
+    "description": "+16% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 24,
+      "magnitudes": [
+       {
+        "max": "20",
+        "min": "16"
+       }
+      ],
+      "name": "of the Drake",
+      "tier": "S6"
+     }
+    ]
+   },
+   {
+    "description": "+9% to [Resistances|Lightning Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "10",
+        "min": "6"
+       }
+      ],
+      "name": "of the Cloud",
+      "tier": "S8"
+     }
+    ]
+   },
+   {
+    "description": "40% reduced [Shock|Shock] duration on you",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_99927264",
+    "mods": [
+     {
+      "level": 20,
+      "magnitudes": [
+       {
+        "max": "40",
+        "min": "36"
+       }
+      ],
+      "name": "of Earthing",
+      "tier": "S5"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "es": 70,
+   "es_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_1050105434",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_99927264",
+      [
+       2
+      ]
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnQwNyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e587bca12f/BootsInt07.png",
+  "id": "6996d15f352670687341f31152cb385f31dec17373a44a289a14283e09b6aa86",
+  "identified": true,
+  "ilvl": 55,
+  "league": "Conquerors of Wraeclast",
+  "name": "Vengeance Tread",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[EnergyShield|Energy Shield]",
+    "type": 18,
+    "values": [
+     [
+      "58",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "54",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Intelligence|Int]",
+    "type": 65,
+    "values": [
+     [
+      "72",
+      0
+     ]
+    ]
+   }
+  ],
+  "typeLine": "Studded Sandals",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Stacked Sabatons",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+36 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+28 to maximum Mana",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1050105434",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "34",
+        "min": "25"
+       }
+      ],
+      "name": "Azure",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+13% to [Resistances|Lightning Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 13,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "11"
+       }
+      ],
+      "name": "of the Squall",
+      "tier": "S7"
+     }
+    ]
+   },
+   {
+    "description": "+22% of [Armour|Armour] also applies to [ElementalDamage|Elemental Damage]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3362812763",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "25",
+        "min": "20"
+       }
+      ],
+      "name": "of Sheathing",
+      "tier": "S4"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 88,
+   "ar_aug": true,
+   "ev": 78,
+   "ev_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_1050105434",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_3362812763",
+      [
+       1
+      ]
+     ]
+    ],
+    "rune": [
+     [
+      "rune.stat_4220027924",
+      null
+     ],
+     [
+      "rune.stat_2280525771",
+      null
+     ],
+     [
+      "rune.stat_2926029365",
+      null
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNTdHJEZXgwMyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b0dd26050c/BootsStrDex03.png",
+  "id": "2acfa97613a4b086d40f4a59ff7dbdf8e0d1b28a97e74f56d1c42f940c8eb277",
+  "identified": true,
+  "ilvl": 33,
+  "league": "Conquerors of Wraeclast",
+  "name": "Torment Trail",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Armour]",
+    "type": 16,
+    "values": [
+     [
+      "73",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "[Evasion|Evasion Rating]",
+    "type": 17,
+    "values": [
+     [
+      "65",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "33",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Strength|Str]",
+    "type": 63,
+    "values": [
+     [
+      "26",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Dexterity|Dex]",
+    "type": 64,
+    "values": [
+     [
+      "26",
+      0
+     ]
+    ]
+   }
+  ],
+  "runeMods": [
+   {
+    "description": "+14% to [Resistances|Cold Resistance]",
+    "domain": "rune",
+    "hash": "stat.rune.stat_4220027924"
+   },
+   {
+    "description": "[ShamanOnlyMods|Bonded]: +20 to maximum Life",
+    "domain": "rune",
+    "hash": "stat.rune.stat_2280525771"
+   },
+   {
+    "description": "[ShamanOnlyMods|Bonded]: +20 to maximum Mana",
+    "domain": "rune",
+    "hash": "stat.rune.stat_2926029365"
+   }
+  ],
+  "socketedItems": [
+   {
+    "baseType": "Glacial Rune",
+    "bondedMods": [
+     "[ShamanOnlyMods|Bonded]:",
+     "[MartialWeapon|Martial Weapon]: 30% increased [Freeze|Freeze] Buildup",
+     "Wand or Staff: 30% increased [Freeze|Freeze] Buildup",
+     "Armour:",
+     "+20 to maximum Life",
+     "+20 to maximum Mana"
+    ],
+    "descrText": "Place into an empty [Augment] Socket in a Weapon or Armour to apply its effect to that item. Once socketed it cannot be retrieved but can be replaced by other [Augment] items.",
+    "explicitMods": [
+     {
+      "description": "[MartialWeapon|Martial Weapon]: Adds 6 to 10 [Cold|Cold] Damage"
+     },
+     {
+      "description": "Wand or Staff: [Gain] 14% of Damage as Extra [Cold] Damage"
+     },
+     {
+      "description": "Armour: +14% to [Resistances|Cold Resistance]"
+     }
+    ],
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQ29sZFJ1bmUiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/d3d9117ff2/ColdRune.png",
+    "id": "624c60554bfb4b8092ab9b2e964d1ab38d65215f0db243984bace0619e518da2",
+    "identified": true,
+    "ilvl": 0,
+    "league": "Conquerors of Wraeclast",
+    "maxStackSize": 10,
+    "name": "",
+    "properties": [
+     {
+      "displayMode": 0,
+      "name": "Stack Size",
+      "type": 32,
+      "values": [
+       [
+        "1/10",
+        0
+       ]
+      ]
+     },
+     {
+      "displayMode": 0,
+      "name": "[Rune|Rune]",
+      "values": []
+     }
+    ],
+    "realm": "poe2",
+    "requirements": [
+     {
+      "displayMode": 0,
+      "name": "Level",
+      "type": 62,
+      "values": [
+       [
+        "15",
+        0
+       ]
+      ]
+     }
+    ],
+    "socket": 0,
+    "socketedIcon": "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1VJSW1hZ2VzL0luR2FtZS9SdW5lU29ja2V0RmlsbGVkIiwicmVhbG0iOiJwb2UyIn1d/d02d26cbf0/RuneSocketFilled.png",
+    "stackSize": 1,
+    "typeLine": "Glacial Rune",
+    "verified": true,
+    "w": 1
+   }
+  ],
+  "sockets": [
+   {
+    "group": 0,
+    "type": "rune"
+   }
+  ],
+  "typeLine": "Stacked Sabatons",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Ornate Greaves",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "13% increased [Armour|Armour]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1062208444",
+    "mods": [
+     {
+      "level": 10,
+      "magnitudes": [
+       {
+        "max": "13",
+        "min": "6"
+       }
+      ],
+      "name": "Beetle's",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+18 to [Strength|Strength]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4080418644",
+    "mods": [
+     {
+      "level": 33,
+      "magnitudes": [
+       {
+        "max": "20",
+        "min": "17"
+       }
+      ],
+      "name": "of the Lion",
+      "tier": "S5"
+     }
+    ]
+   },
+   {
+    "description": "+10% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "10",
+        "min": "6"
+       }
+      ],
+      "name": "of the Whelpling",
+      "tier": "S8"
+     }
+    ]
+   },
+   {
+    "description": "+12% to [Resistances|Lightning Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1671376347",
+    "mods": [
+     {
+      "level": 13,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "11"
+       }
+      ],
+      "name": "of the Squall",
+      "tier": "S7"
+     }
+    ]
+   },
+   {
+    "description": "+13 to [StunThreshold|Stun Threshold]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_915769802",
+    "mods": [
+     {
+      "level": 10,
+      "magnitudes": [
+       {
+        "max": "13",
+        "min": "8"
+       }
+      ],
+      "name": "Beetle's",
+      "tier": "P6"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 347,
+   "ar_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_1062208444",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_4080418644",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_1671376347",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_915769802",
+      [
+       4
+      ]
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNTdHIwNCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f9e847d2b0/BootsStr04.png",
+  "id": "9e9ebad08601502dcf9b733471efd90448a9abdac723c1926227e2aa0cd04ba0",
+  "identified": true,
+  "ilvl": 71,
+  "league": "Conquerors of Wraeclast",
+  "name": "Domination Road",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Armour]",
+    "type": 16,
+    "values": [
+     [
+      "289",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "70",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Strength|Str]",
+    "type": 63,
+    "values": [
+     [
+      "93",
+      0
+     ]
+    ]
+   }
+  ],
+  "typeLine": "Ornate Greaves",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Weaver Leggings",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "+34 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+27 to maximum Mana",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_1050105434",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "34",
+        "min": "25"
+       }
+      ],
+      "name": "Azure",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "25% reduced [Attributes|Attribute] Requirements",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3639275092",
+    "mods": [
+     {
+      "level": 40,
+      "magnitudes": [
+       {
+        "max": "-25",
+        "min": "-25"
+       }
+      ],
+      "name": "of the Talented",
+      "tier": "S3"
+     }
+    ]
+   },
+   {
+    "description": "+27% to [Resistances|Cold Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "level": 50,
+      "magnitudes": [
+       {
+        "max": "30",
+        "min": "26"
+       }
+      ],
+      "name": "of the Walrus",
+      "tier": "S4"
+     }
+    ]
+   },
+   {
+    "description": "40% reduced [Freeze|Freeze] Duration on you",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2160282525",
+    "mods": [
+     {
+      "level": 20,
+      "magnitudes": [
+       {
+        "max": "40",
+        "min": "36"
+       }
+      ],
+      "name": "of Heating",
+      "tier": "S5"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "ar": 115,
+   "ar_aug": true,
+   "es": 34,
+   "es_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_1050105434",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3639275092",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       4
+      ]
+     ],
+     [
+      "explicit.stat_2160282525",
+      [
+       2
+      ]
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnRTdHIwNCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/12efc4aaa8/BootsIntStr04.png",
+  "id": "c5a9747400f5012a9a7dfe1aac9281065d92cbfc2ecb16ffd3e6b5bc7b81bae2",
+  "identified": true,
+  "ilvl": 51,
+  "league": "Conquerors of Wraeclast",
+  "name": "Behemoth Hoof",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[Armour]",
+    "type": 16,
+    "values": [
+     [
+      "96",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 0,
+    "name": "[EnergyShield|Energy Shield]",
+    "type": 18,
+    "values": [
+     [
+      "28",
+      0
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "45",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Strength|Str]",
+    "type": 63,
+    "values": [
+     [
+      "25",
+      1
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Intelligence|Int]",
+    "type": 65,
+    "values": [
+     [
+      "25",
+      1
+     ]
+    ]
+   }
+  ],
+  "socketedItems": [],
+  "sockets": [
+   {
+    "group": 0,
+    "type": "rune"
+   }
+  ],
+  "typeLine": "Weaver Leggings",
+  "verified": true,
+  "w": 2
+ },
+ {
+  "baseType": "Lattice Sandals",
+  "explicitMods": [
+   {
+    "description": "15% increased Movement Speed",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_2250533757",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "15"
+       }
+      ],
+      "name": "Sprinter's",
+      "tier": "P5"
+     }
+    ]
+   },
+   {
+    "description": "37% increased [EnergyShield|Energy Shield]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4015621042",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "42",
+        "min": "27"
+       }
+      ],
+      "name": "Strong-Willed",
+      "tier": "P6"
+     }
+    ]
+   },
+   {
+    "description": "+38 to maximum Life",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3299347043",
+    "mods": [
+     {
+      "level": 16,
+      "magnitudes": [
+       {
+        "max": "39",
+        "min": "30"
+       }
+      ],
+      "name": "Sanguine",
+      "tier": "P7"
+     }
+    ]
+   },
+   {
+    "description": "+14% to [Resistances|Fire Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3372524247",
+    "mods": [
+     {
+      "level": 12,
+      "magnitudes": [
+       {
+        "max": "15",
+        "min": "11"
+       }
+      ],
+      "name": "of the Salamander",
+      "tier": "S7"
+     }
+    ]
+   },
+   {
+    "description": "+8% to [Resistances|Cold Resistance]",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_4220027924",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "10",
+        "min": "6"
+       }
+      ],
+      "name": "of the Seal",
+      "tier": "S8"
+     }
+    ]
+   },
+   {
+    "description": "1 Life Regeneration per second",
+    "domain": "explicit",
+    "hash": "stat.explicit.stat_3325883026",
+    "mods": [
+     {
+      "magnitudes": [
+       {
+        "max": "2",
+        "min": "1"
+       }
+      ],
+      "name": "of the Newt",
+      "tier": "S8"
+     }
+    ]
+   }
+  ],
+  "extended": {
+   "es": 44,
+   "es_aug": true,
+   "hashes": {
+    "explicit": [
+     [
+      "explicit.stat_2250533757",
+      [
+       3
+      ]
+     ],
+     [
+      "explicit.stat_4015621042",
+      [
+       0
+      ]
+     ],
+     [
+      "explicit.stat_3299347043",
+      [
+       1
+      ]
+     ],
+     [
+      "explicit.stat_3372524247",
+      [
+       2
+      ]
+     ],
+     [
+      "explicit.stat_4220027924",
+      [
+       5
+      ]
+     ],
+     [
+      "explicit.stat_3325883026",
+      [
+       4
+      ]
+     ]
+    ]
+   }
+  },
+  "frameType": 2,
+  "frameTypeId": "Rare",
+  "h": 2,
+  "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnQwMyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/793e2fcccc/BootsInt03.png",
+  "id": "626e3ea9b2591a8146c877d83b35cfe408fc22765f039b2c10e8446b2fc5583f",
+  "identified": true,
+  "ilvl": 19,
+  "league": "Conquerors of Wraeclast",
+  "name": "Pandemonium Track",
+  "note": "~b/o 1 chaos",
+  "properties": [
+   {
+    "displayMode": 0,
+    "name": "Boots",
+    "type": 109,
+    "values": []
+   },
+   {
+    "displayMode": 0,
+    "name": "[EnergyShield|Energy Shield]",
+    "type": 18,
+    "values": [
+     [
+      "37",
+      1
+     ]
+    ]
+   }
+  ],
+  "rarity": "Rare",
+  "realm": "poe2",
+  "requirements": [
+   {
+    "displayMode": 0,
+    "name": "Level",
+    "type": 62,
+    "values": [
+     [
+      "16",
+      0
+     ]
+    ]
+   },
+   {
+    "displayMode": 1,
+    "name": "[Intelligence|Int]",
+    "type": 65,
+    "values": [
+     [
+      "23",
+      0
+     ]
+    ]
+   }
+  ],
+  "typeLine": "Lattice Sandals",
+  "verified": true,
+  "w": 2
+ }
+]
