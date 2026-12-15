@@ -11,41 +11,43 @@ pub fn enabled() -> bool {
     cfg!(test) || std::env::var_os("LOOTINGGLASS_MOCK").is_some()
 }
 
-/// Stat texts as the PoE 1 trade API lists them; " (Local)" marks local mods. The PoE 2 API drops
-/// the leading "+" ("# to maximum Life"), which the mock reproduces.
-const STATS: &[&str] = &[
-    "+# to maximum Life",
-    "+# to maximum Mana",
-    "#% increased Movement Speed",
-    "+#% to Fire Resistance",
-    "+#% to Cold Resistance",
-    "+#% to Lightning Resistance",
-    "+#% to Chaos Resistance",
-    "+#% to all Elemental Resistances",
-    "+# to maximum Energy Shield",
-    "+# to Strength",
-    "+# to Dexterity",
-    "+# to Intelligence",
-    "#% increased Physical Damage (Local)",
-    "Adds # to # Fire Damage (Local)",
-    "#% increased Attack Speed (Local)",
-    "#% increased Cast Speed",
-    "#% increased Spirit",
-    "#% increased Presence Area of Effect",
-    "Allies in your Presence deal #% increased Damage",
-    "Allies in your Presence have #% increased Attack Speed",
-    "+# to Level of all Minion Skills",
-    "+#% to Fire and Cold Resistances",
-    "Adds # Passive Skills",
-    "# Added Passive Skills are Jewel Sockets",
-    "1 Added Passive Skill is Prismatic Heart",
-    "1 Added Passive Skill is Burning Bright",
+/// Stats as the PoE 1 trade API lists them: the number of their id where the recorded items
+/// (`dev/fetch/`) carry them, so their mods match the filters made from these, and their text;
+/// " (Local)" marks local mods. The PoE 2 API drops the leading "+" ("# to maximum Life"), which
+/// the mock reproduces.
+const STATS: &[(Option<&str>, &str)] = &[
+    (Some("3299347043"), "+# to maximum Life"),
+    (Some("1050105434"), "+# to maximum Mana"),
+    (Some("2250533757"), "#% increased Movement Speed"),
+    (Some("3372524247"), "+#% to Fire Resistance"),
+    (Some("4220027924"), "+#% to Cold Resistance"),
+    (Some("1671376347"), "+#% to Lightning Resistance"),
+    (Some("2923486259"), "+#% to Chaos Resistance"),
+    (None, "+#% to all Elemental Resistances"),
+    (None, "+# to maximum Energy Shield"),
+    (Some("4080418644"), "+# to Strength"),
+    (None, "+# to Dexterity"),
+    (None, "+# to Intelligence"),
+    (None, "#% increased Physical Damage (Local)"),
+    (None, "Adds # to # Fire Damage (Local)"),
+    (None, "#% increased Attack Speed (Local)"),
+    (None, "#% increased Cast Speed"),
+    (None, "#% increased Spirit"),
+    (None, "#% increased Presence Area of Effect"),
+    (None, "Allies in your Presence deal #% increased Damage"),
+    (None, "Allies in your Presence have #% increased Attack Speed"),
+    (None, "+# to Level of all Minion Skills"),
+    (None, "+#% to Fire and Cold Resistances"),
+    (None, "Adds # Passive Skills"),
+    (None, "# Added Passive Skills are Jewel Sockets"),
+    (None, "1 Added Passive Skill is Prismatic Heart"),
+    (None, "1 Added Passive Skill is Burning Bright"),
     // Map mods (`dev/map.txt` and one to mark), for the map check's stash search.
-    "Area has increased monster variety",
-    "#% more Monster Life",
-    "Area contains a Mirage",
-    "#% increased Magic Monsters",
-    "Monsters reflect #% of Elemental Damage",
+    (None, "Area has increased monster variety"),
+    (None, "#% more Monster Life"),
+    (None, "Area contains a Mirage"),
+    (None, "#% increased Magic Monsters"),
+    (None, "Monsters reflect #% of Elemental Damage"),
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
 const OPTION_STATS: &[(&str, &str, &str)] =
@@ -131,9 +133,10 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
                 let mut entries: Vec<Value> = STATS
                     .iter()
                     .enumerate()
-                    .map(|(i, t)| {
+                    .map(|(i, &(number, t))| {
                         let text = if poe2 { t.strip_prefix('+').unwrap_or(t) } else { t };
-                        json!({ "id": format!("{g}.stat_mock{i}"), "text": text })
+                        let id = number.map_or_else(|| format!("{g}.stat_mock{i}"), |n| format!("{g}.stat_{n}"));
+                        json!({ "id": id, "text": text })
                     })
                     .collect();
                 entries.extend(OPTION_STATS.iter().filter(|(og, ..)| og == g).map(|(_, id, text)| json!({ "id": id, "text": text })));

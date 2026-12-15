@@ -67,7 +67,7 @@ mod tests {
         assert_eq!(
             FilterRole::ALL.map(|role| role.value(&rows[4])),
             [
-                RoleValue::Text("explicit.stat_mock0"),
+                RoleValue::Text("explicit.stat_3299347043"),
                 RoleValue::Text("+52 to maximum Life"),
                 RoleValue::Text("explicit"),
                 RoleValue::Flag(false),

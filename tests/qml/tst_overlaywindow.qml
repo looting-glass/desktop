@@ -202,7 +202,7 @@ Item {
         readonly property string itemPane: JSON.stringify({
             listing: "Listing 1 of 1 · 1 chaos · 2h ago", name: "Havoc Stride", base: "Slink Boots", name_colour: "caution",
             rarity_line: "Rare · Item level 75", icon: "", tiles: [], lines: [], requirements: "", sockets: { kind: "none" },
-            sockets_summary: "", marks: [],
+            sockets_summary: "", marks: [], filter_matches: "",
         })
 
         // Open the pane and wait until it has slid all the way out.

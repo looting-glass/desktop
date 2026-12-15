@@ -30,7 +30,7 @@ Item {
 
         // An `ItemPane` (src/item_pane.rs) as the overlay parses it.
         readonly property var boots: ({
-            listing: "Listing 3 of 10 · 1 exalted · 9h ago", name: "Foe Trail", base: "Hunting Shoes",
+            listing: "Listing 3 of 10 · 1 exalted · 9h ago", filter_matches: "Matches 1 of your 2 mod filters", name: "Foe Trail", base: "Hunting Shoes",
             name_colour: "caution", rarity_line: "Rare · Item level 79", icon: "",
             tiles: [{ name: "Evasion Rating", value: "119", augmented: true }, { name: "Energy Shield", value: "38", augmented: false }],
             lines: ["Boots"],
@@ -47,9 +47,12 @@ Item {
         }
 
         function open() {
-            for (const line of [{ text: "+10% to Fire Resistance", kind: "rune", firstOfKind: true, rank: "", topRank: false, range: "" },
-                                { text: "+35 to maximum Life", kind: "explicit", firstOfKind: true, rank: "P7", topRank: false, range: "30–39" },
-                                { text: "+13% to Fire Resistance", kind: "explicit", firstOfKind: false, rank: "S1", topRank: true, range: "11–15" }])
+            for (const line of [{ text: "+10% to Fire Resistance", kind: "rune", firstOfKind: true, rank: "", topRank: false, range: "",
+                                  matched: false, yours: "" },
+                                { text: "+35 to maximum Life", kind: "explicit", firstOfKind: true, rank: "P7", topRank: false, range: "30–39",
+                                  matched: true, yours: "52" },
+                                { text: "+13% to Fire Resistance", kind: "explicit", firstOfKind: false, rank: "S1", topRank: true, range: "11–15",
+                                  matched: false, yours: "" }])
                 paneMods.append(line)
             pane.item = boots
             pane.forceActiveFocus()
@@ -129,6 +132,17 @@ Item {
             open()
             mouseClick(findChild(pane.contentItem, "hideButton"))
             compare(hidden.count, 1)
+        }
+
+        function test_a_mod_your_filters_search_for_is_marked_with_your_roll() {
+            open()
+            const lines = Children.named(pane.contentItem, "modLine")
+            compare(lines.map(line => line.matched), [false, true, false])
+            const yours = Children.named(pane.contentItem, "yours").filter(label => label.visible)
+            compare(yours.map(label => label.text), ["yours 52"])
+            compare(findChild(pane.contentItem, "filterMatches").text, "Matches 1 of your 2 mod filters")
+            pane.item = Object.assign({}, boots, { filter_matches: "" })
+            verify(!findChild(pane.contentItem, "filterMatches").visible, "no filters on, no line")
         }
 
         function test_a_magic_items_whole_name_takes_the_accent_without_a_base_under_it() {

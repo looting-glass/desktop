@@ -16,6 +16,7 @@ mod dev;
 mod devcache;
 mod edited_spec;
 mod exchange;
+mod filter_match;
 mod filter_role;
 mod filter_row;
 mod game_paste;
