@@ -90,6 +90,11 @@ colour), and the range that rank rolls in. Values the item's own mods raise are 
 colour, as the game shows them in blue. Corrupted, mirrored, unidentified and influences show under
 the name.
 
+A mod that one of your enabled filters searches for has the filter rows' accent bar, with your own
+roll beside it ("yours 52"), and the top of the pane says how many of your enabled mod filters the
+item matches ("Matches 2 of your 3 mod filters"). Turning a filter on or off updates the marks.
+Totals such as "+52 total maximum Life" add up several mods, so they mark none.
+
 Sockets show as each game has them. In PoE 1, they're drawn as the game draws them on the item, in
 their colours and joined by a bar where linked (hover one for its colour's name), with the count and
 the longest link beside the heading ("4 sockets · 4-link"). In PoE 2, each augment socket shows the

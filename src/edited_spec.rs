@@ -169,6 +169,7 @@ mod tests {
             max: Some(max),
             tier: None,
             range: None,
+            roll: None,
         }
     }
 

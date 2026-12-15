@@ -77,6 +77,11 @@ pub struct ListedMod {
     /// Left empty for mods without a rank, whose numbers aren't rolls: Kaom's Heart's +500 life
     /// reads 1000–1000.
     pub ranges: Vec<(f64, f64)>,
+    /// The trade stats a search finds the line by, as a stat filter's id writes them: the one it
+    /// was listed under, the reply's `hash` ("fractured.stat_2250533757"), and for a fractured mod
+    /// the explicit one too ("explicit.stat_2250533757"), as the trade site finds fractured mods
+    /// by explicit filters. Empty where the reply has no `hash`.
+    pub stats: Vec<String>,
 }
 
 /// Whether an affix is a prefix or a suffix, the letter its rank starts with.
@@ -125,6 +130,11 @@ impl AffixRank {
 }
 
 impl ListedItem {
+    /// Every mod line on the item, group by group.
+    pub fn mods(&self) -> impl Iterator<Item = &ListedMod> {
+        self.mod_groups.iter().flat_map(|group| &group.mods)
+    }
+
     /// The listed item of a fetch result's `item`, from a search in `game`.
     pub fn from_fetch(item: &Value, game: Game) -> ListedItem {
         ListedItem {
@@ -200,7 +210,7 @@ fn mod_groups(item: &Value) -> Vec<ModGroup> {
     for in_array in ModKind::ALL {
         for m in array(&item[format!("{}Mods", in_array.name())]) {
             let kind = m["domain"].as_str().and_then(|domain| domain.parse().ok()).unwrap_or(in_array);
-            if let (Some(group), Some(listed)) = (groups.iter_mut().find(|g| g.kind == kind), listed_mod(m)) {
+            if let (Some(group), Some(listed)) = (groups.iter_mut().find(|g| g.kind == kind), listed_mod(m, in_array)) {
                 group.mods.push(listed);
             }
         }
@@ -209,8 +219,9 @@ fn mod_groups(item: &Value) -> Vec<ModGroup> {
     groups
 }
 
-/// A mod given as an object with its `description` and the affixes behind it, or as plain text.
-fn listed_mod(m: &Value) -> Option<ListedMod> {
+/// A mod given as an object with its `description` and the affixes behind it, or as plain text,
+/// from the reply's array of `in_array` mods.
+fn listed_mod(m: &Value, in_array: ModKind) -> Option<ListedMod> {
     let line = match m.as_str() {
         Some(plain) => without_markup(plain).into_owned(),
         None => text(&m["description"]),
@@ -226,7 +237,23 @@ fn listed_mod(m: &Value) -> Option<ListedMod> {
                 .collect()
         })
         .unwrap_or_default();
-    Some(ListedMod { text: line, rank: affix.map(|(rank, _)| rank), ranges })
+    let stats = m["hash"].as_str().and_then(|hash| hash.strip_prefix("stat.")).map(|own| found_by(own, in_array)).unwrap_or_default();
+    Some(ListedMod { text: line, rank: affix.map(|(rank, _)| rank), ranges, stats })
+}
+
+/// The stats a mod listed under `own` in the reply's array of `in_array` mods is found by: its
+/// own, and for a fractured mod, which the reply lists among the explicit ones, the explicit stat.
+/// Desecrated mods are listed there too, but no source shows the trade site finding them by
+/// explicit filters, so they keep their own.
+fn found_by(own: &str, in_array: ModKind) -> Vec<String> {
+    let mut stats = vec![own.to_owned()];
+    if let Some((kind, stat)) = own.split_once('.')
+        && kind == ModKind::Fractured.name()
+        && in_array == ModKind::Explicit
+    {
+        stats.push(format!("{}.{stat}", in_array.name()));
+    }
+    stats
 }
 
 /// "Shaper", "Hunter": the influences set on the item, named as the game does.
@@ -299,6 +326,7 @@ mod tests {
             (Some(AffixRank { affix: Affix::Prefix, rank: 6 }), [(40.0, 54.0)].as_slice()),
             "Stalwart, P6"
         );
+        assert_eq!(life.stats, ["explicit.stat_3299347043"], "the trade stat it was listed under");
         let lightning = &poe1_boots()[0].mod_groups[0].mods[4];
         assert_eq!(
             (lightning.rank, lightning.ranges.as_slice()),
@@ -334,7 +362,14 @@ mod tests {
         assert_eq!(kinds(shoes), [ModKind::Rune, ModKind::Fractured, ModKind::Explicit, ModKind::Desecrated]);
         assert_eq!(texts(&shoes.mod_groups[0])[0], "+10% to Fire Resistance", "without PoE 2's keyword markup");
         assert_eq!(texts(&shoes.mod_groups[1]), ["15% increased Movement Speed"], "among the explicit mods in the reply");
+        assert_eq!(
+            shoes.mod_groups[1].mods[0].stats,
+            ["fractured.stat_2250533757", "explicit.stat_2250533757"],
+            "found by its own stat and, listed among them, the explicit one"
+        );
+        assert_eq!(shoes.mod_groups[0].mods[0].stats, ["rune.stat_3372524247"], "a rune mod is a rune mod's alone");
         assert_eq!(texts(&shoes.mod_groups[3]), ["+54 to Evasion Rating", "+16 to maximum Energy Shield"]);
+        assert_eq!(shoes.mod_groups[3].mods[0].stats, ["desecrated.stat_53045048"], "listed among the explicit mods, found by its own");
         let Sockets::Augment { slots } = &shoes.sockets else { panic!("PoE 2 boots have augment sockets") };
         assert_eq!(slots.len(), 1, "one socket");
         assert_eq!(slots[0].name, "Lesser Desert Rune");

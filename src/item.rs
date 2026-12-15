@@ -388,6 +388,11 @@ pub fn ranges_text(ranges: &[(f64, f64)]) -> String {
     ranges.iter().map(range).collect::<Vec<_>>().join(", ")
 }
 
+/// A mod's values as the overlay writes them: "38", a mod with two values "3, 7".
+pub fn values_text(values: &[f64]) -> String {
+    values.iter().map(|&value| number_text(value)).collect::<Vec<_>>().join(", ")
+}
+
 /// 40 as "40", 0.5 as "0.5".
 fn number_text(x: f64) -> String {
     if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }
@@ -501,6 +506,14 @@ mod tests {
         assert_eq!(it.mods.iter().map(|m| m.tier).collect::<Vec<_>>(), vec![Some(1), Some(1), Some(3)]);
         assert_eq!(it.mods[2].ranges, vec![(5.0, 7.0), (11.0, 13.0)]);
         assert_eq!(it.mods[2].values, vec![6.0, 12.0]);
+    }
+
+    #[test]
+    fn values_read_as_the_mod_writes_them() {
+        assert_eq!(values_text(&[38.0]), "38");
+        assert_eq!(values_text(&[3.0, 7.0]), "3, 7");
+        assert_eq!(values_text(&[0.5]), "0.5");
+        assert_eq!(values_text(&[]), "");
     }
 
     #[test]

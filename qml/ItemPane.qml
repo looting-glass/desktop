@@ -10,8 +10,9 @@ import "textScale.js" as TextScale
 // item's art beside its name, base, rarity, requirements and marks on a band in its rarity's
 // colour, then its properties as tiles, its sockets, then its mods under a heading per kind
 // (implicit, rune, explicit, crafted, …), each affix with its rank ("P6": a prefix of rank 6) and
-// what that rank rolls. Hide asks to close it with hideClicked; the overlay decides what that
-// does, and closes it on Esc too.
+// what that rank rolls; a mod that one of your enabled filters searches for has the filter rows'
+// accent bar, with your roll beside it. Hide asks to close it with hideClicked; the overlay
+// decides what that does, and closes it on Esc too.
 ScrollView {
     id: pane
     // The window's AppTheme, for the faded, signal and selection colours.
@@ -19,8 +20,8 @@ ScrollView {
     // The open listing's item above its mods, as JSON parsed (`ItemPane` in src/item_pane.rs),
     // or null with none open.
     required property var item
-    // The item's mod lines, each with the roles text, kind, firstOfKind, rank, topRank and range:
-    // `PaneMods` (src/pane_mods_model.rs) in the overlay.
+    // The item's mod lines, each with the roles text, kind, firstOfKind, rank, topRank, range,
+    // matched and yourRoll: `PaneMods` (src/pane_mods_model.rs) in the overlay.
     required property var mods
     signal hideClicked()
 
@@ -130,6 +131,12 @@ ScrollView {
                 text: pane.item?.listing ?? ""
                 color: pane.appTheme.secondaryText
             }
+        }
+        Line {
+            objectName: "filterMatches"
+            visible: text !== ""
+            text: pane.item?.filter_matches ?? ""
+            color: pane.appTheme.secondaryText
         }
 
         // The item's art and what it is, on a band fading from its rarity's colour.
@@ -254,49 +261,79 @@ ScrollView {
             model: pane.mods
             delegate: ColumnLayout {
                 id: modLine
+                objectName: "modLine"
                 required property string text
                 required property string kind
                 required property bool firstOfKind
                 required property string rank
                 required property bool topRank
                 required property string range
+                required property bool matched
+                required property string yourRoll
                 spacing: 6
                 Layout.fillWidth: true
                 Heading {
                     visible: modLine.firstOfKind
                     title: modLine.kind
                 }
-                RowLayout {
-                    spacing: 10
+                // The line, on the filter rows' accent bar where one of your filters searches for it.
+                Item {
+                    implicitHeight: modRow.implicitHeight + 4
                     Layout.fillWidth: true
-                    // The affix's rank, in a column of its own so the mods line up, empty for a
-                    // mod without one; rank 1, the best, in the accent.
-                    Label {
-                        objectName: "rankTag"
-                        text: modLine.rank
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pointSize: TextScale.points(8)
-                        font.bold: true
-                        color: modLine.topRank ? pane.palette.highlight : pane.appTheme.secondaryText
-                        Layout.preferredWidth: TextScale.pixels(30)
-                        Layout.alignment: Qt.AlignTop
-                        topPadding: 2
-                        bottomPadding: 2
-                        background: Rectangle {
-                            visible: modLine.rank !== ""
-                            radius: 4
-                            color: modLine.topRank ? Colors.fade(pane.palette.highlight, 0.18)
-                                                   : Colors.fade(pane.palette.windowText, 0.08)
-                        }
+                    AccentTint {
+                        anchors.fill: parent
+                        accent: pane.palette.highlight
+                        bar: pane.appTheme.selectionBar
+                        active: modLine.matched
                     }
-                    Line { text: modLine.text }
-                    Label {
-                        visible: modLine.range !== ""
-                        text: modLine.range
-                        font.pointSize: TextScale.points(8)
-                        color: pane.appTheme.faintText
-                        Layout.alignment: Qt.AlignTop
-                        topPadding: 2
+                    RowLayout {
+                        id: modRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 10
+                        // The affix's rank, in a column of its own so the mods line up, empty for a
+                        // mod without one; rank 1, the best, in the accent.
+                        Label {
+                            objectName: "rankTag"
+                            text: modLine.rank
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pointSize: TextScale.points(8)
+                            font.bold: true
+                            color: modLine.topRank ? pane.palette.highlight : pane.appTheme.secondaryText
+                            Layout.preferredWidth: TextScale.pixels(30)
+                            Layout.alignment: Qt.AlignTop
+                            topPadding: 2
+                            bottomPadding: 2
+                            background: Rectangle {
+                                visible: modLine.rank !== ""
+                                radius: 4
+                                color: modLine.topRank ? Colors.fade(pane.palette.highlight, 0.18)
+                                                       : Colors.fade(pane.palette.windowText, 0.08)
+                            }
+                        }
+                        Line { text: modLine.text }
+                        Label {
+                            visible: modLine.range !== ""
+                            text: modLine.range
+                            font.pointSize: TextScale.points(8)
+                            color: pane.appTheme.faintText
+                            Layout.alignment: Qt.AlignTop
+                            topPadding: 2
+                        }
+                        // Your own roll on the filter it matches.
+                        Label {
+                            objectName: "yourRoll"
+                            visible: modLine.yourRoll !== ""
+                            text: "yours " + modLine.yourRoll
+                            font.pointSize: TextScale.points(8)
+                            font.bold: true
+                            color: pane.palette.highlight
+                            Layout.alignment: Qt.AlignTop
+                            topPadding: 2
+                            rightPadding: 4
+                        }
                     }
                 }
             }

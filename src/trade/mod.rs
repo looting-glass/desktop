@@ -10,7 +10,7 @@ use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
-pub use listed_item::{AffixRank, ListedItem, Property, Sockets};
+pub use listed_item::{AffixRank, ListedItem, ListedMod, Property, Sockets};
 pub use rarity_search::RaritySearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};
@@ -65,6 +65,9 @@ pub struct Filter {
     /// item text (Ctrl+Alt+C).
     pub tier: Option<u32>,
     pub range: Option<String>,
+    /// Your item's roll on a stat filter's mod, as the mod writes it ("38", "3, 7"); `None` for
+    /// other filters and for a mod searched by its text.
+    pub roll: Option<String>,
 }
 
 /// The corrupted state a search asks for. Serialized as its [name](Self::name), which the
@@ -533,8 +536,8 @@ pub(crate) mod tests {
                     "stats": [{ "type": "and", "filters": [
                         { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 44, "max": 66 } },
                         { "id": "pseudo.pseudo_total_life", "value": { "min": 41, "max": 63 } },
-                        { "id": "explicit.stat_mock2", "value": { "max": 30 } },
-                        { "id": "explicit.stat_mock4", "value": { "min": 24, "max": 38 } },
+                        { "id": "explicit.stat_2250533757", "value": { "max": 30 } },
+                        { "id": "explicit.stat_4220027924", "value": { "min": 24, "max": 38 } },
                     ] }],
                 },
                 "sort": { "price": "asc" },
@@ -556,8 +559,8 @@ pub(crate) mod tests {
                     "stats": [{ "type": "and", "filters": [
                         { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 19, "max": 29 } },
                         { "id": "pseudo.pseudo_total_life", "value": { "min": 30, "max": 46 } },
-                        { "id": "explicit.stat_mock2", "value": { "max": 18 } },
-                        { "id": "explicit.stat_mock4", "value": { "min": 19, "max": 29 } },
+                        { "id": "explicit.stat_2250533757", "value": { "max": 18 } },
+                        { "id": "explicit.stat_4220027924", "value": { "min": 19, "max": 29 } },
                     ] }],
                 },
                 "sort": { "price": "asc" },
@@ -616,7 +619,7 @@ pub(crate) mod tests {
         let q = build_query(&s);
         let ids: Vec<&str> = q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
         assert!(ids.contains(&"pseudo.pseudo_total_elemental_resistance"));
-        assert!(!ids.iter().any(|id| id.ends_with("stat_mock4")), "cold resistance isn't searched on its own");
+        assert!(!ids.iter().any(|id| id.ends_with("stat_4220027924")), "cold resistance isn't searched on its own");
     }
 
     #[test]

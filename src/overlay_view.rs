@@ -10,7 +10,7 @@ use crate::filter_row::FilterRow;
 use crate::item_pane::{ItemPane, PaneMod, mod_lines};
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
-use crate::trade::{CorruptedSearch, Listing, RaritySearch, Spec};
+use crate::trade::{CorruptedSearch, Filter, Listing, RaritySearch, Spec};
 use serde::Serialize;
 
 /// Which part of a check the overlay is showing.
@@ -161,12 +161,18 @@ impl OverlayView {
 
     /// The pane's header and properties for the open listing, if one is.
     fn item_pane(&self) -> Option<ItemPane<'_>> {
-        Some(ItemPane::new(self.opened_listing()?, self.open_listing?, self.listings.len()))
+        Some(ItemPane::new(self.opened_listing()?, self.open_listing?, self.listings.len(), self.filters()))
     }
 
-    /// The mod lines of the open listing's item; none with no listing open.
+    /// The mod lines of the open listing's item, against the search's filters; none with no
+    /// listing open.
     pub fn pane_mods(&self) -> Vec<PaneMod> {
-        self.opened_listing().map(|listing| mod_lines(&listing.item)).unwrap_or_default()
+        self.opened_listing().map(|listing| mod_lines(&listing.item, self.filters())).unwrap_or_default()
+    }
+
+    /// The filters of the search as it stands, edits included.
+    fn filters(&self) -> &[Filter] {
+        self.spec.as_ref().map(|spec| spec.spec().filters.as_slice()).unwrap_or_default()
     }
 
     /// The search failed with `message`; what the one before found stays.

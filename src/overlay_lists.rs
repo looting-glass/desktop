@@ -14,7 +14,7 @@ pub struct SentLists {
     check: Option<Ticket>,
     filter_rows: Vec<FilterRow>,
     listings: Vec<Listing>,
-    open_listing: Option<usize>,
+    pane_mods: Vec<PaneMod>,
 }
 
 /// What a change to the view sends the list models; none for a list that didn't change.
@@ -53,10 +53,11 @@ impl SentLists {
         if let Some(listings) = &listings {
             self.listings.clone_from(listings);
         }
-        // The open listing's lines change only with it, or with the listings while one is open.
-        let reopened = view.open_listing != self.open_listing || (listings.is_some() && view.open_listing.is_some());
-        let pane_mods = reopened.then(|| view.pane_mods());
-        self.open_listing = view.open_listing;
+        // The open listing's lines change with it, with the listings, and with the filters they're
+        // marked against.
+        let lines = view.pane_mods();
+        let pane_mods = (lines != self.pane_mods).then(|| lines.clone());
+        self.pane_mods = lines;
         ListsChange { filter_rows, listings, pane_mods }
     }
 }
@@ -67,7 +68,9 @@ mod tests {
     use crate::check::Current;
     use crate::config::Game;
     use crate::edited_spec::EditedSpec;
+    use crate::mock::fetched_items;
     use crate::trade::tests::spec_for;
+    use crate::trade::{FilterId, ListedItem};
 
     /// A new item's view, with its filters made.
     fn checked(check: Ticket) -> OverlayView {
@@ -154,5 +157,24 @@ mod tests {
         assert_eq!(sent.send(&view).pane_mods, None);
         view.close_listing();
         assert_eq!(sent.send(&view).pane_mods, Some(Vec::new()), "the pane closed");
+    }
+
+    #[test]
+    fn the_open_listings_lines_are_sent_again_when_a_filter_they_match_is_toggled() {
+        let mut sent = SentLists::default();
+        let mut view = checked(Current::default().new_item());
+        let mut boots = listing("12 chaos");
+        boots.item = ListedItem::from_fetch(&fetched_items(Game::Poe1)[0], Game::Poe1);
+        view.found(vec![boots], 1, "https://trade/abc".into());
+        view.click_listing(0);
+        let before = sent.send(&view).pane_mods.expect("opened");
+        // Both pairs of boots have 25% increased Movement Speed, which the search starts with.
+        let spec = view.spec.as_mut().unwrap();
+        let speed = FilterId::Stat("explicit.stat_2250533757".into());
+        let row = spec.spec().filters.iter().position(|f| f.id == speed).expect("a movement speed filter");
+        spec.toggle_filter(row);
+        let after = sent.send(&view).pane_mods.expect("sent again without the filter's mark");
+        let marked = |lines: &[PaneMod]| lines.iter().any(|l| l.matched && l.text == "25% increased Movement Speed");
+        assert_eq!((marked(&before), marked(&after)), (true, false));
     }
 }

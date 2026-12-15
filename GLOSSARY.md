@@ -45,6 +45,14 @@ One criterion of a spec, which the player turns on or off and bounds with a min 
 property, a pseudo stat or a mod.
 _Avoid_: stat row, condition
 
+**Mod filter**:
+A filter on one mod's trade stat, as opposed to a property or a pseudo stat, which adds up several
+mods. A listed mod matches a mod filter that searches its stat, and the item pane marks it.
+
+**Your roll**:
+The value your own item's mod rolled, which its mod filter searches around; the item pane shows it
+beside a listed mod that matches the filter ("yours 52").
+
 **Search**:
 One request to the trade site for a spec, and the listings it returns.
 
