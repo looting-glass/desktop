@@ -1,10 +1,29 @@
 # Changelog
 
-## Unreleased
+## [0.13.0](https://github.com/looting-glass/desktop/compare/v0.12.2...v0.13.0) (2026-12-15)
 
 ### Upgrading
 
 * A price check now searches only items of your item's rarity, so a rare no longer matches uniques and magic items with the same stats. Pick another rarity, or any, from *Rarity* in the overlay's search options.
+
+### Features
+
+* **overlay:** mark the listed item's mods that match your filters ([#254](https://github.com/looting-glass/desktop/pull/254))
+* **overlay:** open a listing's item in a pane beside the listings ([#253](https://github.com/looting-glass/desktop/pull/253))
+* write the log to a file players can attach to a report ([#251](https://github.com/looting-glass/desktop/pull/251))
+* **trade:** keep each listing's item from its fetch reply ([#252](https://github.com/looting-glass/desktop/pull/252))
+* **appearance:** choose the text size, applied to every window at once ([#233](https://github.com/looting-glass/desktop/pull/233))
+* **overlay:** pick the rarity to search, starting at the item's own ([#232](https://github.com/looting-glass/desktop/pull/232))
+
+### Bug Fixes
+
+* **windows:** record shortcuts by pressing them, as on KDE ([#250](https://github.com/looting-glass/desktop/pull/250))
+* **poe2:** open the trade site on pathofexile2.com ([#245](https://github.com/looting-glass/desktop/pull/245))
+* **dev:** leave the global shortcuts to the app in the tray ([#243](https://github.com/looting-glass/desktop/pull/243))
+* **overlay:** a tool window where Qt has no Wayland compositor, so off-screen snapshots work ([#239](https://github.com/looting-glass/desktop/pull/239))
+* **about:** release-note links in the theme's link colour ([#237](https://github.com/looting-glass/desktop/pull/237))
+* load currency icons that poe.ninja gives as full URLs ([#241](https://github.com/looting-glass/desktop/pull/241))
+* **kde:** lift the shortcut pause when recording ends or the app quits ([#235](https://github.com/looting-glass/desktop/pull/235))
 
 ## [0.12.2](https://github.com/looting-glass/desktop/compare/v0.12.1...v0.12.2) (2026-12-11)
 
