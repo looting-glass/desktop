@@ -22,18 +22,15 @@ AppWindow {
 
     FirstFrameMark { window: win; mark: "settings" }
     DevRun { id: devRun }
-    // Only present in the config on platforms where Looting Glass registers hotkeys itself (Windows).
-    readonly property bool ownShortcuts: cfg.shortcuts !== undefined
     // The saved config (`Config` as JSON), or the one loaded last should it be unreadable.
     function savedConfig() { return Json.parse(Backend.configJson(), cfg, "config") }
 
     // Shortcut keys changed on the Shortcuts page, until Save; Close discards the recorded ones.
     ShortcutEdits {
         id: shortcutEdits
-        // "type" where Looting Glass registers the keys itself (Windows), "record" where it edits
-        // the desktop's (KDE) or writes them for it (Hyprland), "show" where the desktop's editor
-        // or config does.
-        mode: win.ownShortcuts ? "type" : ShortcutRows.editableHere ? "record" : "show"
+        // "record" where Looting Glass registers the keys itself (Windows), edits the desktop's
+        // (KDE) or writes them for it (Hyprland), "show" where the desktop's editor or config does.
+        mode: ShortcutRows.editableHere ? "record" : "show"
         onCheckRequested: (id, key) => Backend.checkShortcut(id, key)
         onRecordingToggled: on => {
             if (on) Backend.shortcutError = ""
@@ -48,7 +45,6 @@ AppWindow {
         tradePage.load(cfg)
         appearancePage.load(cfg.appearance)
         aboutPage.load(cfg)
-        shortcutEdits.discardTyped()
         ChatCommands.load()
         saveStatus.text = ""
         Backend.refreshLeagues()
@@ -93,12 +89,8 @@ AppWindow {
         aboutPage.store(c)
         // If they can't be read, the commands loaded are saved: an empty list would delete them.
         c.chat.commands = Json.parse(ChatCommands.commands(), c.chat.commands, "chat commands")
-        for (const id in shortcutEdits.typed)
-            c.shortcuts[id] = shortcutEdits.typed[id].trim()
         const err = Backend.saveConfig(JSON.stringify(c))
         if (err === "") {
-            // Kept when the save fails, so typed keys aren't lost to an error.
-            shortcutEdits.discardTyped()
             // A chat command added here got its id when saved (`ChatConfig::assign_ids`).
             cfg.chat = savedConfig().chat
             ChatCommands.load()

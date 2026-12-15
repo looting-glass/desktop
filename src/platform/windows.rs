@@ -1,7 +1,7 @@
 //! Windows backend — EXPERIMENTAL, not yet tested with the game.
 //!
 //! - hotkeys:   RegisterHotKey on a dedicated thread; bindings live in config.toml
-//!              (`[shortcuts]`) and are edited in Looting Glass's own settings
+//!              (`[shortcuts]`) and are recorded in Looting Glass's own settings (`own_hotkeys`)
 //! - copy_item: SendInput Ctrl+C to the game, then read the Win32 clipboard
 //! - paste_into_game: a chat line or stash search into the game through the clipboard (Ctrl+V)
 //! - focus:     SetForegroundWindow on the game window (class `POEWindowClass`), whose title
@@ -11,13 +11,13 @@
 //! - overlay:   frameless always-on-top Qt::Tool window (cpp/tool_window_overlay.cpp); PoE must
 //!              run in windowed fullscreen, exclusive fullscreen can't be overlaid
 
-use super::{Copied, Platform, hotkey};
+use super::{Copied, Platform, hotkey, own_hotkeys};
 use crate::Event;
 use crate::config::{Config, Game};
 use crate::game_paste::Paste;
 use crate::platform::GameWindow;
 use crate::shortcut_list::Scope;
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use std::ffi::{CString, c_char};
 use std::future::Future;
 use std::sync::OnceLock;
@@ -33,7 +33,7 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThrea
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_NOREPEAT, RegisterHotKey, SendInput, UnregisterHotKey, VK_A, VK_C,
-    VK_CONTROL, VK_RETURN, VK_V,
+    VK_CONTROL, VK_RETURN, VK_V, VkKeyScanW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW, GetWindowThreadProcessId, MSG,
@@ -108,7 +108,7 @@ impl Platform for Windows {
         super::DesktopInfo::new("Windows", &providers, Vec::new())
     }
 
-    /// Windows hotkeys are edited as text in the settings window (`[shortcuts]` in the config).
+    /// Windows hotkeys are recorded in the settings window (`[shortcuts]` in the config).
     async fn shortcut_list() -> super::ShortcutList {
         let cfg = Config::current();
         let rows = crate::shortcut_list::ShortcutRow::list(&cfg.chat.commands, |s| cfg.shortcuts.keys(&s.id, s.default_keys));
@@ -116,7 +116,7 @@ impl Platform for Windows {
             editable_here: true,
             game_only: true,
             bind_help: super::BindHelp {
-                text: "Examples: Ctrl+D, Ctrl+Shift+F7, Alt+W. Leave empty to unassign.".into(),
+                text: "Click a shortcut and press the keys you want (Esc cancels, Backspace clears). Save applies them.".into(),
                 ..Default::default()
             },
             rows,
@@ -125,18 +125,32 @@ impl Platform for Windows {
     }
 
     async fn check_shortcut(id: &str, key: i32) -> super::ShortcutCheck {
-        super::ShortcutCheck { id: id.into(), key, ..Default::default() }
+        let cfg = Config::current();
+        own_hotkeys::check(id, key, &cfg.shortcuts, &crate::shortcut_list::all(&cfg.chat.commands), &layout_key)
     }
 
-    async fn set_shortcuts(_keys: &[(String, i32)]) -> anyhow::Result<()> {
-        anyhow::bail!("Windows hotkeys are set in the settings fields")
+    async fn set_shortcuts(keys: &[(String, i32)]) -> anyhow::Result<()> {
+        Config::update(|c| {
+            let shortcuts = crate::shortcut_list::all(&c.chat.commands);
+            own_hotkeys::assign(&mut c.shortcuts, keys, &shortcuts, &layout_key);
+        })
+        .await
+        .context("Couldn't save the shortcuts")?;
+        Self::reload_shortcuts().await;
+        Ok(())
     }
 
     async fn use_shortcut_file(_path: &str) -> anyhow::Result<()> {
         anyhow::bail!("Windows hotkeys are kept in Looting Glass's own config")
     }
 
-    async fn block_shortcuts(_on: bool) {}
+    /// Lets the keys being recorded reach the settings window: Windows hands a registered
+    /// hotkey to us before Qt sees it, so recording Alt+L while it's a shortcut would run that
+    /// shortcut instead.
+    async fn block_shortcuts(on: bool) {
+        PAUSED.store(on, Ordering::SeqCst);
+        Self::reload_shortcuts().await;
+    }
 
     /// Hotkeys are edited directly in the settings window on Windows.
     async fn configure_shortcuts() {}
@@ -226,21 +240,25 @@ fn bindings() -> Vec<(String, Event, Scope)> {
 /// programs' (F5 reloads a web page).
 static GAME_IN_FRONT: AtomicBool = AtomicBool::new(true);
 
+/// Whether Settings is recording keys, which pauses every hotkey (`block_shortcuts`).
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
 /// (Re-)register the configured hotkeys that are active now (`Scope::active`) for the current
-/// thread; returns the events by id, all of them, so ids stay the same.
+/// thread, none while paused; returns the events by id, all of them, so ids stay the same.
 fn register_all(previous: usize) -> Vec<Event> {
     for id in 0..previous {
         // SAFETY: plain values; unregistering an id this thread didn't register just fails.
         unsafe { UnregisterHotKey(std::ptr::null_mut(), id as i32) };
     }
+    let paused = PAUSED.load(Ordering::SeqCst);
     let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
     let mut events = Vec::new();
     for (id, (key, ev, scope)) in bindings().into_iter().enumerate() {
         events.push(ev);
-        if key.trim().is_empty() || !scope.active(game_in_front) {
+        if paused || key.trim().is_empty() || !scope.active(game_in_front) {
             continue;
         }
-        let Some((mods, vk)) = hotkey::parse(&key) else {
+        let Some((mods, vk)) = hotkey::parse(&key, &layout_key) else {
             log::warn!("invalid hotkey {key:?}");
             continue;
         };
@@ -250,6 +268,20 @@ fn register_all(previous: usize) -> Vec<Event> {
         }
     }
     events
+}
+
+/// The keyboard layout's virtual key for a character key, such as `,` or `ö`, or `None` where
+/// the layout has no key for it (`hotkey::parse`).
+fn layout_key(c: char) -> Option<u32> {
+    let mut utf16 = [0u16; 2];
+    let [unit] = c.encode_utf16(&mut utf16) else {
+        return None;
+    };
+    // SAFETY: takes and returns plain values.
+    let scan = unsafe { VkKeyScanW(*unit) };
+    // The low byte is the key; the high byte the shift state it needs, which the recorded
+    // modifiers already say.
+    (scan != -1).then_some(u32::from(scan as u16 & 0xFF))
 }
 
 /// A window came to the front: re-register the hotkeys when that changes whether the game is in

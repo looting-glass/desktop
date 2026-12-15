@@ -634,12 +634,17 @@ impl Config {
     /// Keeps what the Settings window doesn't edit at its value in `live`: the window sends back
     /// the config as it was when it opened. The overlay is placed by moving it and currency is
     /// pinned in its own window, so a move or a pin made while Settings was open would be lost.
-    /// Hyprland's shortcut file and keys are set up and saved on their own, from the shortcut list.
+    /// Hyprland's shortcut file and keys, and Windows' keys, are saved on their own, from the
+    /// shortcut list.
     pub fn keep_unedited(&mut self, live: &Config) {
         self.overlay = live.overlay.clone();
         #[cfg(target_os = "linux")]
         {
             self.hyprland = live.hyprland.clone();
+        }
+        #[cfg(windows)]
+        {
+            self.shortcuts = live.shortcuts.clone();
         }
         for g in Game::ALL {
             self.game_cfg_mut(g).currency_pins = live.game_cfg(g).currency_pins.clone();
@@ -709,6 +714,16 @@ mod tests {
         let mut saved = Config::default();
         saved.keep_unedited(&live);
         assert_eq!(saved.hyprland, live.hyprland);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn saving_settings_keeps_the_windows_shortcuts_saved_meanwhile() {
+        let mut live = Config::default();
+        live.shortcuts.set("price-check", "Alt+L".into());
+        let mut saved = Config::default();
+        saved.keep_unedited(&live);
+        assert_eq!(saved.shortcuts, live.shortcuts);
     }
 
     #[cfg(target_os = "linux")]

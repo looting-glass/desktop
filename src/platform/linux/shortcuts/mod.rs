@@ -8,12 +8,12 @@ mod game_focus;
 mod hyprland_config;
 mod kglobalaccel;
 mod portal;
-mod qt_keys;
 
 use super::facts::Facts;
 use super::select::Role;
 use crate::Event;
 use crate::config::Config;
+use crate::platform::qt_keys::key_text;
 use crate::platform::{BindHelp, ShortcutCheck, ShortcutList};
 use crate::shortcut_list::{self, Shortcut, ShortcutRow};
 use anyhow::{Result, bail};
@@ -153,7 +153,7 @@ impl Shortcuts {
                     bind_help: kglobalaccel::bind_help(),
                     rows: rows(|id| {
                         let keys = bound.iter().find(|(i, ..)| i == id).map(|(.., k)| k.as_slice()).unwrap_or_default();
-                        keys.iter().map(|k| qt_keys::key_text(*k)).collect::<Vec<_>>().join(", ")
+                        keys.iter().map(|k| key_text(*k)).collect::<Vec<_>>().join(", ")
                     }),
                     ..Default::default()
                 },
@@ -199,7 +199,7 @@ impl Shortcuts {
                     Ok(c) => c.unwrap_or_default(),
                     Err(e) => format!("Couldn't check the key: {e:#}"),
                 };
-                ShortcutCheck { id: id.into(), key, keys: qt_keys::key_text(key), conflict, ..Default::default() }
+                ShortcutCheck { id: id.into(), key, keys: key_text(key), conflict, ..Default::default() }
             }
             Self::HyprlandConfig => hyprland_config::check(id, key),
             // Nothing records keys there.

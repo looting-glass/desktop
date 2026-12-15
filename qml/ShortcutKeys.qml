@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "textScale.js" as TextScale
 
-// A shortcut's keys, as the desktop lets them be set (`mode`): recorded with a click ("record",
-// KDE), typed ("type", Windows), or only shown ("show", bound in the window manager's config).
+// A shortcut's keys, as the desktop lets them be set (`mode`): recorded with a click ("record":
+// KDE, Hyprland, Windows), or only shown ("show", bound in the window manager's config).
 ColumnLayout {
     id: sk
     // The window's AppTheme, for the faded and warning colours.
@@ -13,8 +13,6 @@ ColumnLayout {
     property string savedKeys
     // Keys picked but not saved yet: { keys, conflict }, or undefined.
     property var pending
-    // What's typed in "type" mode and not saved yet, or undefined.
-    property var typedKeys
     // Shown where the clear button goes, instead of it: a chat command of your own has its
     // delete button there (Backspace still clears its keys while recording).
     property Component action: null
@@ -23,7 +21,6 @@ ColumnLayout {
     // Recorded keys (Qt modifiers | key), to be checked before they're staged.
     signal combination(int key)
     signal cleared()
-    signal typed(string text)
     spacing: 0
 
     RowLayout {
@@ -53,15 +50,6 @@ ColumnLayout {
             ToolTip.visible: hovered
             ToolTip.text: "Remove this shortcut"
             onClicked: sk.cleared()
-        }
-        TextField {
-            id: typedField
-            objectName: "typedField"
-            visible: sk.mode === "type"
-            text: sk.typedKeys !== undefined ? sk.typedKeys : sk.savedKeys
-            placeholderText: "unassigned"
-            onTextEdited: sk.typed(text)
-            Layout.preferredWidth: TextScale.pixels(170)
         }
         Label {
             visible: sk.mode === "show"

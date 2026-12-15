@@ -28,7 +28,6 @@ Item {
         function init() {
             edits.mode = "record"
             edits.discardRecorded()
-            edits.discardTyped()
             checks.clear()
             recordings.clear()
         }
@@ -57,18 +56,6 @@ Item {
             keyClick(Qt.Key_Backspace)
             compare(bound.keys, "")
             compare(edits.recordedKeys(), { "price-check": 0 })
-        }
-
-        function test_typed_keys_wait_for_save() {
-            edits.mode = "type"
-            const field = findChild(bound, "typedField")
-            mouseClick(field)
-            keyClick(Qt.Key_End)
-            keyClick(Qt.Key_Backspace)
-            keyClick(Qt.Key_E)
-            compare(edits.typed["price-check"], "Ctrl+e")
-            edits.discardTyped()
-            compare(field.text, "Ctrl+D")
         }
     }
 }

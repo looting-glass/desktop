@@ -163,6 +163,9 @@ pub use linux::Linux as Desktop;
 mod game_clipboard;
 #[cfg(any(windows, test))]
 mod hotkey;
+#[cfg(any(windows, test))]
+mod own_hotkeys;
+mod qt_keys;
 pub use game_clipboard::clipboard_turn;
 
 #[cfg(windows)]

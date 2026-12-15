@@ -1,6 +1,8 @@
 //! Keys in Hyprland's terms: the modifier mask `hyprctl binds -j` reports and the key's xkb
 //! name, from the "Ctrl+Shift+F7" text Settings records and `[hyprland.keys]` keeps.
 
+use crate::platform::qt_keys::split;
+
 /// A key combination as Hyprland binds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HyprKeys {
@@ -13,15 +15,8 @@ pub struct HyprKeys {
 impl HyprKeys {
     /// The keys `text` names ("Ctrl+Shift+F7"), or None when Hyprland has no name for its key.
     pub fn parse(text: &str) -> Option<HyprKeys> {
-        // "Ctrl++" is Ctrl and the plus key.
-        let (mods, key) = match text.strip_suffix("++") {
-            Some(mods) => (Some(mods), "+"),
-            None => match text.rsplit_once('+') {
-                Some((mods, key)) => (Some(mods), key),
-                None => (None, text),
-            },
-        };
-        let modmask = mods.into_iter().flat_map(|mods| mods.split('+')).try_fold(0, |mask, name| Some(mask | modifier(name)?))?;
+        let (mods, key) = split(text);
+        let modmask = mods.into_iter().try_fold(0, |mask, name| Some(mask | modifier(name)?))?;
         Some(HyprKeys { modmask, key: key_name(key)? })
     }
 
@@ -67,6 +62,9 @@ fn key_name(key: &str) -> Option<String> {
     }
     if let Some(n) = key.strip_prefix(['F', 'f']).and_then(|n| n.parse::<u8>().ok()) {
         return (1..=24).contains(&n).then(|| format!("F{n}"));
+    }
+    if let Some(n) = key.strip_prefix("Num").and_then(|n| n.parse::<u8>().ok()) {
+        return (n <= 9).then(|| format!("KP_{n}"));
     }
     let name = match key.to_ascii_lowercase().as_str() {
         "space" => "space",
@@ -152,6 +150,7 @@ mod tests {
     fn keys_get_their_xkb_names() {
         assert_eq!(keys("Ctrl+Space"), Some((4, "space".into())));
         assert_eq!(keys("Alt+PgUp"), Some((8, "Page_Up".into())));
+        assert_eq!(keys("Num5"), Some((0, "KP_5".into())), "a keypad digit");
         assert_eq!(keys("Esc"), Some((0, "Escape".into())));
         assert_eq!(keys("Ctrl+,"), Some((4, "comma".into())));
         assert_eq!(keys("Ctrl++"), Some((4, "plus".into())), "the key can be the separator");

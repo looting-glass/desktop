@@ -3,8 +3,8 @@
 //! in our own settings window. The same calls System Settings uses; changes show up there too.
 //! Keys are Qt key combinations (`qt_keys`).
 
-use super::qt_keys::key_text;
 use crate::platform::BindHelp;
+use crate::platform::qt_keys::key_text;
 use anyhow::{Context, Result, bail};
 use ashpd::zbus::Connection;
 

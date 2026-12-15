@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import "../../qml"
 
-// A shortcut's keys in Settings → Shortcuts: recorded with a click on KDE, typed on Windows.
+// A shortcut's keys in Settings → Shortcuts: recorded with a click where Looting Glass sets them.
 Item {
     width: 400
     height: 80
@@ -18,7 +18,6 @@ Item {
 
     SignalSpy { id: combinations; target: keys; signalName: "combination" }
     SignalSpy { id: clears; target: keys; signalName: "cleared" }
-    SignalSpy { id: typings; target: keys; signalName: "typed" }
 
     TestCase {
         name: "ShortcutKeys"
@@ -27,10 +26,8 @@ Item {
         function init() {
             keys.mode = "record"
             keys.pending = undefined
-            keys.typedKeys = undefined
             combinations.clear()
             clears.clear()
-            typings.clear()
         }
 
         function keyButton() {
@@ -69,17 +66,6 @@ Item {
             compare(keyButton().text, "F5 •")
             keys.pending = { keys: "Ctrl+D", conflict: "" }
             compare(keyButton().text, "Ctrl+D", "picking the saved keys again is no change")
-        }
-
-        function test_typed_keys_are_handed_over() {
-            keys.mode = "type"
-            const field = findChild(keys, "typedField")
-            mouseClick(field)
-            keyClick(Qt.Key_End)
-            keyClick(Qt.Key_Backspace)
-            keyClick(Qt.Key_F)
-            compare(typings.count, 2)
-            compare(typings.signalArguments[1][0], "Ctrl+f")
         }
     }
 }

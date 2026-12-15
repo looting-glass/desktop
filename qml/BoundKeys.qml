@@ -8,9 +8,7 @@ ShortcutKeys {
     required property ShortcutEdits edits
     mode: edits.mode
     pending: edits.recorded[shortcutId]
-    typedKeys: edits.typed[shortcutId]
     onRecordingChanged: edits.setRecording(recording)
     onCombination: key => edits.check(bound.shortcutId, key)
     onCleared: edits.stage(bound.shortcutId, 0, "", "")
-    onTyped: text => edits.type(bound.shortcutId, text)
 }

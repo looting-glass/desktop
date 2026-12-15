@@ -197,9 +197,12 @@ listening. Set the keys in its `[global_shortcuts]` section instead:
 
 ## Windows (experimental)
 
-Looting Glass registers the shortcuts itself. Type them into *Settings → Shortcuts*, such as
-`Ctrl+D`, `Ctrl+Shift+F7` or `Alt+W`, and leave a field empty to unassign it. They're stored in
-the [`[shortcuts]` section](configuration.md#shortcuts-windows) of `config.toml`.
+Looting Glass registers the shortcuts itself. Change them in *Settings → Shortcuts* as on KDE:
+click a shortcut, press the keys you want (Esc cancels, Backspace clears) and Save. A key another
+Looting Glass shortcut already has is shown with that shortcut's name, and Save moves it over.
+Windows doesn't say which keys other apps have taken, so if a shortcut does nothing, give it keys
+nothing else uses. They're stored in the [`[shortcuts]` section](configuration.md#shortcuts-windows)
+of `config.toml`.
 
 ## Other desktops
 
