@@ -96,8 +96,8 @@ manual check, and reports:
 - the time from opening Settings, and the manual check, to its first frame. Both are created the
   first time they're opened, so these are the first open's times.
 
-`--repeat 200` price checks the item 200 more times per run, sampling private memory after each,
-and fits a straight line through the samples (leaving out the first few checks, which still
+`--repeat 200` price checks the item 200 more times per run, opening the first listing's item
+pane in each, sampling private memory after each, and fits a straight line through the samples (leaving out the first few checks, which still
 fill caches): the growth per check and how well the line fits (R², 1 is a perfect line). A steady
 climb with a good fit is memory that grows with use; a slope near zero, or a poor fit, is noise.
 A second line fits the later half of the checks alone: a leak climbs there as fast as before,

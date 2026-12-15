@@ -200,9 +200,9 @@ Item {
 
         // The pane's JSON for the first listing, as `ItemPane` gives it.
         readonly property string itemPane: JSON.stringify({
-            listing: "Listing 1 of 1 · 1 chaos · 2h ago", name: "Havoc Stride", type_line: "Slink Boots", rarity: "Rare",
-            item_level: 75, influences: [], properties: [], requirements: "", sockets: { kind: "none" }, sockets_summary: "",
-            corrupted: false, mirrored: false, unidentified: false,
+            listing: "Listing 1 of 1 · 1 chaos · 2h ago", name: "Havoc Stride", base: "Slink Boots", name_colour: "caution",
+            rarity_line: "Rare · Item level 75", icon: "", tiles: [], lines: [], requirements: "", sockets: { kind: "none" },
+            sockets_summary: "", marks: [],
         })
 
         // Open the pane and wait until it has slid all the way out.
@@ -306,13 +306,34 @@ Item {
             verify(!editor.expanded, "folded before, so folded after")
         }
 
-        function test_esc_is_the_panes_while_it_shows() {
+        function test_esc_closes_the_pane_before_the_overlay() {
             showResult()
-            compare(overlay.hideKeys, ["Escape", "Space"])
+            Backend.listingCloses = 0
+            Backend.openListing = 0
             Backend.itemPane = itemPane
+            keyClick(Qt.Key_Escape)
+            compare(Backend.listingCloses, 1)
+            verify(Backend.overlayVisible, "the overlay stays")
+            Backend.itemPane = ""
+            keyClick(Qt.Key_Escape)
+            verify(!Backend.overlayVisible, "with the pane closed, Esc hides the overlay")
+        }
+
+        function test_space_hides_the_overlay_only_unpinned() {
             compare(overlay.hideKeys, ["Space"])
             Backend.pinned = true
-            compare(overlay.hideKeys, [], "pinned: only the pane's Esc and ✕")
+            compare(overlay.hideKeys, [], "pinned: only Esc and ✕")
+        }
+
+        function test_closing_the_pane_hands_the_focus_back_to_its_listing() {
+            Listings.append({ price: "1 chaos", ilvl: 75, age: "2h", seller: "a", stale: false, corrupted: false })
+            showResult()
+            Backend.openListing = 0
+            openPane()
+            const hide = findChild(overlay.contentItem, "hideButton")
+            hide.forceActiveFocus()
+            mouseClick(hide)
+            verify(findChild(overlay.contentItem, "listingRow").activeFocus, "the row it came from")
         }
     }
 }

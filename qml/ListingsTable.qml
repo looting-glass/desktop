@@ -53,7 +53,13 @@ ColumnLayout {
         // Over the rows' chevrons.
         Item { Layout.preferredWidth: table.chevronSize }
     }
+    // Give row `row` the keyboard focus, if there is one.
+    function focusRow(row) {
+        rows.itemAt(row)?.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
     Repeater {
+        id: rows
         model: table.listings
         delegate: AbstractButton {
             id: listingRow

@@ -2,7 +2,7 @@
 //! where `cargo test` reaches it: its header and properties, which the pane reads as JSON, and its
 //! mod lines, the rows of the `PaneMods` model (`pane_mods_model.rs`).
 
-use crate::item::{ModKind, ranges_text};
+use crate::item::{ModKind, Rarity, ranges_text};
 use crate::trade::{AffixRank, ListedItem, Listing, Property, Sockets};
 use serde::Serialize;
 
@@ -11,52 +11,93 @@ use serde::Serialize;
 pub struct ItemPane<'a> {
     /// Which listing it is: "Listing 3 of 10 · 1 exalted · 9h ago".
     listing: String,
+    /// The line in the rarity's colour: the item's own name, or its type line where it has none
+    /// (a magic item's whole name).
     name: &'a str,
-    type_line: &'a str,
-    /// As the game names it ("Rare").
-    rarity: &'static str,
+    /// The base under the name ("Wyrmscale Boots"); empty where the name line is the type line.
+    base: &'a str,
+    name_colour: NameColour,
+    /// "Rare · Item level 54".
+    rarity_line: String,
     /// The item's art, for the pane's picture; empty for none.
     icon: &'a str,
-    item_level: Option<u64>,
-    properties: &'a [Property],
+    /// The properties with a value, which the pane shows as tiles: "Armour" at "119".
+    tiles: Vec<&'a Property>,
+    /// The properties without one, which read as lines: "Boots", "Grants Herald of Ice skill".
+    lines: Vec<&'a str>,
     requirements: &'a str,
     sockets: &'a Sockets,
     /// What the sockets come to: "4 sockets · 4-link", "1 of 2 filled"; empty for none.
     sockets_summary: String,
-    influences: &'a [String],
-    corrupted: bool,
-    mirrored: bool,
-    unidentified: bool,
+    /// What sets the item apart, its states then its influences: "Corrupted", "Shaper".
+    marks: Vec<Mark<'a>>,
+}
+
+/// Which of the theme's colours the item's name takes, as near the game's colour for its rarity
+/// as a theme has one: the game's yellow and orange for rare and unique items, its blue for magic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum NameColour {
+    Caution,
+    Accent,
+    Text,
+}
+
+impl From<Rarity> for NameColour {
+    fn from(rarity: Rarity) -> NameColour {
+        match rarity {
+            Rarity::Rare | Rarity::Unique => NameColour::Caution,
+            Rarity::Magic => NameColour::Accent,
+            _ => NameColour::Text,
+        }
+    }
+}
+
+/// One of the item's marks, a chip under its name.
+#[derive(Debug, PartialEq, Serialize)]
+struct Mark<'a> {
+    text: &'a str,
+    /// In the danger colour: corruption can't be undone.
+    warn: bool,
 }
 
 impl<'a> ItemPane<'a> {
     /// The pane of `listing`, which is row `row` of `count` listings.
     pub fn new(listing: &'a Listing, row: usize, count: usize) -> ItemPane<'a> {
         let item = &listing.item;
-        let mut which = vec![format!("Listing {} of {count}", row + 1)];
-        if !listing.price.is_empty() {
-            which.push(listing.price.clone());
-        }
-        if !listing.age.is_empty() {
-            which.push(format!("{} ago", listing.age));
-        }
+        let which = format!("Listing {} of {count}", row + 1);
+        let age = if listing.age.is_empty() { String::new() } else { format!("{} ago", listing.age) };
+        let (name, base) = if item.name.is_empty() { (&item.type_line, "") } else { (&item.name, item.type_line.as_str()) };
+        let level = item.item_level.map(|level| format!("Item level {level}")).unwrap_or_default();
+        let states = [
+            (item.corrupted, Mark { text: "Corrupted", warn: true }),
+            (item.mirrored, Mark { text: "Mirrored", warn: false }),
+            (!item.identified, Mark { text: "Unidentified", warn: false }),
+        ];
+        let marks = states
+            .into_iter()
+            .filter_map(|(on, mark)| on.then_some(mark))
+            .chain(item.influences.iter().map(|influence| Mark { text: influence, warn: false }));
         ItemPane {
-            listing: which.join(" · "),
-            name: &item.name,
-            type_line: &item.type_line,
-            rarity: item.rarity.name(),
+            listing: joined(&[&which, &listing.price, &age]),
+            name,
+            base,
+            name_colour: item.rarity.into(),
+            rarity_line: joined(&[item.rarity.name(), &level]),
             icon: &item.icon,
-            item_level: item.item_level,
-            properties: &item.properties,
+            tiles: item.properties.iter().filter(|p| !p.value.is_empty()).collect(),
+            lines: item.properties.iter().filter(|p| p.value.is_empty()).map(|p| p.name.as_str()).collect(),
             requirements: &item.requirements,
             sockets: &item.sockets,
             sockets_summary: item.sockets.summary(),
-            influences: &item.influences,
-            corrupted: item.corrupted,
-            mirrored: item.mirrored,
-            unidentified: !item.identified,
+            marks: marks.collect(),
         }
     }
+}
+
+/// The parts that aren't empty, between dots: "Listing 3 of 10 · 9h ago".
+fn joined(parts: &[&str]) -> String {
+    parts.iter().copied().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 /// One mod line of the pane, under its kind's heading.
@@ -95,18 +136,20 @@ pub fn mod_lines(item: &ListedItem) -> Vec<PaneMod> {
 mod tests {
     use super::*;
     use crate::config::Game;
-    use crate::trade::parse_listed_item;
+    use crate::mock::fetched_items;
+    use serde_json::json;
+
+    /// The recorded item named `name` from a search in `game`.
+    fn recorded(game: Game, name: &str) -> ListedItem {
+        ListedItem::from_fetch(fetched_items(game).iter().find(|item| item["name"] == name).unwrap(), game)
+    }
+
+    fn for_sale(item: ListedItem) -> Listing {
+        Listing { price: "1 divine".into(), seller: "Seller".into(), age: "9h".into(), item, stale: false, asking: None }
+    }
 
     fn kaoms_heart() -> Listing {
-        let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe1-unique.json")).unwrap();
-        Listing {
-            price: "1 divine".into(),
-            seller: "Seller".into(),
-            age: "9h".into(),
-            item: parse_listed_item(&items[0], Game::Poe1),
-            stale: false,
-            asking: None,
-        }
+        for_sale(recorded(Game::Poe1, "Kaom's Heart"))
     }
 
     fn json(pane: &ItemPane) -> serde_json::Value {
@@ -128,29 +171,69 @@ mod tests {
         let listing = kaoms_heart();
         let pane = json(&ItemPane::new(&listing, 0, 1));
         assert_eq!(
-            (&pane["name"], &pane["type_line"], &pane["rarity"]),
-            (&"Kaom's Heart".into(), &"Glorious Plate".into(), &"Unique".into())
+            (&pane["name"], &pane["base"], &pane["name_colour"], &pane["rarity_line"]),
+            (&"Kaom's Heart".into(), &"Glorious Plate".into(), &"caution".into(), &"Unique · Item level 80".into())
         );
-        assert_eq!(pane["properties"][0], serde_json::json!({ "name": "Armour", "value": "862", "augmented": false }));
+        assert_eq!(pane["tiles"][0], json!({ "name": "Armour", "value": "862", "augmented": false }));
         assert_eq!(pane["requirements"], "Level 68, 191 Str");
-        assert_eq!((&pane["sockets"], &pane["sockets_summary"]), (&serde_json::json!({ "kind": "none" }), &"".into()));
-        assert_eq!((&pane["corrupted"], &pane["mirrored"], &pane["unidentified"]), (&false.into(), &false.into(), &false.into()));
+        assert_eq!((&pane["sockets"], &pane["sockets_summary"]), (&json!({ "kind": "none" }), &"".into()));
+        assert_eq!(pane["marks"], json!([]));
+    }
+
+    #[test]
+    fn properties_without_a_value_read_as_lines_apart_from_the_tiles() {
+        let listing = for_sale(recorded(Game::Poe2, "Foe Trail"));
+        let pane = json(&ItemPane::new(&listing, 0, 1));
+        assert_eq!(pane["lines"], json!(["Boots"]), "the item class has no value");
+        let tiles: Vec<&serde_json::Value> = pane["tiles"].as_array().unwrap().iter().map(|tile| &tile["name"]).collect();
+        assert_eq!(tiles, ["Evasion Rating", "Energy Shield"]);
+    }
+
+    #[test]
+    fn an_item_without_a_name_of_its_own_shows_its_type_line_in_the_rarity_colour() {
+        let ring = ListedItem { type_line: "Sapphire Ring of the Seal".into(), rarity: Rarity::Magic, ..ListedItem::default() };
+        let listing = for_sale(ring);
+        let pane = json(&ItemPane::new(&listing, 0, 1));
+        assert_eq!(
+            (&pane["name"], &pane["base"], &pane["name_colour"], &pane["rarity_line"]),
+            (&"Sapphire Ring of the Seal".into(), &"".into(), &"accent".into(), &"Magic".into()),
+            "no item level in the reply"
+        );
+        let gem = ListedItem { type_line: "Fireball".into(), rarity: Rarity::Gem, ..ListedItem::default() };
+        assert_eq!(json(&ItemPane::new(&for_sale(gem), 0, 1))["name_colour"], "text");
+    }
+
+    #[test]
+    fn the_marks_are_the_states_then_the_influences_with_corruption_a_warning() {
+        let item = ListedItem {
+            corrupted: true,
+            mirrored: true,
+            identified: false,
+            influences: vec!["Hunter".into(), "Shaper".into()],
+            ..ListedItem::default()
+        };
+        let listing = for_sale(item);
+        assert_eq!(
+            json(&ItemPane::new(&listing, 0, 1))["marks"],
+            json!([
+                { "text": "Corrupted", "warn": true }, { "text": "Mirrored", "warn": false },
+                { "text": "Unidentified", "warn": false }, { "text": "Hunter", "warn": false }, { "text": "Shaper", "warn": false },
+            ])
+        );
     }
 
     #[test]
     fn the_pane_reads_each_games_sockets_as_its_own() {
-        let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe2-rare-boots.json")).unwrap();
-        let listing = Listing { item: parse_listed_item(&items[0], Game::Poe2), ..kaoms_heart() };
+        let listing = for_sale(recorded(Game::Poe2, "Foe Trail"));
         let pane = json(&ItemPane::new(&listing, 0, 1));
         assert_eq!((&pane["sockets"]["kind"], &pane["sockets"]["slots"][0]["name"]), (&"augment".into(), &"Lesser Desert Rune".into()));
         assert_eq!(pane["sockets_summary"], "1 of 1 filled");
-        let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe1-rare-boots.json")).unwrap();
-        let listing = Listing { item: parse_listed_item(&items[0], Game::Poe1), ..kaoms_heart() };
+        let listing = for_sale(recorded(Game::Poe1, "Maelström Road"));
         let pane = json(&ItemPane::new(&listing, 0, 1));
-        let white = |row, column, link| serde_json::json!({ "colour": "W", "row": row, "column": column, "link": link });
+        let white = |row, column, link| json!({ "colour": { "name": "White socket", "fill": "#e6e6e6" }, "row": row, "column": column, "link": link });
         assert_eq!(
             pane["sockets"],
-            serde_json::json!({ "kind": "linked", "columns": 2, "sockets": [
+            json!({ "kind": "linked", "columns": 2, "sockets": [
                 white(0, 0, serde_json::Value::Null), white(0, 1, "left".into()), white(1, 1, "up".into()), white(1, 0, "right".into()),
             ] }),
             "four linked sockets on a 2-wide pair of boots, zigzagging as the game draws them"
@@ -160,8 +243,7 @@ mod tests {
 
     #[test]
     fn each_kind_of_mod_opens_its_own_group() {
-        let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe2-rare-boots.json")).unwrap();
-        let lines = mod_lines(&parse_listed_item(&items[0], Game::Poe2));
+        let lines = mod_lines(&recorded(Game::Poe2, "Foe Trail"));
         let openers: Vec<(ModKind, &str)> = lines.iter().filter(|l| l.first_of_kind).map(|l| (l.kind, l.text.as_str())).collect();
         assert_eq!(
             openers,
@@ -177,8 +259,7 @@ mod tests {
 
     #[test]
     fn affixes_carry_their_rank_and_what_it_rolls() {
-        let items: Vec<serde_json::Value> = serde_json::from_str(include_str!("../dev/fetch/poe2-rare-boots.json")).unwrap();
-        let lines = mod_lines(&parse_listed_item(&items[0], Game::Poe2));
+        let lines = mod_lines(&recorded(Game::Poe2, "Foe Trail"));
         let tags: Vec<(&str, &str)> = lines.iter().map(|l| (l.rank.as_str(), l.range.as_str())).collect();
         assert_eq!(&tags[..3], [("", ""); 3], "rune mods have no rank");
         assert_eq!(tags[3], ("P5", "15"), "15% movement speed only rolls 15");
@@ -189,10 +270,10 @@ mod tests {
 
     #[test]
     fn a_rank_1_affix_is_the_top_rank() {
-        let item: serde_json::Value = serde_json::json!({ "explicitMods": [
+        let item = json!({ "explicitMods": [
             { "description": "+30% to Fire Resistance", "mods": [{ "tier": "S1", "magnitudes": [{ "min": "29", "max": "32" }] }] },
         ] });
-        let line = &mod_lines(&parse_listed_item(&item, Game::Poe1))[0];
+        let line = &mod_lines(&ListedItem::from_fetch(&item, Game::Poe1))[0];
         assert_eq!((line.rank.as_str(), line.top_rank, line.range.as_str()), ("S1", true, "29–32"));
     }
 

@@ -79,8 +79,7 @@ pub struct ListedMod {
     pub ranges: Vec<(f64, f64)>,
 }
 
-/// Whether an affix is a prefix or a suffix: a rare item has room for three of each and a magic one
-/// for one, which decides what can still be crafted on it.
+/// Whether an affix is a prefix or a suffix, the letter its rank starts with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Affix {
     Prefix,
@@ -125,22 +124,24 @@ impl AffixRank {
     }
 }
 
-/// The listed item of a fetch result's `item`, from a search in `game`.
-pub fn parse(item: &Value, game: Game) -> ListedItem {
-    ListedItem {
-        name: text(&item["name"]),
-        type_line: text(&item["typeLine"]),
-        rarity: Rarity::from_name(item["rarity"].as_str().unwrap_or_default()),
-        icon: item["icon"].as_str().unwrap_or_default().to_owned(),
-        item_level: item["ilvl"].as_u64(),
-        properties: array(&item["properties"]).filter_map(property).collect(),
-        requirements: array(&item["requirements"]).filter_map(requirement).collect::<Vec<_>>().join(", "),
-        sockets: Sockets::parse(item, game),
-        mod_groups: mod_groups(item),
-        corrupted: item["corrupted"].as_bool().unwrap_or(false),
-        mirrored: item["duplicated"].as_bool().unwrap_or(false),
-        identified: item["identified"].as_bool().unwrap_or(true),
-        influences: influences(&item["influences"]),
+impl ListedItem {
+    /// The listed item of a fetch result's `item`, from a search in `game`.
+    pub fn from_fetch(item: &Value, game: Game) -> ListedItem {
+        ListedItem {
+            name: text(&item["name"]),
+            type_line: text(&item["typeLine"]),
+            rarity: Rarity::from_name(item["rarity"].as_str().unwrap_or_default()),
+            icon: item["icon"].as_str().unwrap_or_default().to_owned(),
+            item_level: item["ilvl"].as_u64(),
+            properties: array(&item["properties"]).filter_map(property).collect(),
+            requirements: array(&item["requirements"]).filter_map(requirement).collect::<Vec<_>>().join(", "),
+            sockets: Sockets::parse(item, game),
+            mod_groups: mod_groups(item),
+            corrupted: item["corrupted"].as_bool().unwrap_or(false),
+            mirrored: item["duplicated"].as_bool().unwrap_or(false),
+            identified: item["identified"].as_bool().unwrap_or(true),
+            influences: influences(&item["influences"]),
+        }
     }
 }
 
@@ -252,17 +253,17 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn recorded(file: &str, game: Game) -> Vec<ListedItem> {
-        let items: Vec<Value> = serde_json::from_str(file).unwrap();
-        items.iter().map(|item| parse(item, game)).collect()
+    /// The items the mock lists for `game`, recorded from real searches.
+    fn recorded(game: Game) -> Vec<ListedItem> {
+        crate::mock::fetched_items(game).iter().map(|item| ListedItem::from_fetch(item, game)).collect()
     }
 
     fn poe1_boots() -> Vec<ListedItem> {
-        recorded(include_str!("../../dev/fetch/poe1-rare-boots.json"), Game::Poe1)
+        recorded(Game::Poe1)
     }
 
     fn poe2_boots() -> Vec<ListedItem> {
-        recorded(include_str!("../../dev/fetch/poe2-rare-boots.json"), Game::Poe2)
+        recorded(Game::Poe2)
     }
 
     fn texts(group: &ModGroup) -> Vec<&str> {
@@ -345,8 +346,8 @@ mod tests {
 
     #[test]
     fn a_unique_keeps_its_mods_without_ranks_or_ranges() {
-        let kaom = &recorded(include_str!("../../dev/fetch/poe1-unique.json"), Game::Poe1)[0];
-        assert_eq!((kaom.name.as_str(), kaom.rarity), ("Kaom's Heart", Rarity::Unique));
+        let kaom = &recorded(Game::Poe1).into_iter().find(|item| item.name == "Kaom's Heart").unwrap();
+        assert_eq!(kaom.rarity, Rarity::Unique);
         assert_eq!(texts(&kaom.mod_groups[0]), ["Has no Sockets", "34% increased Fire Damage", "+500 to maximum Life"]);
         assert!(kaom.mod_groups[0].mods.iter().all(|m| m.rank.is_none() && m.ranges.is_empty()), "1000–1000 isn't its roll");
         assert_eq!(kaom.sockets, Sockets::None);
@@ -356,7 +357,7 @@ mod tests {
     fn the_documented_item_fields_are_read() {
         // GGG's Item format: mods as plain text, `duplicated` for mirrored, influences by name, and
         // displayMode 3, a name with the values put in for {0}, {1}.
-        let item = parse(
+        let item = ListedItem::from_fetch(
             &json!({
             "rarity": "Magic", "typeLine": "Sapphire Ring of the Seal", "ilvl": 80,
             "implicitMods": ["+25% to Cold Resistance"],
@@ -376,8 +377,11 @@ mod tests {
 
     #[test]
     fn missing_or_odd_fields_leave_their_part_out() {
-        assert_eq!(parse(&json!({}), Game::Poe1), ListedItem { rarity: Rarity::Other, identified: true, ..ListedItem::default() });
-        let odd = parse(
+        assert_eq!(
+            ListedItem::from_fetch(&json!({}), Game::Poe1),
+            ListedItem { rarity: Rarity::Other, identified: true, ..ListedItem::default() }
+        );
+        let odd = ListedItem::from_fetch(
             &json!({
             "name": 7, "properties": "none", "sockets": [{ "group": "a" }],
             "explicitMods": [{ "description": "" }, 3, { "description": "+1 to Level", "domain": "veiled" }],
@@ -387,7 +391,7 @@ mod tests {
         assert_eq!(odd.name, "");
         assert!(odd.properties.is_empty());
         assert_eq!(odd.sockets, Sockets::None, "a socket without a colour");
-        let reversed = parse(
+        let reversed = ListedItem::from_fetch(
             &json!({ "explicitMods": [{ "description": "10% reduced Duration", "mods": [{ "tier": "S1", "magnitudes": [{ "min": "15", "max": "5" }] }] }] }),
             Game::Poe1,
         );

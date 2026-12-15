@@ -37,10 +37,6 @@ QtObject {
     readonly property color danger: look.danger
     readonly property color caution: look.caution
     readonly property color positive: look.positive
-    // PoE 1's socket colours by their letter, and its links': the game's own, which say what gems
-    // fit, so like an item's art they stay the same in every theme.
-    readonly property var socketColours: ({ R: "#c0392b", G: "#5a9e32", B: "#3f6fd1", W: "#e6e6e6", A: "#2b2b38", DV: "#8a6a3b" })
-    readonly property color linkColour: "#c8a060"
 
     onLookChanged: apply()
     Component.onCompleted: apply()

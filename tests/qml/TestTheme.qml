@@ -11,8 +11,6 @@ QtObject {
     property color danger: "red"
     property color caution: "orange"
     property color positive: "green"
-    property var socketColours: ({ R: "red", G: "green", B: "blue", W: "white", A: "black", DV: "brown" })
-    property color linkColour: "gold"
 
     function iconSource(path) {
         return desktopIcons ? Qt.resolvedUrl("../../" + path) : "image://bundled/" + path

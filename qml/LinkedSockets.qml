@@ -6,26 +6,22 @@ import "colors.js" as Colors
 import "textScale.js" as TextScale
 
 // A PoE 1 item's sockets in the item pane (`Sockets::Linked` in src/trade/listed_item/sockets.rs),
-// as the game draws them on the item: in their colours, each at the row and column Rust placed it
-// in, linked by bars, so a 6-link reads at a glance.
+// as the game draws them on the item: in the game's colours, which say what gems fit, each at the
+// row and column Rust placed it in, linked by bars, so a 6-link reads at a glance.
 Rectangle {
     id: plate
-    // The window's AppTheme, for the socket colours.
-    required property var appTheme
     // How many sockets fit across: the item's width in inventory cells, 1 or 2.
     required property int columns
-    // Each socket's colour letter, row, column and link to the socket before it ("left", "right",
-    // "up", or null where they aren't linked).
+    // Each socket's colour (its name and the game's fill), row, column and link to the socket
+    // before it ("left", "right", "up", or null where they aren't linked).
     required property var sockets
 
     readonly property int socketSize: TextScale.pixels(24)
     // Between the centres of two neighbouring sockets.
     readonly property int step: socketSize + TextScale.pixels(12)
     readonly property int rows: sockets.reduce((most, socket) => Math.max(most, socket.row + 1), 0)
-    // What each colour letter is, for the tooltip and screen readers.
-    readonly property var names: ({
-        R: "Red socket", G: "Green socket", B: "Blue socket", W: "White socket", A: "Abyss socket", DV: "Delve socket",
-    })
+    // The sockets' rims and the links between them.
+    readonly property color linkColor: Colors.fade(palette.windowText, 0.55)
 
     implicitWidth: columns * step + 8
     implicitHeight: rows * step + 8
@@ -56,7 +52,7 @@ Rectangle {
                 radius: 2
                 x: cell.modelData.link === "left" ? -plate.step / 2 : across ? plate.step / 2 : (plate.step - width) / 2
                 y: across ? (plate.step - height) / 2 : -plate.step / 2
-                color: plate.appTheme.linkColour
+                color: plate.linkColor
             }
         }
     }
@@ -64,18 +60,16 @@ Rectangle {
         model: plate.sockets
         delegate: Cell {
             id: socket
-            readonly property color fill: plate.appTheme.socketColours[modelData.colour] ?? plate.palette.mid
-            readonly property string name: plate.names[modelData.colour] ?? modelData.colour + " socket"
+            readonly property color fill: modelData.colour.fill
+            readonly property string name: modelData.colour.name
             Rectangle {
-                // The letter, for tests and anyone who reads the colour by name.
-                readonly property string colour: socket.modelData.colour
                 objectName: "socket"
                 anchors.centerIn: parent
                 width: plate.socketSize
                 height: plate.socketSize
                 radius: width / 2
                 color: socket.fill
-                border.color: Colors.fade(plate.palette.windowText, 0.55)
+                border.color: plate.linkColor
                 border.width: 2
                 // A darker centre, as the game's empty sockets have.
                 Rectangle {

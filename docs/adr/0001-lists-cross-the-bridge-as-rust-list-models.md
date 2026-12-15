@@ -13,4 +13,6 @@ bindings follow the data. Settled in #179.
 
 What a row shows and what an edit does stay plain Rust functions with unit tests; a model type only
 adapts them to Qt roles and row notifications. Single values (config, the theme preview, the map
-check) can stay JSON: they have no rows to keep.
+check) can stay JSON: they have no rows to keep. Neither have the short lists inside such a value
+that QML only shows and that are replaced with it, like the item pane header's properties and
+sockets; the pane's mod lines, as many as the item has mods, are a model.

@@ -7,10 +7,11 @@ import "colors.js" as Colors
 import "textScale.js" as TextScale
 
 // The item pane: one listing's item beside the overlay's listings. Which listing it is, then the
-// item's art beside its name, base, rarity, requirements and states on a band in its rarity's
+// item's art beside its name, base, rarity, requirements and marks on a band in its rarity's
 // colour, then its properties as tiles, its sockets, then its mods under a heading per kind
-// (rune, implicit, explicit, crafted, …), each affix with its rank ("P6": a prefix of rank 6) and
-// what that rank rolls. Hide and Esc close it with hideClicked; the overlay decides what that does.
+// (implicit, rune, explicit, crafted, …), each affix with its rank ("P6": a prefix of rank 6) and
+// what that rank rolls. Hide asks to close it with hideClicked; the overlay decides what that
+// does, and closes it on Esc too.
 ScrollView {
     id: pane
     // The window's AppTheme, for the faded, signal and selection colours.
@@ -23,19 +24,11 @@ ScrollView {
     required property var mods
     signal hideClicked()
 
-    // The name's colour, as near the game's rarity colour as the theme has one: rare and unique
-    // items in the caution colour (the game's yellow and orange), magic ones in the accent.
-    readonly property color rarityColor: {
-        switch (item?.rarity) {
-        case "Rare":
-        case "Unique": return appTheme.caution
-        case "Magic": return palette.highlight
-        default: return palette.windowText
-        }
-    }
-    // Properties with a value get a tile; the rest ("Grants Herald of Ice skill") read as lines.
-    readonly property var properties: item?.properties ?? []
-    readonly property var tiles: properties.filter(p => p.value !== "")
+    // The theme colour the item's name takes for its rarity (`NameColour` in src/item_pane.rs).
+    readonly property color nameColor: ({ caution: appTheme.caution, accent: palette.highlight })[item?.name_colour]
+                                       ?? palette.windowText
+    readonly property var tiles: item?.tiles ?? []
+    readonly property var lines: item?.lines ?? []
     // The sockets, as `Sockets` (src/trade/listed_item/sockets.rs) writes them: their kind,
     // "linked" (PoE 1), "augment" (PoE 2) or "none", and what that kind has.
     readonly property var sockets: item?.sockets ?? ({ kind: "none" })
@@ -43,9 +36,6 @@ ScrollView {
     visible: item !== null
     contentWidth: availableWidth
     clip: true
-
-    // Esc closes the pane before the overlay: the overlay's own Esc is off while the pane shows.
-    Shortcut { enabled: pane.visible; sequence: "Escape"; onActivated: pane.hideClicked() }
 
     // A line that wraps rather than widening the pane.
     component Line: Label {
@@ -150,10 +140,10 @@ ScrollView {
             radius: 8
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Colors.fade(pane.rarityColor, 0.16) }
-                GradientStop { position: 1; color: Colors.fade(pane.rarityColor, 0.02) }
+                GradientStop { position: 0; color: Colors.fade(pane.nameColor, 0.16) }
+                GradientStop { position: 1; color: Colors.fade(pane.nameColor, 0.02) }
             }
-            border.color: Colors.fade(pane.rarityColor, 0.3)
+            border.color: Colors.fade(pane.nameColor, 0.3)
 
             RowLayout {
                 id: hero
@@ -172,20 +162,19 @@ ScrollView {
                     spacing: 3
                     Layout.fillWidth: true
                     Line {
-                        visible: text !== ""
                         text: pane.item?.name ?? ""
                         font.pointSize: TextScale.points(14)
                         font.bold: true
-                        color: pane.rarityColor
+                        color: pane.nameColor
                     }
                     Line {
-                        text: pane.item?.type_line ?? ""
+                        objectName: "baseLine"
+                        visible: text !== ""
+                        text: pane.item?.base ?? ""
                         font.bold: true
-                        color: pane.item?.name === "" ? pane.rarityColor : pane.palette.windowText
                     }
                     Line {
-                        text: [pane.item?.rarity, pane.item?.item_level != null ? "Item level " + pane.item.item_level : ""]
-                              .filter(part => part).join(" · ")
+                        text: pane.item?.rarity_line ?? ""
                         color: pane.appTheme.secondaryText
                     }
                     Line {
@@ -195,11 +184,7 @@ ScrollView {
                     }
                     // What sets the item apart: its states, then its influences.
                     Flow {
-                        readonly property var marks: [
-                            pane.item?.corrupted ? "Corrupted" : "",
-                            pane.item?.mirrored ? "Mirrored" : "",
-                            pane.item?.unidentified ? "Unidentified" : "",
-                        ].filter(mark => mark).concat(pane.item?.influences ?? [])
+                        readonly property var marks: pane.item?.marks ?? []
                         visible: marks.length > 0
                         spacing: 6
                         Layout.fillWidth: true
@@ -207,10 +192,10 @@ ScrollView {
                         Repeater {
                             model: parent.marks
                             delegate: Chip {
-                                required property string modelData
+                                required property var modelData
                                 appTheme: pane.appTheme
-                                warn: modelData === "Corrupted"
-                                text: modelData
+                                warn: modelData.warn
+                                text: modelData.text
                             }
                         }
                     }
@@ -219,14 +204,14 @@ ScrollView {
         }
 
         Heading {
-            visible: pane.properties.length > 0
+            visible: pane.tiles.length + pane.lines.length > 0
             title: "Properties"
         }
         Repeater {
-            model: pane.properties.filter(p => p.value === "")
+            model: pane.lines
             delegate: Line {
-                required property var modelData
-                text: modelData.name
+                required property string modelData
+                text: modelData
             }
         }
         GridLayout {
@@ -254,7 +239,6 @@ ScrollView {
         }
         LinkedSockets {
             visible: pane.sockets.kind === "linked"
-            appTheme: pane.appTheme
             columns: pane.sockets.columns ?? 0
             sockets: pane.sockets.sockets ?? []
         }

@@ -4,14 +4,14 @@ import "../../qml"
 import "children.js" as Children
 
 // The item pane on its own, on a model with the Rust PaneMods model's roles: it shows the listed
-// item as the tooltip lays it out, and Hide and Esc ask to close it.
+// item as the tooltip lays it out, and Hide asks to close it.
 Item {
     width: 380
     height: 600
 
     TestTheme { id: theme }
 
-    ListModel { id: mods }
+    ListModel { id: paneMods }
 
     ItemPane {
         id: pane
@@ -19,7 +19,7 @@ Item {
         height: parent.height
         appTheme: theme
         item: null
-        mods: mods
+        mods: paneMods
     }
 
     SignalSpy { id: hidden; target: pane; signalName: "hideClicked" }
@@ -30,18 +30,19 @@ Item {
 
         // An `ItemPane` (src/item_pane.rs) as the overlay parses it.
         readonly property var boots: ({
-            listing: "Listing 3 of 10 · 1 exalted · 9h ago", name: "Foe Trail", type_line: "Hunting Shoes",
-            rarity: "Rare", item_level: 79, influences: [], icon: "",
-            properties: [{ name: "Evasion Rating", value: "119", augmented: true }, { name: "Energy Shield", value: "38", augmented: false }],
+            listing: "Listing 3 of 10 · 1 exalted · 9h ago", name: "Foe Trail", base: "Hunting Shoes",
+            name_colour: "caution", rarity_line: "Rare · Item level 79", icon: "",
+            tiles: [{ name: "Evasion Rating", value: "119", augmented: true }, { name: "Energy Shield", value: "38", augmented: false }],
+            lines: ["Boots"],
             requirements: "Level 33, 26 Dex, 26 Int",
             sockets: { kind: "augment", slots: [{ name: "Lesser Desert Rune", icon: "" }, { name: "", icon: "" }] },
             sockets_summary: "1 of 2 filled",
-            corrupted: true, mirrored: false, unidentified: false,
+            marks: [{ text: "Corrupted", warn: true }, { text: "Hunter", warn: false }],
         })
 
         function init() {
             hidden.clear()
-            mods.clear()
+            paneMods.clear()
             pane.item = null
         }
 
@@ -49,7 +50,7 @@ Item {
             for (const line of [{ text: "+10% to Fire Resistance", kind: "rune", firstOfKind: true, rank: "", topRank: false, range: "" },
                                 { text: "+35 to maximum Life", kind: "explicit", firstOfKind: true, rank: "P7", topRank: false, range: "30–39" },
                                 { text: "+13% to Fire Resistance", kind: "explicit", firstOfKind: false, rank: "S1", topRank: true, range: "11–15" }])
-                mods.append(line)
+                paneMods.append(line)
             pane.item = boots
             pane.forceActiveFocus()
         }
@@ -82,12 +83,12 @@ Item {
             for (const text of ["Listing 3 of 10 · 1 exalted · 9h ago", "Foe Trail", "Hunting Shoes", "Rare · Item level 79", "Requires Level 33, 26 Dex, 26 Int",
                                 "Properties", "Evasion Rating", "119", "Energy Shield", "38",
                                 "Sockets", "1 of 2 filled", "Lesser Desert Rune", "Empty", "rune", "explicit", "P7", "30–39", "S1", "11–15", "+10% to Fire Resistance", "+35 to maximum Life",
-                                "+13% to Fire Resistance", "Corrupted", "Esc hides"])
+                                "+13% to Fire Resistance", "Corrupted", "Hunter", "Boots", "Esc hides"])
                 verify(texts.includes(text), text)
             compare(texts.filter(text => text === "explicit").length, 1, "one heading per kind")
             compare(findText(pane.contentItem, "119").color, pane.palette.highlight, "raised by the item's mods")
             compare(findText(pane.contentItem, "38").color, pane.palette.windowText)
-            verify(!texts.includes("Mirrored") && !texts.includes("Unidentified"))
+            compare(findText(pane.contentItem, "Foe Trail").color, theme.caution, "the name in its rarity's colour")
         }
 
         function test_the_sockets_show_as_their_game_has_them() {
@@ -95,7 +96,7 @@ Item {
             verify(Children.named(pane.contentItem, "augment").length > 0, "PoE 2's augment sockets")
             compare(Children.named(pane.contentItem, "socket").length, 0, "no PoE 1 sockets")
             pane.item = Object.assign({}, boots, { sockets_summary: "1 socket",
-                                                   sockets: { kind: "linked", columns: 2, sockets: [{ colour: "R", row: 0, column: 0, link: null }] } })
+                                                   sockets: { kind: "linked", columns: 2, sockets: [{ colour: { name: "Red socket", fill: "#c0392b" }, row: 0, column: 0, link: null }] } })
             compare(Children.named(pane.contentItem, "socket").length, 1, "PoE 1's linked sockets")
             compare(Children.named(pane.contentItem, "augment").length, 0)
             pane.item = Object.assign({}, boots, { sockets_summary: "", sockets: { kind: "none" } })
@@ -130,10 +131,13 @@ Item {
             compare(hidden.count, 1)
         }
 
-        function test_esc_asks_to_close_the_pane() {
+        function test_a_magic_items_whole_name_takes_the_accent_without_a_base_under_it() {
             open()
-            keyClick(Qt.Key_Escape)
-            compare(hidden.count, 1)
+            pane.item = Object.assign({}, boots, { name: "Sapphire Ring of the Seal", base: "", name_colour: "accent" })
+            compare(findText(pane.contentItem, "Sapphire Ring of the Seal").color, pane.palette.highlight)
+            verify(!findChild(pane.contentItem, "baseLine").visible, "the whole name is the base")
+            pane.item = Object.assign({}, boots, { name_colour: "text" })
+            compare(findText(pane.contentItem, "Foe Trail").color, pane.palette.windowText)
         }
     }
 }

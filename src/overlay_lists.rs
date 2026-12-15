@@ -22,7 +22,7 @@ pub struct SentLists {
 pub struct ListsChange {
     pub filter_rows: Option<FilterRowsChange>,
     pub listings: Option<Vec<Listing>>,
-    /// The open listing's mod lines, none with no listing open.
+    /// The open listing's mod lines, or none where they didn't change; empty once the pane closes.
     pub pane_mods: Option<Vec<PaneMod>>,
 }
 
@@ -142,8 +142,10 @@ mod tests {
         let mut sent = SentLists::default();
         let mut view = checked(Current::default().new_item());
         let mut boots = listing("12 chaos");
-        boots.item =
-            crate::trade::parse_listed_item(&serde_json::json!({ "explicitMods": ["+52 to maximum Life"] }), crate::config::Game::Poe1);
+        boots.item = crate::trade::ListedItem::from_fetch(
+            &serde_json::json!({ "explicitMods": ["+52 to maximum Life"] }),
+            crate::config::Game::Poe1,
+        );
         view.found(vec![boots], 1, "https://trade/abc".into());
         assert_eq!(sent.send(&view).pane_mods, None, "no listing open");
         view.click_listing(0);

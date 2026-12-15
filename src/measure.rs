@@ -227,6 +227,13 @@ async fn price_check(item: &str) -> Result<(u128, u128)> {
     Ok((shown, checked.elapsed().as_millis()))
 }
 
+/// Open the first listing's item pane, as a click on it does, and give it time to slide out, so
+/// the repeated checks measure the pane too. An item without listings has nothing to open.
+async fn open_first_listing() {
+    crate::bridge::ui(|b| crate::overlay::change(b, |view| view.click_listing(0)));
+    tokio::time::sleep(BRIEF_SETTLE).await;
+}
+
 /// Hide the overlay and wait until it's hidden.
 async fn hide() -> Result<()> {
     clear_marks();
@@ -275,6 +282,7 @@ pub async fn run(item: String, repeats: usize) {
         let mut samples = Vec::with_capacity(repeats);
         for _ in 0..repeats {
             price_check(&item).await?;
+            open_first_listing().await;
             hide().await?;
             tokio::time::sleep(BRIEF_SETTLE).await;
             samples.push(sample().map(|m| m.private_kb));

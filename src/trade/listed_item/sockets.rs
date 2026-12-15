@@ -7,6 +7,7 @@
 use super::{array, text};
 use crate::config::Game;
 use serde::Serialize;
+use serde::ser::{SerializeStruct, Serializer};
 use serde_json::Value;
 
 /// An item's sockets, as its game has them.
@@ -29,12 +30,81 @@ pub enum Sockets {
 /// One of a PoE 1 item's sockets, where it sits on the item and whether it's linked.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LinkedSocket {
-    /// "R", "G", "B", "W" (white, any gem), "A" (abyss) or "DV" (delve).
-    pub colour: String,
+    pub colour: SocketColour,
     pub row: u32,
     pub column: u32,
     /// Where the socket before it is, where the two are linked; `None` where they aren't.
     pub link: Option<Toward>,
+}
+
+/// A PoE 1 socket's colour, which says what gems fit in it. Written for QML as its name and fill:
+/// `{ "name": "Red socket", "fill": "#c0392b" }`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SocketColour {
+    Red,
+    Green,
+    Blue,
+    /// Takes any gem.
+    White,
+    /// Takes an abyss jewel.
+    Abyss,
+    /// Takes a delve resonator.
+    Delve,
+}
+
+impl SocketColour {
+    const ALL: [SocketColour; 6] =
+        [SocketColour::Red, SocketColour::Green, SocketColour::Blue, SocketColour::White, SocketColour::Abyss, SocketColour::Delve];
+
+    /// The colour of a reply's `sColour`: "R", "G", "B", "W", "A" or "DV".
+    fn from_letter(letter: &str) -> Option<SocketColour> {
+        SocketColour::ALL.into_iter().find(|colour| colour.letter() == letter)
+    }
+
+    fn letter(self) -> &'static str {
+        match self {
+            SocketColour::Red => "R",
+            SocketColour::Green => "G",
+            SocketColour::Blue => "B",
+            SocketColour::White => "W",
+            SocketColour::Abyss => "A",
+            SocketColour::Delve => "DV",
+        }
+    }
+
+    /// "Red socket", for the socket's tooltip and screen readers.
+    pub fn name(self) -> &'static str {
+        match self {
+            SocketColour::Red => "Red socket",
+            SocketColour::Green => "Green socket",
+            SocketColour::Blue => "Blue socket",
+            SocketColour::White => "White socket",
+            SocketColour::Abyss => "Abyss socket",
+            SocketColour::Delve => "Delve socket",
+        }
+    }
+
+    /// The game's own colour for the socket. It says what gems fit, so like the item's art it stays
+    /// the same in every theme.
+    pub fn fill(self) -> &'static str {
+        match self {
+            SocketColour::Red => "#c0392b",
+            SocketColour::Green => "#5a9e32",
+            SocketColour::Blue => "#3f6fd1",
+            SocketColour::White => "#e6e6e6",
+            SocketColour::Abyss => "#2b2b38",
+            SocketColour::Delve => "#8a6a3b",
+        }
+    }
+}
+
+impl Serialize for SocketColour {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut colour = serializer.serialize_struct("SocketColour", 2)?;
+        colour.serialize_field("name", self.name())?;
+        colour.serialize_field("fill", self.fill())?;
+        colour.end()
+    }
 }
 
 /// Which way a socket's link runs to the socket before it.
@@ -68,15 +138,15 @@ impl Sockets {
     /// PoE 1's sockets: each reply's socket names its `group`, and the sockets of one group are
     /// linked. The item's width (`w`) says how they sit on it.
     fn linked(item: &Value) -> Sockets {
-        let mut groups: Vec<Vec<String>> = Vec::new();
+        let mut groups: Vec<Vec<SocketColour>> = Vec::new();
         let mut last_group = None;
         for socket in array(&item["sockets"]) {
-            // A socket without a colour isn't one of PoE 1's; leave it out.
-            let Some(colour) = socket["sColour"].as_str() else { continue };
+            // A socket without one of PoE 1's colours isn't one of its sockets; leave it out.
+            let Some(colour) = socket["sColour"].as_str().and_then(SocketColour::from_letter) else { continue };
             let group = socket["group"].as_u64();
             match groups.last_mut() {
-                Some(linked) if group.is_some() && group == last_group => linked.push(colour.into()),
-                _ => groups.push(vec![colour.into()]),
+                Some(linked) if group.is_some() && group == last_group => linked.push(colour),
+                _ => groups.push(vec![colour]),
             }
             last_group = group;
         }
@@ -136,7 +206,7 @@ impl Sockets {
 /// |
 /// 5 - 6
 /// ```
-fn placed(groups: Vec<Vec<String>>, columns: u32) -> Sockets {
+fn placed(groups: Vec<Vec<SocketColour>>, columns: u32) -> Sockets {
     let mut sockets: Vec<LinkedSocket> = Vec::new();
     for group in groups {
         for (in_group, colour) in group.into_iter().enumerate() {
@@ -155,11 +225,11 @@ fn placed(groups: Vec<Vec<String>>, columns: u32) -> Sockets {
     Sockets::Linked { columns, sockets }
 }
 
-/// Linked sockets on a 2-wide item from their colours, group by group, for tests:
+/// Linked sockets on a 2-wide item from their colours' letters, group by group, for tests:
 /// `linked(&[&["W", "W"], &["W"]])`.
 #[cfg(test)]
 pub(super) fn linked(groups: &[&[&str]]) -> Sockets {
-    placed(groups.iter().map(|g| g.iter().map(|c| c.to_string()).collect()).collect(), 2)
+    placed(groups.iter().map(|g| g.iter().map(|c| SocketColour::from_letter(c).unwrap()).collect()).collect(), 2)
 }
 
 #[cfg(test)]
@@ -178,9 +248,30 @@ mod tests {
 
     #[test]
     fn poe1_sockets_without_a_colour_or_group_are_not_linked_to_anything() {
-        let item = json!({ "sockets": [{ "sColour": "R" }, { "sColour": "G" }, { "group": 0 }] });
-        assert_eq!(Sockets::parse(&item, Game::Poe1), linked(&[&["R"], &["G"]]));
+        let item = json!({ "sockets": [{ "sColour": "R" }, { "sColour": "G" }, { "group": 0 }, { "group": 0, "sColour": "X" }] });
+        assert_eq!(Sockets::parse(&item, Game::Poe1), linked(&[&["R"], &["G"]]), "no colour, or none of PoE 1's");
         assert_eq!(Sockets::parse(&json!({ "sockets": [{ "group": 0 }] }), Game::Poe1), Sockets::None);
+    }
+
+    #[test]
+    fn a_socket_colour_reaches_qml_as_its_name_and_the_games_colour() {
+        let colours: Vec<(&str, &str)> = ["R", "G", "B", "W", "A", "DV"]
+            .into_iter()
+            .map(|letter| SocketColour::from_letter(letter).unwrap())
+            .map(|colour| (colour.name(), colour.fill()))
+            .collect();
+        assert_eq!(
+            colours,
+            [
+                ("Red socket", "#c0392b"),
+                ("Green socket", "#5a9e32"),
+                ("Blue socket", "#3f6fd1"),
+                ("White socket", "#e6e6e6"),
+                ("Abyss socket", "#2b2b38"),
+                ("Delve socket", "#8a6a3b"),
+            ]
+        );
+        assert_eq!(serde_json::to_value(SocketColour::White).unwrap(), json!({ "name": "White socket", "fill": "#e6e6e6" }));
     }
 
     fn spots(sockets: &Sockets) -> Vec<(u32, u32, Option<Toward>)> {

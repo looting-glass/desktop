@@ -173,11 +173,24 @@ ApplicationWindow {
     // the controls always agree (SystemPalette can differ from the Quick Controls palette).
     readonly property var pal: win.palette
     AppTheme { id: theme; target: win.palette }
-    // The keys that hide the overlay. Pinned: only Esc (or ✕) closes, so Space and clicking the
-    // game leave it open. While the item pane shows, Esc is the pane's and closes it first.
-    readonly property var hideKeys: [paneOpen ? "" : "Escape", Backend.pinned ? "" : "Space"].filter(key => key)
+    // The keys that hide the overlay besides Esc. Pinned: only Esc (or ✕) closes, so Space and
+    // clicking the game leave it open.
+    readonly property var hideKeys: Backend.pinned ? [] : ["Space"]
     // Not in a measuring run, where a key typed elsewhere would hide the overlay mid-measure.
     Shortcut { enabled: !devRun.measuring; sequences: win.hideKeys; onActivated: Backend.hideOverlay() }
+    // Esc closes what's on top: the item pane while it shows, else the overlay.
+    Shortcut {
+        enabled: !devRun.measuring
+        sequence: "Escape"
+        onActivated: win.paneOpen ? win.closePane() : Backend.hideOverlay()
+    }
+    // Close the item pane, handing the keyboard focus back to its listing's row, so Tab and Space
+    // carry on from there rather than from the hidden pane.
+    function closePane() {
+        const row = Backend.openListing
+        Backend.closeListing()
+        listingsTable.focusRow(row)
+    }
 
     Rectangle {
         id: card
@@ -335,6 +348,7 @@ ApplicationWindow {
                     }
                 }
                 ListingsTable {
+                    id: listingsTable
                     appTheme: theme
                     listings: Listings
                     searched: Backend.overlayState === "result"
@@ -371,7 +385,7 @@ ApplicationWindow {
                 y: card.bodyTop
                 width: win.paneFullWidth - 2 * card.padding
                 height: parent.height - card.bodyTop - card.padding
-                onHideClicked: Backend.closeListing()
+                onHideClicked: win.closePane()
             }
         }
         // Between the pane and the overlay's own part.

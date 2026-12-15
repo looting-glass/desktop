@@ -10,8 +10,6 @@ use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
-#[cfg(test)]
-pub use listed_item::parse as parse_listed_item;
 pub use listed_item::{AffixRank, ListedItem, Property, Sockets};
 pub use rarity_search::RaritySearch;
 
@@ -35,6 +33,7 @@ static DATA: [OnceCell<GameData>; 2] = [OnceCell::const_new(), OnceCell::const_n
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Listing {
+    /// "4 exalted", or empty where the seller set none.
     pub price: String,
     pub seller: String,
     pub age: String,
@@ -212,7 +211,7 @@ fn listing(r: &Value, game: Game, now: DateTime<Utc>) -> Listing {
     let (amount, currency) = (l["price"]["amount"].as_f64(), l["price"]["currency"].as_str());
     let price = match (amount, currency) {
         (Some(a), Some(c)) => format!("{} {c}", (a * 100.0).round() / 100.0),
-        _ => "—".into(),
+        _ => String::new(),
     };
     let listed = l["indexed"].as_str().and_then(|t| DateTime::parse_from_rfc3339(t).ok()).map(|t| t.to_utc());
     let asking = match (amount, currency, listed) {
@@ -223,7 +222,7 @@ fn listing(r: &Value, game: Game, now: DateTime<Utc>) -> Listing {
         price,
         seller: l["account"]["name"].as_str().unwrap_or_default().to_string(),
         age: listed.map(|t| age(t, now)).unwrap_or_default(),
-        item: listed_item::parse(&r["item"], game),
+        item: ListedItem::from_fetch(&r["item"], game),
         stale: false,
         asking,
     }
@@ -867,7 +866,7 @@ pub(crate) mod tests {
     fn a_listing_without_a_price_has_nothing_to_suggest_from() {
         let now = Utc::now();
         let l = listing(&json!({ "listing": { "account": { "name": "Seller#2" }, "indexed": "2026-12-05T09:00:00Z" } }), Game::Poe1, now);
-        assert_eq!((l.price.as_str(), l.asking), ("—", None));
+        assert_eq!((l.price.as_str(), l.asking), ("", None));
     }
 
     #[test]
