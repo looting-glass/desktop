@@ -51,7 +51,7 @@ pub mod qobject {
 use crate::item_search_role::ItemSearchRole;
 use crate::list_model::list_model;
 use crate::market::{Item, search};
-use crate::market_bridge::listed_items;
+use crate::market_bridge::traded_items;
 use cxx_qt_lib::QString;
 use std::pin::Pin;
 
@@ -69,7 +69,7 @@ list_model!(qobject::ItemSearch, rows: Item, roles: ItemSearchRole);
 
 impl qobject::ItemSearch {
     fn search(self: Pin<&mut Self>, query: &QString) {
-        let found = search::search(&listed_items(), &query.to_string(), SHOWN).into_iter().cloned().collect();
+        let found = search::search(&traded_items(), &query.to_string(), SHOWN).into_iter().cloned().collect();
         self.replace_rows(found);
     }
 }
