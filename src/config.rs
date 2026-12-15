@@ -72,12 +72,21 @@ impl Game {
             Game::Poe2 => "poe2",
         }
     }
+    /// The trade site's page for a search the API ran, so the player can see it in full.
     pub fn web_search(self, league: &str, id: &str) -> String {
-        let seg = match self {
-            Game::Poe1 => "trade",
-            Game::Poe2 => "trade2",
+        self.trade_site_page("search", league, id)
+    }
+    /// The trade site's page for a bulk exchange search the API ran.
+    pub fn web_exchange(self, league: &str, id: &str) -> String {
+        self.trade_site_page("exchange", league, id)
+    }
+    fn trade_site_page(self, page: &str, league: &str, id: &str) -> String {
+        // PoE 2's trade site moved to its own domain; its API stays at `api()`.
+        let site = match self {
+            Game::Poe1 => "https://www.pathofexile.com/trade",
+            Game::Poe2 => "https://pathofexile2.com/trade",
         };
-        format!("https://www.pathofexile.com/{seg}/search/{}{}/{id}", self.realm_path(), urlencode(league))
+        format!("{site}/{page}/{}{}/{id}", self.realm_path(), urlencode(league))
     }
 }
 
@@ -954,11 +963,16 @@ mod tests {
     }
 
     #[test]
-    fn trade_site_urls() {
+    fn trade_site_links_open_each_games_own_site() {
         assert_eq!(Game::Poe1.web_search("Standard", "abc"), "https://www.pathofexile.com/trade/search/Standard/abc");
+        assert_eq!(Game::Poe1.web_exchange("Standard", "abc"), "https://www.pathofexile.com/trade/exchange/Standard/abc");
         assert_eq!(
-            Game::Poe2.web_search("Rise of the Abyssal", "abc"),
-            "https://www.pathofexile.com/trade2/search/poe2/Rise%20of%20the%20Abyssal/abc"
+            Game::Poe2.web_search("Conquerors of Wraeclast", "abc"),
+            "https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/abc"
+        );
+        assert_eq!(
+            Game::Poe2.web_exchange("Conquerors of Wraeclast", "abc"),
+            "https://pathofexile2.com/trade/exchange/poe2/Conquerors%20of%20Wraeclast/abc"
         );
     }
 }

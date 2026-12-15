@@ -77,7 +77,7 @@ unit and a link to the same exchange search.
 </p>
 
 Listings show price, item level, listing age and seller. *Trade* opens the full search on
-pathofexile.com.
+the game's trade site (pathofexile.com for PoE 1, pathofexile2.com for PoE 2).
 
 ### Suggested price
 
