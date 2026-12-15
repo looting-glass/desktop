@@ -51,11 +51,19 @@ set things again in Settings.
 
 ## Something else
 
-Run Looting Glass from a terminal with debug output:
+[Open an issue](https://github.com/looting-glass/desktop/issues) with what happened, your desktop
+or Windows version, how you installed Looting Glass, and its log.
+
+Looting Glass writes its log to `lootingglass.log`, in the same folder as `config.toml`
+(`~/.config/lootingglass`, or `%APPDATA%\lootingglass` on Windows). *Settings → About → Open log
+folder* opens it. The log before it is kept beside it as `lootingglass.previous.log`: the run
+before, or the start of this run if it went on long enough to start a fresh log. If something went
+wrong and you restarted since, attach that one too. Look through it before you
+attach it: it names your league, the kind of items you checked and some of their mods, and
+folders with your user name in them.
+
+For more detail, run Looting Glass from a terminal with debug output:
 
 ```bash
 RUST_LOG=lootingglass=debug QT_FORCE_STDERR_LOGGING=1 lootingglass
 ```
-
-Then [open an issue](https://github.com/looting-glass/desktop/issues) with what it prints, your
-desktop and how you installed Looting Glass.

@@ -277,6 +277,7 @@ AppWindow {
                         updateStatus: Backend.updateStatus
                         lastChecked: Backend.lastChecked
                         configPath: devRun.hidesPrivate ? "" : Backend.configPath()
+                        logFolderUrl: devRun.hidesPrivate ? "" : Backend.logFolderUrl()
                         onInstallClicked: Backend.installUpdate()
                         onRestartClicked: Backend.restartApp()
                         onCheckClicked: Backend.checkUpdates()

@@ -27,6 +27,7 @@ mod links;
 mod list_model;
 mod listing_role;
 mod listings_model;
+mod log_file;
 mod map_check_ui;
 mod mapcheck;
 mod market;
@@ -377,7 +378,9 @@ fn single_instance() -> bool {
 
 fn main() {
     measure::start_clock();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
+        .target(env_logger::Target::Pipe(Box::new(log_file::Output)))
+        .init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {
         if let Err(e) = Desktop::trigger(&args.next().unwrap_or_default()) {
@@ -389,6 +392,10 @@ fn main() {
     if !single_instance() {
         log::info!("Looting Glass is already running; exiting.");
         return;
+    }
+    // A dev run beside the tray app leaves the player's log alone.
+    if !dev::dev_run() {
+        log_file::start(&Config::dir());
     }
     cxx_qt::init_crate!(cxx_qt_lib);
     cxx_qt::init_qml_module!("dev.lootingglass");

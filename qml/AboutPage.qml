@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "textScale.js" as TextScale
 
 // Settings → About: the version, a newer release with its notes and how to get it, the update
-// check, and the notice that Looting Glass is fan-made. The update check's setting stays here
+// check, the log for a bug report, and the notice that Looting Glass is fan-made. The update check's setting stays here
 // until Settings saves it: load() takes the config, store() writes it.
 ColumnLayout {
     id: page
@@ -29,6 +29,10 @@ ColumnLayout {
     property string lastChecked
     // Where the config file is; empty to leave it out.
     property string configPath
+    // The log file's folder as a file:// URL (`log_file.rs`); empty to leave it out.
+    property string logFolderUrl
+    // How the folder is opened; a test puts its own in place of the file manager.
+    property var openUrl: url => Qt.openUrlExternally(url)
     signal installClicked()
     signal restartClicked()
     signal checkClicked()
@@ -121,6 +125,23 @@ ColumnLayout {
         Label {
             text: page.updateStatus !== "" ? page.updateStatus
                 : page.lastChecked !== "" ? "Last checked " + page.lastChecked : ""
+            color: page.appTheme.secondaryText
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+    }
+    RowLayout {
+        visible: page.logFolderUrl !== ""
+        spacing: 8
+        Button {
+            objectName: "logButton"
+            text: "Open log folder"
+            icon.name: page.appTheme.desktopIcons ? "folder-open" : ""
+            icon.source: page.appTheme.iconSource("qml/icons/folder.svg")
+            onClicked: page.openUrl(page.logFolderUrl)
+        }
+        Label {
+            text: "Something went wrong? Attach lootingglass.log to your bug report."
             color: page.appTheme.secondaryText
             wrapMode: Text.Wrap
             Layout.fillWidth: true

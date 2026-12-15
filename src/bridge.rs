@@ -80,6 +80,9 @@ pub mod qobject {
         fn config_json(self: &Backend) -> QString;
         #[qinvokable]
         fn config_path(self: &Backend) -> QString;
+        /// The folder of the log file, as a `file://` URL to open (`log_file::folder_url`).
+        #[qinvokable]
+        fn log_folder_url(self: &Backend) -> QString;
         #[qinvokable]
         fn save_config(self: Pin<&mut Backend>, json: &QString) -> QString;
         #[qinvokable]
@@ -347,6 +350,10 @@ impl qobject::Backend {
 
     fn config_path(&self) -> QString {
         q(Config::dir().join("config.toml").display().to_string())
+    }
+
+    fn log_folder_url(&self) -> QString {
+        q(crate::log_file::folder_url(&Config::dir()))
     }
 
     /// Returns an empty string on success, otherwise an error message.

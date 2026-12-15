@@ -91,6 +91,7 @@ fn main() {
         "qml/icons/drag-handle.svg",
         "qml/icons/edit.svg",
         "qml/icons/external-link.svg",
+        "qml/icons/folder.svg",
         "qml/icons/keyboard.svg",
         "qml/icons/nav-about.svg",
         "qml/icons/nav-appearance.svg",
