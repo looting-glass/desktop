@@ -65,9 +65,9 @@ pub struct Filter {
     /// item text (Ctrl+Alt+C).
     pub tier: Option<u32>,
     pub range: Option<String>,
-    /// Your item's roll on a stat filter's mod, as the mod writes it ("38", "3, 7"); empty for the
-    /// other filters. The item pane sets it beside a listed mod that matches the filter.
-    pub roll: String,
+    /// Your item's roll on a stat filter's mod, as the mod writes it ("38", "3, 7"); `None` for
+    /// other filters and for a mod searched by its text.
+    pub roll: Option<String>,
 }
 
 /// The corrupted state a search asks for. Serialized as its [name](Self::name), which the

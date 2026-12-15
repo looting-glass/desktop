@@ -3,7 +3,7 @@
 //! mod lines, the rows of the `PaneMods` model (`pane_mods_model.rs`), each marked where it
 //! matches one of your enabled filters (`filter_match`).
 
-use crate::filter_match::{matching_filter, summary};
+use crate::filter_match::{self, matching_filter};
 use crate::item::{ModKind, Rarity, ranges_text};
 use crate::trade::{AffixRank, Filter, ListedItem, Listing, Property, Sockets};
 use serde::Serialize;
@@ -85,7 +85,7 @@ impl<'a> ItemPane<'a> {
             .chain(item.influences.iter().map(|influence| Mark { text: influence, warn: false }));
         ItemPane {
             listing: joined(&[&position, &listing.price, &age]),
-            filter_matches: summary(item, filters),
+            filter_matches: filter_match::summary(item, filters),
             name,
             base,
             name_colour: item.rarity.into(),
@@ -121,8 +121,9 @@ pub struct PaneMod {
     pub range: String,
     /// Matches one of your enabled filters, so the pane marks it.
     pub matched: bool,
-    /// Your roll on the filter it matches ("52"), empty where it matches none.
-    pub yours: String,
+    /// Your roll on the filter it matches ("52"), empty where it matches none or the filter has
+    /// no roll.
+    pub your_roll: String,
 }
 
 /// The lines of `item`'s mods, group by group in the tooltip's order, against a search's
@@ -141,7 +142,7 @@ pub fn mod_lines(item: &ListedItem, filters: &[Filter]) -> Vec<PaneMod> {
                     top_rank: m.rank.is_some_and(|r| r.rank == 1),
                     range: ranges_text(&m.ranges),
                     matched: filter.is_some(),
-                    yours: filter.map(|f| f.roll.clone()).unwrap_or_default(),
+                    your_roll: filter.and_then(|f| f.roll.clone()).unwrap_or_default(),
                 }
             })
         })
@@ -303,22 +304,22 @@ mod tests {
             max: None,
             tier: None,
             range: None,
-            roll: "52".into(),
+            roll: Some("52".into()),
         }
     }
 
     #[test]
     fn a_mod_your_filters_search_for_is_marked_with_your_roll() {
         let lines = mod_lines(&recorded_item(Game::Poe1, "Maelström Road"), &[life_filter()]);
-        let marked: Vec<(&str, &str)> = lines.iter().filter(|l| l.matched).map(|l| (l.text.as_str(), l.yours.as_str())).collect();
+        let marked: Vec<(&str, &str)> = lines.iter().filter(|l| l.matched).map(|l| (l.text.as_str(), l.your_roll.as_str())).collect();
         assert_eq!(marked, [("+47 to maximum Life", "52")]);
-        assert!(lines.iter().filter(|l| !l.matched).all(|l| l.yours.is_empty()));
+        assert!(lines.iter().filter(|l| !l.matched).all(|l| l.your_roll.is_empty()));
     }
 
     #[test]
     fn the_header_says_how_many_of_your_filters_the_item_matches() {
         let listing = for_sale(recorded_item(Game::Poe1, "Maelström Road"));
-        let chaos = Filter { id: "explicit.stat_2923486259".into(), roll: "20".into(), ..life_filter() };
+        let chaos = Filter { id: "explicit.stat_2923486259".into(), roll: Some("20".into()), ..life_filter() };
         let pane = pane_json(&ItemPane::new(&listing, 0, 1, &[life_filter(), chaos]));
         assert_eq!(pane["filter_matches"], "Matches 1 of your 2 mod filters");
         assert_eq!(pane_json(&ItemPane::new(&listing, 0, 1, &[]))["filter_matches"], "", "no filters on, nothing to say");

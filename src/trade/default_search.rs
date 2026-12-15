@@ -63,7 +63,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
 }
 
 fn filter(id: FilterId, label: String, tag: &str, enabled: bool, bounds: Bounds) -> Filter {
-    Filter { id, label, tag: tag.into(), enabled, min: bounds.min, max: bounds.max, tier: None, range: None, roll: String::new() }
+    Filter { id, label, tag: tag.into(), enabled, min: bounds.min, max: bounds.max, tier: None, range: None, roll: None }
 }
 
 /// The item's defences and block. Armour, evasion and energy shield are searched at 20% quality.
@@ -257,7 +257,7 @@ fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeC
     stat.tier = m.tier;
     stat.range = (!m.ranges.is_empty()).then(|| ranges_text(&m.ranges));
     if !by_text {
-        stat.roll = values_text(&m.values);
+        stat.roll = Some(values_text(&m.values));
     }
     Some(stat)
 }

@@ -15,7 +15,7 @@ pub enum PaneModRole {
     TopRank,
     Range,
     Matched,
-    Yours,
+    YourRoll,
 }
 
 // The names of the `required property`s the pane's mod delegate binds to.
@@ -27,7 +27,7 @@ named_enum!(PaneModRole, "pane mod role", {
     TopRank => "topRank",
     Range => "range",
     Matched => "matched",
-    Yours => "yours",
+    YourRoll => "yourRoll",
 });
 
 impl PaneModRole {
@@ -42,7 +42,7 @@ impl PaneModRole {
             PaneModRole::TopRank => RoleValue::Flag(line.top_rank),
             PaneModRole::Range => RoleValue::Text(&line.range),
             PaneModRole::Matched => RoleValue::Flag(line.matched),
-            PaneModRole::Yours => RoleValue::Text(&line.yours),
+            PaneModRole::YourRoll => RoleValue::Text(&line.your_roll),
         }
     }
 }
@@ -62,7 +62,7 @@ mod tests {
             top_rank: false,
             range: "15".into(),
             matched: true,
-            yours: "15".into(),
+            your_roll: "15".into(),
         };
         assert_eq!(
             PaneModRole::ALL.map(|role| role.value(&line)),

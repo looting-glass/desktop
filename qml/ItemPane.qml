@@ -11,8 +11,8 @@ import "textScale.js" as TextScale
 // colour, then its properties as tiles, its sockets, then its mods under a heading per kind
 // (implicit, rune, explicit, crafted, …), each affix with its rank ("P6": a prefix of rank 6) and
 // what that rank rolls; a mod that one of your enabled filters searches for has the filter rows'
-// accent bar, with your roll beside it. Hide asks to close it with hideClicked; the overlay decides what that
-// does, and closes it on Esc too.
+// accent bar, with your roll beside it. Hide asks to close it with hideClicked; the overlay
+// decides what that does, and closes it on Esc too.
 ScrollView {
     id: pane
     // The window's AppTheme, for the faded, signal and selection colours.
@@ -21,7 +21,7 @@ ScrollView {
     // or null with none open.
     required property var item
     // The item's mod lines, each with the roles text, kind, firstOfKind, rank, topRank, range,
-    // matched and yours: `PaneMods` (src/pane_mods_model.rs) in the overlay.
+    // matched and yourRoll: `PaneMods` (src/pane_mods_model.rs) in the overlay.
     required property var mods
     signal hideClicked()
 
@@ -261,6 +261,7 @@ ScrollView {
             model: pane.mods
             delegate: ColumnLayout {
                 id: modLine
+                objectName: "modLine"
                 required property string text
                 required property string kind
                 required property bool firstOfKind
@@ -268,7 +269,7 @@ ScrollView {
                 required property bool topRank
                 required property string range
                 required property bool matched
-                required property string yours
+                required property string yourRoll
                 spacing: 6
                 Layout.fillWidth: true
                 Heading {
@@ -277,8 +278,6 @@ ScrollView {
                 }
                 // The line, on the filter rows' accent bar where one of your filters searches for it.
                 Item {
-                    objectName: "modLine"
-                    readonly property bool matched: modLine.matched
                     implicitHeight: modRow.implicitHeight + 4
                     Layout.fillWidth: true
                     AccentTint {
@@ -289,7 +288,10 @@ ScrollView {
                     }
                     RowLayout {
                         id: modRow
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10 }
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
                         spacing: 10
                         // The affix's rank, in a column of its own so the mods line up, empty for a
                         // mod without one; rank 1, the best, in the accent.
@@ -322,9 +324,9 @@ ScrollView {
                         }
                         // Your own roll on the filter it matches.
                         Label {
-                            objectName: "yours"
-                            visible: modLine.yours !== ""
-                            text: "yours " + modLine.yours
+                            objectName: "yourRoll"
+                            visible: modLine.yourRoll !== ""
+                            text: "yours " + modLine.yourRoll
                             font.pointSize: TextScale.points(8)
                             font.bold: true
                             color: pane.palette.highlight

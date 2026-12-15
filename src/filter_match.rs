@@ -1,14 +1,14 @@
-//! Which of a listed item's mods match the price check's enabled stat filters, for the item pane
+//! Which of a listed item's mods match the price check's enabled mod filters, for the item pane
 //! to mark beside your own roll. A listed mod matches a filter that searches one of the trade
 //! stats it's found by (`ListedMod::stats`): "+47 to maximum Life" listed as
-//! `explicit.stat_3299347043` matches an enabled filter with that id. Pseudo stats ("+52 total maximum Life") add up several
-//! mods, so no one line matches them.
+//! `explicit.stat_3299347043` matches an enabled filter with that id. Pseudo stats ("+52 total
+//! maximum Life") add up several mods, so no one line matches them.
 
 use crate::trade::{Filter, FilterId, ListedItem, ListedMod};
 
-/// The enabled stat filter that `m` matches, if any.
+/// The first enabled mod filter that `m` matches, if any.
 pub fn matching_filter<'a>(m: &ListedMod, filters: &'a [Filter]) -> Option<&'a Filter> {
-    mod_filters(filters).find(|filter| matches!(&filter.id, FilterId::Stat(id) if m.stats.contains(id)))
+    mod_filters(filters).find(|filter| matches(m, filter))
 }
 
 /// How many of the enabled stat filters `item` has a matching mod for, and how many there are:
@@ -18,13 +18,17 @@ pub fn summary(item: &ListedItem, filters: &[Filter]) -> String {
     if enabled == 0 {
         return String::new();
     }
-    let mods: Vec<&ListedMod> = item.mod_groups.iter().flat_map(|group| &group.mods).collect();
-    let matched = mod_filters(filters).filter(|&filter| mods.iter().any(|m| matching_filter(m, filters) == Some(filter))).count();
+    let matched = mod_filters(filters).filter(|filter| item.mods().any(|m| matches(m, filter))).count();
     let noun = if enabled == 1 { "filter" } else { "filters" };
     format!("Matches {matched} of your {enabled} mod {noun}")
 }
 
-/// The enabled filters on one mod's trade stat, which a listed mod line can match.
+/// Whether `filter` searches one of the trade stats `m` is found by.
+fn matches(m: &ListedMod, filter: &Filter) -> bool {
+    matches!(&filter.id, FilterId::Stat(id) if m.stats.contains(id))
+}
+
+/// The enabled mod filters: those on one mod's trade stat, which a listed mod line can match.
 fn mod_filters(filters: &[Filter]) -> impl Iterator<Item = &Filter> {
     filters.iter().filter(|filter| filter.enabled && matches!(&filter.id, FilterId::Stat(id) if !id.starts_with("pseudo.")))
 }
@@ -51,7 +55,7 @@ mod tests {
             max: None,
             tier: None,
             range: None,
-            roll: roll.into(),
+            roll: (!roll.is_empty()).then(|| roll.into()),
         }
     }
 
@@ -60,7 +64,7 @@ mod tests {
     }
 
     fn line<'a>(item: &'a ListedItem, text: &str) -> &'a ListedMod {
-        item.mod_groups.iter().flat_map(|group| &group.mods).find(|m| m.text == text).unwrap()
+        item.mods().find(|m| m.text == text).unwrap()
     }
 
     #[test]
@@ -89,6 +93,15 @@ mod tests {
             let filters = [filter(id, "25% increased Movement Speed", true, "25")];
             assert_eq!(matching_filter(speed, &filters), Some(&filters[0]), "{id}");
         }
+    }
+
+    #[test]
+    fn two_filters_on_one_mod_both_count() {
+        // The fractured movement speed is found by an explicit filter and a fractured one alike.
+        let shoes = ListedItem::from_fetch(&fetched_items(Game::Poe2)[0], Game::Poe2);
+        let filters =
+            ["explicit.stat_2250533757", "fractured.stat_2250533757"].map(|id| filter(id, "25% increased Movement Speed", true, "25"));
+        assert_eq!(summary(&shoes, &filters), "Matches 2 of your 2 mod filters");
     }
 
     #[test]

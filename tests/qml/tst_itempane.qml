@@ -48,11 +48,11 @@ Item {
 
         function open() {
             for (const line of [{ text: "+10% to Fire Resistance", kind: "rune", firstOfKind: true, rank: "", topRank: false, range: "",
-                                  matched: false, yours: "" },
+                                  matched: false, yourRoll: "" },
                                 { text: "+35 to maximum Life", kind: "explicit", firstOfKind: true, rank: "P7", topRank: false, range: "30–39",
-                                  matched: true, yours: "52" },
+                                  matched: true, yourRoll: "52" },
                                 { text: "+13% to Fire Resistance", kind: "explicit", firstOfKind: false, rank: "S1", topRank: true, range: "11–15",
-                                  matched: false, yours: "" }])
+                                  matched: false, yourRoll: "" }])
                 paneMods.append(line)
             pane.item = boots
             pane.forceActiveFocus()
@@ -138,7 +138,7 @@ Item {
             open()
             const lines = Children.named(pane.contentItem, "modLine")
             compare(lines.map(line => line.matched), [false, true, false])
-            const yours = Children.named(pane.contentItem, "yours").filter(label => label.visible)
+            const yours = Children.named(pane.contentItem, "yourRoll").filter(label => label.visible)
             compare(yours.map(label => label.text), ["yours 52"])
             compare(findChild(pane.contentItem, "filterMatches").text, "Matches 1 of your 2 mod filters")
             pane.item = Object.assign({}, boots, { filter_matches: "" })

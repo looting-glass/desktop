@@ -68,7 +68,9 @@ mod tests {
     use crate::check::Current;
     use crate::config::Game;
     use crate::edited_spec::EditedSpec;
+    use crate::mock::fetched_items;
     use crate::trade::tests::spec_for;
+    use crate::trade::{FilterId, ListedItem};
 
     /// A new item's view, with its filters made.
     fn checked(check: Ticket) -> OverlayView {
@@ -162,17 +164,17 @@ mod tests {
         let mut sent = SentLists::default();
         let mut view = checked(Current::default().new_item());
         let mut boots = listing("12 chaos");
-        boots.item = crate::trade::ListedItem::from_fetch(&crate::mock::fetched_items(Game::Poe1)[0], Game::Poe1);
+        boots.item = ListedItem::from_fetch(&fetched_items(Game::Poe1)[0], Game::Poe1);
         view.found(vec![boots], 1, "https://trade/abc".into());
         view.click_listing(0);
         let before = sent.send(&view).pane_mods.expect("opened");
-        // Both pairs of boots have 25% increased Movement Speed.
+        // Both pairs of boots have 25% increased Movement Speed, which the search starts with.
         let spec = view.spec.as_mut().unwrap();
-        let speed =
-            spec.spec().filters.iter().position(|f| f.id.to_string() == "explicit.stat_2250533757").expect("a movement speed filter");
-        spec.toggle_filter(speed);
-        let after = sent.send(&view).pane_mods.expect("sent again with the filter's mark");
+        let speed = FilterId::Stat("explicit.stat_2250533757".into());
+        let row = spec.spec().filters.iter().position(|f| f.id == speed).expect("a movement speed filter");
+        spec.toggle_filter(row);
+        let after = sent.send(&view).pane_mods.expect("sent again without the filter's mark");
         let marked = |lines: &[PaneMod]| lines.iter().any(|l| l.matched && l.text == "25% increased Movement Speed");
-        assert_ne!(marked(&before), marked(&after));
+        assert_eq!((marked(&before), marked(&after)), (true, false));
     }
 }
