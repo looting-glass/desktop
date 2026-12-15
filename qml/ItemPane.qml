@@ -25,7 +25,7 @@ ScrollView {
     signal hideClicked()
 
     // The theme colour the item's name takes for its rarity (`NameColour` in src/item_pane.rs).
-    readonly property color nameColor: ({ caution: appTheme.caution, accent: palette.highlight })[item?.name_colour]
+    readonly property color nameColor: ({ caution: appTheme.caution, accent: palette.highlight, text: palette.windowText })[item?.name_colour]
                                        ?? palette.windowText
     readonly property var tiles: item?.tiles ?? []
     readonly property var lines: item?.lines ?? []
@@ -241,6 +241,7 @@ ScrollView {
             visible: pane.sockets.kind === "linked"
             columns: pane.sockets.columns ?? 0
             sockets: pane.sockets.sockets ?? []
+            linkFill: pane.sockets.link_fill ?? "transparent"
         }
         AugmentSockets {
             visible: pane.sockets.kind === "augment"

@@ -110,6 +110,10 @@ Turning an amount of one currency into another at the Currency Exchange's latest
 The steps a conversion goes through, such as exalted to chaos to divine, when that gets more than
 trading directly.
 
+**Traded item**:
+An item the Currency Exchange traded in its latest hour, which the currency window offers to pick.
+_Avoid_: listed item (that is a listing's item)
+
 **Pinned trade**:
 A conversion the player keeps in the currency window to see its rate at a glance.
 _Avoid_: favourite, pin (on its own, it means the pinned overlay)

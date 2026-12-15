@@ -12,6 +12,7 @@ Item {
     LinkedSockets {
         id: plate
         columns: 2
+        linkFill: "#c8a060"
         // Red-green linked across the first row, blue under green, unlinked (as `Sockets::Linked`
         // gives them).
         sockets: [
@@ -37,7 +38,7 @@ Item {
         function test_only_linked_sockets_have_a_link() {
             const links = Children.named(plate, "link")
             compare(links.length, 1, "only red-green linked")
-            compare(links[0].color, plate.linkColor)
+            compare(links[0].color, Qt.color("#c8a060"), "in the game's gold")
         }
 
         function test_the_plate_is_as_wide_and_tall_as_its_sockets() {

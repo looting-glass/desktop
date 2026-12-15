@@ -15,13 +15,15 @@ Rectangle {
     // Each socket's colour (its name and the game's fill), row, column and link to the socket
     // before it ("left", "right", "up", or null where they aren't linked).
     required property var sockets
+    // The links' colour, the game's.
+    required property color linkFill
 
     readonly property int socketSize: TextScale.pixels(24)
     // Between the centres of two neighbouring sockets.
     readonly property int step: socketSize + TextScale.pixels(12)
     readonly property int rows: sockets.reduce((most, socket) => Math.max(most, socket.row + 1), 0)
-    // The sockets' rims and the links between them.
-    readonly property color linkColor: Colors.fade(palette.windowText, 0.55)
+    // The sockets' rims, which keep them apart from any background.
+    readonly property color rimColor: Colors.fade(palette.windowText, 0.55)
 
     implicitWidth: columns * step + 8
     implicitHeight: rows * step + 8
@@ -52,7 +54,7 @@ Rectangle {
                 radius: 2
                 x: cell.modelData.link === "left" ? -plate.step / 2 : across ? plate.step / 2 : (plate.step - width) / 2
                 y: across ? (plate.step - height) / 2 : -plate.step / 2
-                color: plate.linkColor
+                color: plate.linkFill
             }
         }
     }
@@ -69,7 +71,7 @@ Rectangle {
                 height: plate.socketSize
                 radius: width / 2
                 color: socket.fill
-                border.color: plate.linkColor
+                border.color: plate.rimColor
                 border.width: 2
                 // A darker centre, as the game's empty sockets have.
                 Rectangle {

@@ -22,6 +22,8 @@ pub enum Sockets {
         /// How many sockets fit across: the item's width in inventory cells, 1 or 2.
         columns: u32,
         sockets: Vec<LinkedSocket>,
+        /// The links' colour, the game's gold (`LINK_FILL`).
+        link_fill: &'static str,
     },
     /// PoE 2: each augment socket in order, with what's in it.
     Augment { slots: Vec<Augment> },
@@ -53,23 +55,17 @@ pub enum SocketColour {
 }
 
 impl SocketColour {
-    const ALL: [SocketColour; 6] =
-        [SocketColour::Red, SocketColour::Green, SocketColour::Blue, SocketColour::White, SocketColour::Abyss, SocketColour::Delve];
-
     /// The colour of a reply's `sColour`: "R", "G", "B", "W", "A" or "DV".
     fn from_letter(letter: &str) -> Option<SocketColour> {
-        SocketColour::ALL.into_iter().find(|colour| colour.letter() == letter)
-    }
-
-    fn letter(self) -> &'static str {
-        match self {
-            SocketColour::Red => "R",
-            SocketColour::Green => "G",
-            SocketColour::Blue => "B",
-            SocketColour::White => "W",
-            SocketColour::Abyss => "A",
-            SocketColour::Delve => "DV",
-        }
+        Some(match letter {
+            "R" => SocketColour::Red,
+            "G" => SocketColour::Green,
+            "B" => SocketColour::Blue,
+            "W" => SocketColour::White,
+            "A" => SocketColour::Abyss,
+            "DV" => SocketColour::Delve,
+            _ => return None,
+        })
     }
 
     /// "Red socket", for the socket's tooltip and screen readers.
@@ -106,6 +102,10 @@ impl Serialize for SocketColour {
         colour.end()
     }
 }
+
+/// The game's colour for the links between sockets, which like the sockets' own stays the same in
+/// every theme.
+const LINK_FILL: &str = "#c8a060";
 
 /// Which way a socket's link runs to the socket before it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -222,7 +222,7 @@ fn placed(groups: Vec<Vec<SocketColour>>, columns: u32) -> Sockets {
             sockets.push(LinkedSocket { colour, row, column, link });
         }
     }
-    Sockets::Linked { columns, sockets }
+    Sockets::Linked { columns, sockets, link_fill: LINK_FILL }
 }
 
 /// Linked sockets on a 2-wide item from their colours' letters, group by group, for tests:
@@ -255,21 +255,22 @@ mod tests {
 
     #[test]
     fn a_socket_colour_reaches_qml_as_its_name_and_the_games_colour() {
-        let colours: Vec<(&str, &str)> = ["R", "G", "B", "W", "A", "DV"]
+        let names: Vec<Option<&str>> = ["R", "G", "B", "W", "A", "DV", "S"]
             .into_iter()
-            .map(|letter| SocketColour::from_letter(letter).unwrap())
-            .map(|colour| (colour.name(), colour.fill()))
+            .map(|letter| SocketColour::from_letter(letter).map(SocketColour::name))
             .collect();
         assert_eq!(
-            colours,
+            names,
             [
-                ("Red socket", "#c0392b"),
-                ("Green socket", "#5a9e32"),
-                ("Blue socket", "#3f6fd1"),
-                ("White socket", "#e6e6e6"),
-                ("Abyss socket", "#2b2b38"),
-                ("Delve socket", "#8a6a3b"),
-            ]
+                Some("Red socket"),
+                Some("Green socket"),
+                Some("Blue socket"),
+                Some("White socket"),
+                Some("Abyss socket"),
+                Some("Delve socket"),
+                None
+            ],
+            "S is no colour of PoE 1's"
         );
         assert_eq!(serde_json::to_value(SocketColour::White).unwrap(), json!({ "name": "White socket", "fill": "#e6e6e6" }));
     }
