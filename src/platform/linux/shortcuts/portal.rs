@@ -144,7 +144,10 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
             log::debug!("shortcut {} delivered again for the same press; ignored", a.shortcut_id());
             continue;
         }
-        let Some(ev) = super::event(a.shortcut_id()) else { continue };
+        let Some(ev) = super::event(a.shortcut_id()) else {
+            log::warn!("shortcut {} pressed, but it's no longer one of ours", a.shortcut_id());
+            continue;
+        };
         shortcut_press::pass_on(&tx, a.shortcut_id(), ev);
     }
     Ok(())

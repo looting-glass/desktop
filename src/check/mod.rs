@@ -189,8 +189,9 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
     let spec = match trade::prepare(&item, &cfg).await {
         Ok(s) => s,
         Err(e) => {
-            log::warn!("price check: {e:#}");
-            return show_if(ticket, move |view| view.fail(format!("{e:#}")));
+            let msg = format!("{e:#}");
+            log::warn!("price check: {msg}");
+            return show_if(ticket, move |view| view.fail(msg));
         }
     };
     let shown = EditedSpec::new(spec.clone());

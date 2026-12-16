@@ -20,6 +20,7 @@ mod filter_match;
 mod filter_role;
 mod filter_row;
 mod game_paste;
+mod home_folder;
 mod http;
 mod item;
 mod item_pane;
@@ -382,7 +383,7 @@ fn single_instance() -> bool {
 fn main() {
     measure::start_clock();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
-        .target(env_logger::Target::Pipe(Box::new(log_file::Output::default())))
+        .target(env_logger::Target::Pipe(Box::new(log_file::Output::hiding(dirs::home_dir().as_deref()))))
         .init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {

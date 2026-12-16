@@ -19,15 +19,15 @@ mod tests {
     #[test]
     fn a_press_reaches_the_app() {
         let (tx, rx) = async_channel::bounded(1);
-        pass_on(&tx, "price_check", Event::PriceCheck);
+        pass_on(&tx, "price-check", Event::PriceCheck);
         assert_eq!(rx.try_recv(), Ok(Event::PriceCheck));
     }
 
     #[test]
     fn a_press_beyond_a_full_queue_is_dropped() {
         let (tx, rx) = async_channel::bounded(1);
-        pass_on(&tx, "price_check", Event::PriceCheck);
-        pass_on(&tx, "toggle_game", Event::ToggleGame);
+        pass_on(&tx, "price-check", Event::PriceCheck);
+        pass_on(&tx, "toggle-game", Event::ToggleGame);
         assert_eq!((rx.try_recv(), rx.len()), (Ok(Event::PriceCheck), 0), "the first is kept, the second dropped");
     }
 }

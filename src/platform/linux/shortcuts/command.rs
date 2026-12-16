@@ -80,7 +80,7 @@ async fn receive(stream: UnixStream, tx: async_channel::Sender<Event>) {
         return;
     }
     let Some(event) = super::event(id) else {
-        return log::warn!("trigger: unknown shortcut {id:?}");
+        return log::warn!("shortcut {id} pressed, but it's no longer one of ours");
     };
     shortcut_press::pass_on(&tx, id, event);
 }

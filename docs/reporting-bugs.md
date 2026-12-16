@@ -18,7 +18,8 @@ If Settings won't open, go to the folder yourself:
 - **Windows**: press **Win+R**, paste `%APPDATA%\lootingglass` and press Enter. The same path also
   works in File Explorer's address bar. The folder is inside `AppData`, which Explorer hides, so
   typing the path is quicker than clicking your way there.
-- **Linux**: `~/.config/lootingglass` (in a file manager, press Ctrl+L and paste the path).
+- **Linux**: `~/.config/lootingglass`, or `$XDG_CONFIG_HOME/lootingglass` if you set that (in a
+  file manager, press Ctrl+L and paste the path).
 
 Next to it you may find `lootingglass.previous.log`: the log of the run before, or the first part
 of this run if it has been going for a long time. If the problem happened before Looting Glass was
@@ -50,13 +51,13 @@ first: if someone has already reported the same thing, add what you know there i
 
 ## What's in the log
 
-The log is safe to attach to a public issue. It holds:
+The log is meant to be safe to attach to a public issue. It holds:
 
 - The Looting Glass version, your operating system and, on Linux, how Looting Glass works with
   your desktop.
 - Each shortcut you pressed, and how far the price check got: what kind of item it was (such as
-  "Rare Boots"), whether the overlay opened and, on Windows, where on the screen it was placed,
-  and any error.
+  "Rare Boots"), whether the overlay opened and got the keyboard, where on the screen it was placed
+  (on Windows, and on Linux desktops where the overlay is an ordinary window), and any error.
 - Your league, how many listings a search found, and the lines of item text Looting Glass couldn't
   match to the trade site, with their numbers left out (`#% increased Bolt Speed`).
 - Folders Looting Glass works with, with your home folder written as `~`, so your user name isn't
@@ -64,7 +65,8 @@ The log is safe to attach to a public issue. It holds:
 
 Looting Glass doesn't write your account or character names, sellers' names, your chat, your
 clipboard, or any password or login to it. Error messages go in as they are, though, and one can
-quote what went wrong: a mistyped line of `config.toml`, say. The log is plain text, so open it in
+quote what went wrong: a mistyped line of `config.toml`, say, or the start of data the overlay
+couldn't read. The log is plain text, so open it in
 Notepad or any text editor and read it before you attach it.
 
 ## More detail on Linux

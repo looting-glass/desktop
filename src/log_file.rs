@@ -1,10 +1,9 @@
 //! The log as a file beside `config.toml`, for a player to attach to a bug report: Windows builds
 //! print the log nowhere a player can find it. Each start keeps the previous run's log beside the
 //! new one, so the log of a run that went wrong survives the restart, and a run that stays in the
-//! tray for days starts the file over at its size limit rather than let it grow. The home folder
-//! is written as `~`: its path holds the player's user name (`C:\Users\Anna\AppData\…`), and the
-//! log is meant to be attached to a public bug report.
+//! tray for days starts the file over at its size limit rather than let it grow.
 
+use crate::home_folder::HomeFolder;
 use std::borrow::Cow;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -70,12 +69,13 @@ static FILE: OnceLock<Mutex<LogFile>> = OnceLock::new();
 /// Where the logger writes: stderr, and the log file once `start` has opened it, with the home
 /// folder hidden in both.
 pub struct Output {
-    home: Home,
+    home: HomeFolder,
 }
 
-impl Default for Output {
-    fn default() -> Output {
-        Output { home: Home::new(dirs::home_dir().as_deref()) }
+impl Output {
+    /// Writes with `home` hidden as `~`.
+    pub fn hiding(home: Option<&Path>) -> Output {
+        Output { home: HomeFolder::new(home) }
     }
 }
 
@@ -101,39 +101,6 @@ impl Write for Output {
             Some(file) => file.lock().unwrap_or_else(PoisonError::into_inner).flush(),
             None => Ok(()),
         }
-    }
-}
-
-/// The home folder, as it starts the paths in log lines, each with the `~` it's written as: with
-/// forward slashes, and on Windows also with backslashes, as Windows writes it (a
-/// `file:///C:/Users/Anna/…` URL has forward ones). The separator after it keeps a neighbour such
-/// as `/home/annabelle` as it is.
-struct Home(Vec<(String, &'static str)>);
-
-impl Home {
-    fn new(home: Option<&Path>) -> Home {
-        // A home at the root (`HOME=/` for a service) would turn every `/` into `~`.
-        let Some(home) = home.filter(|h| h.parent().is_some()) else {
-            return Home(Vec::new());
-        };
-        let home = home.display().to_string();
-        let forward = home.replace('\\', "/");
-        let mut folders = vec![(format!("{forward}/"), "~/")];
-        if forward != home {
-            folders.push((format!("{home}\\"), "~\\"));
-        }
-        Home(folders)
-    }
-
-    /// `line` with the home folder written as `~`.
-    fn hide<'a>(&self, line: &'a str) -> Cow<'a, str> {
-        let mut line = Cow::Borrowed(line);
-        for (folder, tilde) in &self.0 {
-            if line.contains(folder.as_str()) {
-                line = Cow::Owned(line.replace(folder.as_str(), tilde));
-            }
-        }
-        line
     }
 }
 
@@ -203,34 +170,6 @@ mod tests {
         assert!(!is_full(10, 10, 20), "exactly at the limit");
         assert!(is_full(10, 11, 20));
         assert!(!is_full(0, 50, 20), "a fresh log takes even a line longer than the limit");
-    }
-
-    #[test]
-    fn the_home_folder_is_written_as_a_tilde() {
-        let home = Home::new(Some(Path::new("/home/anna")));
-        assert_eq!(
-            home.hide("migrated settings from /home/anna/.config/glimmer/config.toml"),
-            "migrated settings from ~/.config/glimmer/config.toml"
-        );
-        assert_eq!(home.hide("wrote /home/anna/a and /home/anna/b"), "wrote ~/a and ~/b", "every time it's named");
-        assert!(matches!(home.hide("search: 5 matches"), Cow::Borrowed(_)), "a line without it is left as it is");
-        assert_eq!(home.hide("/home/annabelle/notes.txt"), "/home/annabelle/notes.txt", "only that folder");
-    }
-
-    #[test]
-    fn a_windows_home_folder_is_hidden_with_either_slash() {
-        let home = Home::new(Some(Path::new(r"C:\Users\Anna")));
-        assert_eq!(
-            home.hide(r"moving C:\Users\Anna\AppData\Local\lootingglass\lootingglass.exe aside"),
-            r"moving ~\AppData\Local\lootingglass\lootingglass.exe aside"
-        );
-        assert_eq!(home.hide("file:///C:/Users/Anna/AppData/Roaming/lootingglass/"), "file:///~/AppData/Roaming/lootingglass/");
-    }
-
-    #[test]
-    fn a_home_folder_at_the_root_or_unknown_hides_nothing() {
-        assert_eq!(Home::new(Some(Path::new("/"))).hide("/usr/bin/lootingglass"), "/usr/bin/lootingglass");
-        assert_eq!(Home::new(None).hide("/home/anna"), "/home/anna");
     }
 
     #[cfg(unix)]

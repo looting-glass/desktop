@@ -478,13 +478,13 @@ fn read_clipboard() -> Option<String> {
 /// Give the game window the focus and return it, or `None` when the game isn't running.
 fn focus_game_window() -> Option<GameWindow> {
     let Some(hwnd) = game_window() else {
-        log::debug!("game window not found");
+        log::info!("game window not found");
         return None;
     };
     // SAFETY: `hwnd` is a window handle Windows just returned; if the window has closed since, the
     // call fails rather than touching anything else.
     if unsafe { SetForegroundWindow(hwnd) } == 0 {
-        log::debug!("SetForegroundWindow refused");
+        log::warn!("Windows refused to bring the game to the front");
     }
     Some(GameWindow { class: GAME_CLASS.into(), title: window_title(hwnd) })
 }

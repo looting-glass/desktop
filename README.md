@@ -60,7 +60,8 @@ The full guide is in [`docs/`](docs/README.md) and on the
 [website](https://looting-glass.github.io/docs/): [install](docs/install.md),
 [usage](docs/usage.md), [shortcuts](docs/shortcuts.md), [configuration](docs/configuration.md),
 [updates](docs/updates.md), [troubleshooting](docs/troubleshooting.md),
-[desktops](docs/desktops.md) and [development](docs/development.md).
+[reporting a bug](docs/reporting-bugs.md), [desktops](docs/desktops.md) and
+[development](docs/development.md).
 
 ## Development
 
@@ -71,8 +72,9 @@ LOOTINGGLASS_MOCK=1 LOOTINGGLASS_DEMO=dev/boots.txt cargo run   # price-check a 
 ```
 
 [Development](docs/development.md) covers the dev environment variables, the source layout,
-releases and porting. [Contributing](CONTRIBUTING.md) says how to report bugs and propose changes,
-and [`AGENTS.md`](AGENTS.md) has the project's conventions.
+releases and porting. [Reporting a bug](docs/reporting-bugs.md) says what to put in a bug report,
+[Contributing](CONTRIBUTING.md) how to propose changes, and [`AGENTS.md`](AGENTS.md) has the
+project's conventions.
 
 ## Thanks & inspiration
 

@@ -11,9 +11,13 @@ const QT_INFO: c_int = 4;
 
 /// Called from Qt's message handler (cpp/main.cpp), on any thread: log Qt's `message` of type
 /// `kind` (`QtMsgType`) from `category`.
+///
+/// # Safety
+/// `category` and `message` are non-null, NUL-terminated and live through the call.
 #[unsafe(no_mangle)]
-extern "C" fn lootingglass_qt_log(kind: c_int, category: *const c_char, message: *const c_char) {
-    // SAFETY: the handler passes two NUL-terminated strings that live through the call.
+unsafe extern "C" fn lootingglass_qt_log(kind: c_int, category: *const c_char, message: *const c_char) {
+    // SAFETY: logToRust (cpp/main.cpp) passes "default" for a null category, and the message's
+    // QByteArray::constData(), which is never null; both live until it returns.
     let (category, message) = unsafe { (CStr::from_ptr(category), CStr::from_ptr(message)) };
     log::log!(level(kind), "{}", line(&category.to_string_lossy(), &message.to_string_lossy()));
 }
@@ -24,7 +28,7 @@ fn level(kind: c_int) -> log::Level {
         QT_DEBUG => log::Level::Debug,
         QT_INFO => log::Level::Info,
         QT_WARNING => log::Level::Warn,
-        // Critical and fatal; Qt ends the app after logging a fatal one.
+        // Critical (2) and fatal (3), after which Qt ends the app.
         _ => log::Level::Error,
     }
 }
@@ -42,9 +46,12 @@ fn line(category: &str, message: &str) -> String {
 mod tests {
     use super::*;
 
+    const QT_CRITICAL: c_int = 2;
+    const QT_FATAL: c_int = 3;
+
     #[test]
     fn each_kind_of_qt_message_gets_its_level() {
-        let levels = [0, 4, 1, 2, 3].map(level);
+        let levels = [QT_DEBUG, QT_INFO, QT_WARNING, QT_CRITICAL, QT_FATAL].map(level);
         assert_eq!(levels, [log::Level::Debug, log::Level::Info, log::Level::Warn, log::Level::Error, log::Level::Error]);
     }
 
