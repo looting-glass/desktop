@@ -13,9 +13,8 @@ your changes from `main` and don't hand it to players.
 ## Reporting a bug
 
 [Reporting a bug](docs/reporting-bugs.md) says what to put in a report and where to find the log
-to attach.
-Hyprland, Sway, Umbriel and Windows are experimental, so a report that something works there
-helps too.
+to attach. Hyprland, Sway, Umbriel and Windows are experimental, so a report that something works
+there helps too.
 
 ## Changing the code
 

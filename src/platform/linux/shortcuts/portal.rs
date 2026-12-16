@@ -2,7 +2,7 @@
 //! desktop's own shortcut settings.
 
 use crate::Event;
-use crate::platform::{BindHelp, shortcut_press};
+use crate::platform::BindHelp;
 use crate::shortcut_list::{Scope, Shortcut};
 use anyhow::{Context, Result};
 use ashpd::desktop::{
@@ -144,11 +144,7 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
             log::debug!("shortcut {} delivered again for the same press; ignored", a.shortcut_id());
             continue;
         }
-        let Some(ev) = super::event(a.shortcut_id()) else {
-            log::warn!("shortcut {} pressed, but it's no longer one of ours", a.shortcut_id());
-            continue;
-        };
-        shortcut_press::pass_on(&tx, a.shortcut_id(), ev);
+        super::pass_on(&tx, a.shortcut_id());
     }
     Ok(())
 }

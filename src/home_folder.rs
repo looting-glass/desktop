@@ -4,37 +4,30 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-/// The home folder, as it starts the paths in log lines, each with the `~` it's written as: with
-/// forward slashes, and on Windows also with backslashes, as Windows writes it (a
-/// `file:///C:/Users/Anna/…` URL has forward ones). The separator after it keeps a neighbour such
-/// as `/home/annabelle` as it is.
-pub struct HomeFolder(Vec<(String, &'static str)>);
+/// The home folder, as it starts the paths in log lines (`/home/anna/`, `C:\Users\Anna\`), and
+/// the `~` it's written as instead. The separator after it keeps a neighbour such as
+/// `/home/annabelle` as it is.
+pub struct HomeFolder(Option<(String, &'static str)>);
 
 impl HomeFolder {
+    /// The home folder to hide; none, or one at the root, hides nothing.
     pub fn new(home: Option<&Path>) -> HomeFolder {
         // A home at the root (`HOME=/` for a service) would turn every `/` into `~`.
         let Some(home) = home.filter(|h| h.parent().is_some()) else {
-            return HomeFolder(Vec::new());
+            return HomeFolder(None);
         };
         // `HOME=/home/anna/` is as valid as without the slash; the components drop it.
         let home = home.components().collect::<PathBuf>().display().to_string();
-        let forward = home.replace('\\', "/");
-        let mut folders = vec![(format!("{forward}/"), "~/")];
-        if forward != home {
-            folders.push((format!("{home}\\"), "~\\"));
-        }
-        HomeFolder(folders)
+        let (separator, tilde) = if home.contains('\\') { ('\\', "~\\") } else { ('/', "~/") };
+        HomeFolder(Some((format!("{home}{separator}"), tilde)))
     }
 
     /// `text` with the home folder written as `~`.
     pub fn hide<'a>(&self, text: &'a str) -> Cow<'a, str> {
-        let mut text = Cow::Borrowed(text);
-        for (folder, tilde) in &self.0 {
-            if text.contains(folder.as_str()) {
-                text = Cow::Owned(text.replace(folder.as_str(), tilde));
-            }
+        match &self.0 {
+            Some((folder, tilde)) if text.contains(folder.as_str()) => Cow::Owned(text.replace(folder.as_str(), tilde)),
+            _ => Cow::Borrowed(text),
         }
-        text
     }
 }
 
@@ -60,13 +53,12 @@ mod tests {
     }
 
     #[test]
-    fn a_windows_home_folder_is_hidden_with_either_slash() {
+    fn a_windows_home_folder_is_hidden() {
         let home = HomeFolder::new(Some(Path::new(r"C:\Users\Anna")));
         assert_eq!(
             home.hide(r"moving C:\Users\Anna\AppData\Local\lootingglass\lootingglass.exe aside"),
             r"moving ~\AppData\Local\lootingglass\lootingglass.exe aside"
         );
-        assert_eq!(home.hide("file:///C:/Users/Anna/AppData/Roaming/lootingglass/"), "file:///~/AppData/Roaming/lootingglass/");
     }
 
     #[test]

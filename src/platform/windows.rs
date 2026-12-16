@@ -181,6 +181,9 @@ impl Platform for Windows {
         // Clear first so a missed keystroke can't silently return the previous item.
         tokio::task::spawn_blocking(clear_clipboard).await?;
         let window = focus_game_window();
+        if window.is_none() {
+            log::warn!("no game window to copy the item from");
+        }
         tokio::time::sleep(FOCUS_WAIT).await;
         tokio::task::spawn_blocking(send_copy).await??;
         let text = super::game_clipboard::copied_text(WinClipboard).await?;
@@ -478,7 +481,7 @@ fn read_clipboard() -> Option<String> {
 /// Give the game window the focus and return it, or `None` when the game isn't running.
 fn focus_game_window() -> Option<GameWindow> {
     let Some(hwnd) = game_window() else {
-        log::info!("game window not found");
+        log::debug!("game window not found");
         return None;
     };
     // SAFETY: `hwnd` is a window handle Windows just returned; if the window has closed since, the

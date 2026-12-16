@@ -259,10 +259,7 @@ async fn handle(ev: Event) {
         Event::OpenManual => ui(|b| b.open_manual()),
         Event::OpenCurrency => ui(|b| b.open_currency()),
         Event::CheckText(text) => check::check_text(text).await,
-        Event::HideOverlay => {
-            ui(|b| b.set_overlay_visible(false));
-            Desktop::focus_game().await;
-        }
+        Event::HideOverlay => ui(|b| b.hide_overlay()),
         Event::OpenItemInfo => check::open_item_info().await,
         Event::MarkMapMod(template, level) => map_check_ui::mark(&template, level).await,
         Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,

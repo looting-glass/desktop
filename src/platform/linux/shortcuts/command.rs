@@ -3,7 +3,7 @@
 //! single-instance lock. The message is the id and a newline.
 
 use crate::Event;
-use crate::platform::{BindHelp, shortcut_press};
+use crate::platform::BindHelp;
 use anyhow::{Context, Result};
 use std::convert::Infallible;
 use std::io::Write;
@@ -79,10 +79,7 @@ async fn receive(stream: UnixStream, tx: async_channel::Sender<Event>) {
     if id.is_empty() {
         return;
     }
-    let Some(event) = super::event(id) else {
-        return log::warn!("shortcut {id} pressed, but it's no longer one of ours");
-    };
-    shortcut_press::pass_on(&tx, id, event);
+    super::pass_on(&tx, id);
 }
 
 /// The commands to bind keys to, one per shortcut.

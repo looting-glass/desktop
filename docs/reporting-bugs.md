@@ -22,7 +22,7 @@ If Settings won't open, go to the folder yourself:
   file manager, press Ctrl+L and paste the path).
 
 Next to it you may find `lootingglass.previous.log`: the log of the run before, or the first part
-of this run if it has been going for a long time. If the problem happened before Looting Glass was
+of this run if its log grew past 4 MB. If the problem happened before Looting Glass was
 last restarted, or the current log doesn't mention it, attach that one too.
 
 ## 2. What to put in the report
@@ -70,11 +70,12 @@ Notepad or any text editor and read it before you attach it.
 ## More detail on Linux
 
 Started from a terminal with debug output, Looting Glass also prints each trade search it sends,
-with the item's mods, the rate limits the trade site replies with, and Qt's own messages:
+with the item's mods, and the rate limits the trade site replies with:
 
 ```bash
-RUST_LOG=lootingglass=debug QT_FORCE_STDERR_LOGGING=1 lootingglass
+RUST_LOG=lootingglass=debug lootingglass
 ```
 
-The debug lines go into `lootingglass.log` too, so the log of such a run holds more of your items
-than the list above.
+These lines go into `lootingglass.log` too, so the log of such a run holds more of your items than
+the list above. The terminal also shows Qt's own messages, which don't go into the log and can
+name your home folder, so read them before you paste them into a report.
