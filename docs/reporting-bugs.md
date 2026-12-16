@@ -62,17 +62,19 @@ The log is safe to attach to a public issue. It holds:
 - Folders Looting Glass works with, with your home folder written as `~`, so your user name isn't
   in them.
 
-It doesn't hold your account or character names, sellers' names, your chat, your clipboard, or any
-password or login. The only item text in it is the unmatched lines mentioned above, which read
-the same on everyone's items.
-
-The log is plain text: open it in Notepad or any text editor to read it before you attach it.
+Looting Glass doesn't write your account or character names, sellers' names, your chat, your
+clipboard, or any password or login to it. Error messages go in as they are, though, and one can
+quote what went wrong: a mistyped line of `config.toml`, say. The log is plain text, so open it in
+Notepad or any text editor and read it before you attach it.
 
 ## More detail on Linux
 
-Started from a terminal with debug output, Looting Glass also prints each trade search it sends and
-the rate limits the trade site replies with:
+Started from a terminal with debug output, Looting Glass also prints each trade search it sends,
+with the item's mods, and the rate limits the trade site replies with:
 
 ```bash
 RUST_LOG=lootingglass=debug lootingglass
 ```
+
+That goes into `lootingglass.log` too, so the log of such a run holds more of your items than the
+list above.

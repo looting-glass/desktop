@@ -2,24 +2,29 @@
 //! to the debugger, where a player can't find them, and some problems are only told there: the
 //! overlay's placement, the overlay not getting the keyboard, a QML error.
 
-use std::ffi::{CStr, c_char};
+use std::ffi::{CStr, c_char, c_int};
+
+// Qt's `QtMsgType` values.
+const QT_DEBUG: c_int = 0;
+const QT_WARNING: c_int = 1;
+const QT_INFO: c_int = 4;
 
 /// Called from Qt's message handler (cpp/main.cpp), on any thread: log Qt's `message` of type
 /// `kind` (`QtMsgType`) from `category`.
 #[unsafe(no_mangle)]
-extern "C" fn lootingglass_qt_log(kind: i32, category: *const c_char, message: *const c_char) {
+extern "C" fn lootingglass_qt_log(kind: c_int, category: *const c_char, message: *const c_char) {
     // SAFETY: the handler passes two NUL-terminated strings that live through the call.
     let (category, message) = unsafe { (CStr::from_ptr(category), CStr::from_ptr(message)) };
     log::log!(level(kind), "{}", line(&category.to_string_lossy(), &message.to_string_lossy()));
 }
 
 /// The log level for a Qt message of type `kind` (`QtMsgType`).
-fn level(kind: i32) -> log::Level {
+fn level(kind: c_int) -> log::Level {
     match kind {
-        0 => log::Level::Debug,
-        4 => log::Level::Info,
-        1 => log::Level::Warn,
-        // Critical (2) and fatal (3); Qt ends the app after logging a fatal one.
+        QT_DEBUG => log::Level::Debug,
+        QT_INFO => log::Level::Info,
+        QT_WARNING => log::Level::Warn,
+        // Critical and fatal; Qt ends the app after logging a fatal one.
         _ => log::Level::Error,
     }
 }

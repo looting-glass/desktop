@@ -12,9 +12,8 @@ your changes from `main` and don't hand it to players.
 
 ## Reporting a bug
 
-[Open an issue](https://github.com/looting-glass/desktop/issues) with the debug output,
-your desktop and how you installed Looting Glass; [Troubleshooting](docs/troubleshooting.md#something-else)
-says how to get the output. If it's about one item, paste the item's text (Ctrl+C in game).
+[Reporting a bug](docs/reporting-bugs.md) says what to put in a report and where to find the log
+to attach.
 Hyprland, Sway, Umbriel and Windows are experimental, so a report that something works there
 helps too.
 

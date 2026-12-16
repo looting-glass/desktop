@@ -104,9 +104,11 @@ impl Write for Output {
     }
 }
 
-/// The home folder, as it's written in the paths of log lines: as it is, and on Windows also with
-/// forward slashes, as in a `file:///C:/Users/Anna/…` URL.
-struct Home(Vec<String>);
+/// The home folder, as it starts the paths in log lines, each with the `~` it's written as: with
+/// forward slashes, and on Windows also with backslashes, as Windows writes it (a
+/// `file:///C:/Users/Anna/…` URL has forward ones). The separator after it keeps a neighbour such
+/// as `/home/annabelle` as it is.
+struct Home(Vec<(String, &'static str)>);
 
 impl Home {
     fn new(home: Option<&Path>) -> Home {
@@ -116,15 +118,19 @@ impl Home {
         };
         let home = home.display().to_string();
         let forward = home.replace('\\', "/");
-        Home(if forward == home { vec![home] } else { vec![home, forward] })
+        let mut folders = vec![(format!("{forward}/"), "~/")];
+        if forward != home {
+            folders.push((format!("{home}\\"), "~\\"));
+        }
+        Home(folders)
     }
 
     /// `line` with the home folder written as `~`.
     fn hide<'a>(&self, line: &'a str) -> Cow<'a, str> {
         let mut line = Cow::Borrowed(line);
-        for home in &self.0 {
-            if line.contains(home.as_str()) {
-                line = Cow::Owned(line.replace(home.as_str(), "~"));
+        for (folder, tilde) in &self.0 {
+            if line.contains(folder.as_str()) {
+                line = Cow::Owned(line.replace(folder.as_str(), tilde));
             }
         }
         line
@@ -208,6 +214,7 @@ mod tests {
         );
         assert_eq!(home.hide("wrote /home/anna/a and /home/anna/b"), "wrote ~/a and ~/b", "every time it's named");
         assert!(matches!(home.hide("search: 5 matches"), Cow::Borrowed(_)), "a line without it is left as it is");
+        assert_eq!(home.hide("/home/annabelle/notes.txt"), "/home/annabelle/notes.txt", "only that folder");
     }
 
     #[test]

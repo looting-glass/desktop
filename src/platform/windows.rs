@@ -87,8 +87,8 @@ impl Platform for Windows {
             while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
                 match msg.message {
                     WM_HOTKEY => {
-                        if let Some((id, ev)) = shortcuts.get(msg.wParam) {
-                            shortcut_press::pass_on(&tx, id, ev.clone());
+                        if let Some(shortcut) = shortcuts.get(msg.wParam) {
+                            shortcut_press::pass_on(&tx, &shortcut.id, shortcut.event.clone());
                         }
                     }
                     WM_RELOAD => shortcuts = register_all(shortcuts.len()),
@@ -239,9 +239,8 @@ static GAME_IN_FRONT: AtomicBool = AtomicBool::new(true);
 static PAUSED: AtomicBool = AtomicBool::new(false);
 
 /// (Re-)register the configured hotkeys that are active now (`Scope::active`) for the current
-/// thread, none while paused; returns every shortcut's id and event by hotkey id, so hotkey ids
-/// stay the same.
-fn register_all(previous: usize) -> Vec<(String, Event)> {
+/// thread, none while paused; returns every shortcut by hotkey id, so hotkey ids stay the same.
+fn register_all(previous: usize) -> Vec<Shortcut> {
     for id in 0..previous {
         // SAFETY: plain values; unregistering an id this thread didn't register just fails.
         unsafe { UnregisterHotKey(std::ptr::null_mut(), id as i32) };
@@ -250,9 +249,9 @@ fn register_all(previous: usize) -> Vec<(String, Event)> {
     let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
     let mut shortcuts = Vec::new();
     for (id, (key, shortcut)) in bindings().into_iter().enumerate() {
-        let scope = shortcut.scope;
-        shortcuts.push((shortcut.id, shortcut.event));
-        if paused || key.trim().is_empty() || !scope.active(game_in_front) {
+        let active = shortcut.scope.active(game_in_front);
+        shortcuts.push(shortcut);
+        if paused || key.trim().is_empty() || !active {
             continue;
         }
         let Some((mods, vk)) = hotkey::parse(&key, &layout_key) else {
