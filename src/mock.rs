@@ -50,6 +50,7 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Monsters reflect #% of Elemental Damage"),
     // PoE 2 tablet mods (`dev/tablet-*.txt`), worded as the trade site lists them.
     (None, "Breaches in Map have #% increased Pack Size"),
+    (None, "Delirium Fog in Map applies #% increased Deliriousness to Players"),
     (None, "Breach Hives in Map have an additional wave of Hiveborn Monsters"),
     (None, "Unstable Breaches in Map take an additional second to collapse after timer is filled"),
     (None, "Unstable Breaches in Map spawn an additional Rare Monster when Stabilised"),

@@ -441,6 +441,14 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_reduced_roll_is_searched_give_or_take_the_tolerance() {
+        // "3(10--10)% reduced Deliriousness" is -3% increased; 20% tolerance either side.
+        let s = spec_for(include_str!("../../dev/tablet-poe2.txt"), Game::Poe2);
+        let fog = filter(&s, "3% reduced Deliriousness");
+        assert_eq!((fog.min, fog.max, fog.range.as_deref()), (Some(-4.0), Some(-2.0), Some("-10–10")));
+    }
+
+    #[test]
     fn poe2_matches_a_count_to_the_stat_written_for_one() {
         // The trade site lists "an additional wave"; the item has 5 of them.
         let s = spec_for(include_str!("../../dev/tablet-breach-poe2.txt"), Game::Poe2);

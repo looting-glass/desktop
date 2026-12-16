@@ -85,7 +85,8 @@ pub struct Mod {
 
 impl Mod {
     /// The mod of one stat written over several lines ("Adds an Otherworldy Breach to a Map",
-    /// "5 uses remaining"): their texts on lines of their own, their numbers in order.
+    /// "5 uses remaining"): their texts on lines of their own, their numbers in order. `lines` is
+    /// never empty.
     pub fn joined(lines: &[Mod]) -> Mod {
         let join = |part: fn(&Mod) -> &str| lines.iter().map(part).collect::<Vec<_>>().join("\n");
         Mod {

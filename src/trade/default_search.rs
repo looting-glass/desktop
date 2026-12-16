@@ -3,7 +3,7 @@
 //! `prepare` loads the data and calls `default_search`.
 
 use super::game_data::GameData;
-use super::stat_match::{stat_match, stat_mods};
+use super::stat_match::{StatMatch, mod_stats};
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
 use crate::item::{Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
@@ -223,23 +223,22 @@ struct StatFilter<'a> {
 
 /// A filter for each of the item's mods the trade site has a stat for.
 fn stat_filters<'a>(item: &'a Item, game: Game, data: &GameData, trade: &TradeConfig) -> Vec<StatFilter<'a>> {
-    stat_mods(&item.mods, game, data)
+    mod_stats(&item.mods, game, data)
         .into_iter()
-        .filter_map(|m| Some(StatFilter { filter: stat_filter(item, &m, game, data, trade)?, of: m }))
+        .filter_map(|(m, found)| {
+            let Some(found) = found else {
+                log::info!("no trade stat for {} mod: {:?}", m.kind.name(), m.template);
+                return None;
+            };
+            Some(StatFilter { filter: stat_filter(item, &m, &found, trade), of: m })
+        })
         .collect()
 }
 
-/// The filter for the item's mod `m`, around its roll, or none when the trade site has no stat
-/// for it.
-fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeConfig) -> Option<Filter> {
-    let group = m.kind.name();
-    let Some(found) = stat_match(m, game, data) else {
-        log::info!("no trade stat for {group} mod: {:?}", m.template);
-        return None;
-    };
+/// The filter for the item's mod `m`, the stats `found` for it, around its roll.
+fn stat_filter(item: &Item, m: &Mod, found: &StatMatch, trade: &TradeConfig) -> Filter {
     let id = &found.ids.iter().find(|(_, local)| *local == item.has_local_props).unwrap_or(&found.ids[0]).0;
-    // The roll as the stat counts it: 19% reduced is -19% increased.
-    let sign = if found.negated { -1.0 } else { 1.0 };
+    let sign = found.sign();
     let values: Vec<f64> = m.values.iter().map(|v| v * sign).collect();
     let ranges: Vec<(f64, f64)> = m.ranges.iter().map(|&(low, high)| roll_range(low * sign, high * sign)).collect();
     let average = |values: &mut dyn Iterator<Item = f64>, n: usize| values.sum::<f64>() / n as f64;
@@ -253,13 +252,14 @@ fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeC
     };
     let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
     let important = IMPORTANT.iter().any(|k| m.template.contains(k));
-    let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), group, important, bounds);
+    let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), m.kind.name(), important, bounds);
     stat.tier = m.tier;
+    // The range and roll as the item writes them, next to its text; min and max are the stat's.
     stat.range = (!m.ranges.is_empty()).then(|| ranges_text(&m.ranges));
     if !found.by_text {
         stat.roll = Some(values_text(&m.values));
     }
-    Some(stat)
+    stat
 }
 
 /// Which stat filters start on, beyond the important ones: all of them when there are few, and a
@@ -407,10 +407,15 @@ impl Bounds {
 }
 
 /// The range a stat filter searches around a rolled `value`: `tolerance` percent either side,
-/// widened to whole numbers (74 at 10% is 66–82), and never below zero. Open for a value of zero
-/// or less, which has nothing to bound.
+/// widened to whole numbers (74 at 10% is 66–82), and never across zero. A negative value, a
+/// "reduced" mod counted against its "increased" stat, is spanned the same way below zero (-74
+/// is -82 to -66). Open for zero, which has nothing to bound.
 fn span(value: f64, tolerance: u32) -> Bounds {
-    if value <= 0.0 {
+    if value < 0.0 {
+        let mirrored = span(-value, tolerance);
+        return Bounds { min: mirrored.max.map(|max| -max), max: mirrored.min.map(|min| -min) };
+    }
+    if value == 0.0 {
         return Bounds::ANY;
     }
     // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
@@ -467,7 +472,8 @@ mod tests {
         assert_eq!(span(90.0, 30), Bounds { min: Some(63.0), max: Some(117.0) });
         assert_eq!(span(52.0, 0), Bounds { min: Some(52.0), max: Some(52.0) }, "no tolerance: the exact roll");
         assert_eq!(span(0.0, 10), Bounds::ANY);
-        assert_eq!(span(-12.0, 10), Bounds::ANY, "nothing to bound");
+        assert_eq!(span(-12.0, 10), Bounds { min: Some(-14.0), max: Some(-10.0) }, "a reduced roll, below zero");
+        assert_eq!(span(-10.0, 150), Bounds { min: Some(-25.0), max: Some(0.0) }, "stops at zero from below too");
         assert_eq!(span(10.0, 150), Bounds { min: Some(0.0), max: Some(25.0) }, "a tolerance over 100% stops at zero");
     }
 
