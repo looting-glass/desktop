@@ -3,10 +3,12 @@
 //! `prepare` loads the data and calls `default_search`.
 
 use super::game_data::GameData;
+use super::stat_match::{stat_match, stat_mods};
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
-use crate::item::{Item, Mod, ModKind, Rarity, ranges_text, values_text};
+use crate::item::{Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
+use std::borrow::Cow;
 
 /// The default search for `item`, with `data` for its game and the trade settings in `cfg`.
 pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
@@ -26,7 +28,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
     let totals = known_totals(item, game, data);
     for total in totals.iter().filter(|t| replaces_its_mods(item, t)) {
         // The mods stay listed, off, for an exact search.
-        stats.iter_mut().filter(|s| total.covers(s.of)).for_each(|s| s.filter.enabled = false);
+        stats.iter_mut().filter(|s| total.covers(&s.of)).for_each(|s| s.filter.enabled = false);
     }
     filters.extend(totals.iter().map(|t| {
         filter(FilterId::from(t.pseudo.id), t.label(), "pseudo", replaces_its_mods(item, t), span(t.value, cfg.trade.stat_tolerance))
@@ -216,47 +218,45 @@ fn flag_filters(item: &Item, game: Game) -> Vec<Filter> {
 /// the mod.
 struct StatFilter<'a> {
     filter: Filter,
-    of: &'a Mod,
+    of: Cow<'a, Mod>,
 }
 
 /// A filter for each of the item's mods the trade site has a stat for.
 fn stat_filters<'a>(item: &'a Item, game: Game, data: &GameData, trade: &TradeConfig) -> Vec<StatFilter<'a>> {
-    item.mods.iter().filter_map(|m| Some(StatFilter { filter: stat_filter(item, m, game, data, trade)?, of: m })).collect()
+    stat_mods(&item.mods, game, data)
+        .into_iter()
+        .filter_map(|m| Some(StatFilter { filter: stat_filter(item, &m, game, data, trade)?, of: m }))
+        .collect()
 }
 
 /// The filter for the item's mod `m`, around its roll, or none when the trade site has no stat
 /// for it.
 fn stat_filter(item: &Item, m: &Mod, game: Game, data: &GameData, trade: &TradeConfig) -> Option<Filter> {
     let group = m.kind.name();
-    // PoE 2's trade data drops the leading "+" ("# to maximum Mana"); PoE 1 keeps it, so the
-    // fallback is PoE 2-only to avoid matching a different PoE 1 stat.
-    let ids = data
-        .stats(group, &m.template)
-        .or_else(|| (game == Game::Poe2).then(|| data.stats(group, &m.template.replace("+#", "#"))).flatten());
-    // Option stats are listed with their numbers ("Added Small Passive Skills grant: 12%
-    // increased Fire Damage"), so match the mod's own text. A stat matched by its full text has
-    // nothing left to compare ("1 Added Passive Skill is …").
-    let by_text = ids.is_none();
-    let Some(ids) = ids.or_else(|| data.stats(group, &m.text)) else {
+    let Some(found) = stat_match(m, game, data) else {
         log::info!("no trade stat for {group} mod: {:?}", m.template);
         return None;
     };
-    let id = &ids.iter().find(|(_, local)| *local == item.has_local_props).unwrap_or(&ids[0]).0;
+    let id = &found.ids.iter().find(|(_, local)| *local == item.has_local_props).unwrap_or(&found.ids[0]).0;
+    // The roll as the stat counts it: 19% reduced is -19% increased.
+    let sign = if found.negated { -1.0 } else { 1.0 };
+    let values: Vec<f64> = m.values.iter().map(|v| v * sign).collect();
+    let ranges: Vec<(f64, f64)> = m.ranges.iter().map(|&(low, high)| roll_range(low * sign, high * sign)).collect();
     let average = |values: &mut dyn Iterator<Item = f64>, n: usize| values.sum::<f64>() / n as f64;
     // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
-    let tier_min = (trade.min_from_tier && !by_text && m.ranges.len() == m.values.len() && !m.ranges.is_empty())
-        .then(|| average(&mut m.ranges.iter().map(|r| r.0), m.ranges.len()).floor());
-    let rolled = if m.values.is_empty() || by_text {
+    let tier_min = (trade.min_from_tier && !found.by_text && ranges.len() == values.len() && !ranges.is_empty())
+        .then(|| average(&mut ranges.iter().map(|r| r.0), ranges.len()).floor());
+    let rolled = if values.is_empty() || found.by_text {
         Bounds::ANY
     } else {
-        span(average(&mut m.values.iter().copied(), m.values.len()), trade.stat_tolerance)
+        span(average(&mut values.iter().copied(), values.len()), trade.stat_tolerance)
     };
     let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
     let important = IMPORTANT.iter().any(|k| m.template.contains(k));
     let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), group, important, bounds);
     stat.tier = m.tier;
     stat.range = (!m.ranges.is_empty()).then(|| ranges_text(&m.ranges));
-    if !by_text {
+    if !found.by_text {
         stat.roll = Some(values_text(&m.values));
     }
     Some(stat)

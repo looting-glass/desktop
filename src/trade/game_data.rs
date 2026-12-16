@@ -86,6 +86,8 @@ fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error>
 pub struct GameData {
     /// (stat group, text with `#`) -> [(stat id, is local)]
     stats: HashMap<(String, String), Vec<(String, bool)>>,
+    /// (stat group, [count-free](count_free) text) -> the text `stats` has it under.
+    count_free_texts: HashMap<(String, String), String>,
     /// Known base types, longest first (for resolving magic item names).
     bases: Vec<String>,
 }
@@ -106,18 +108,26 @@ impl GameData {
                 by_text.entry((group_id.clone(), text)).or_default().push((id, local));
             }
         }
+        let count_free_texts = by_text.keys().map(|(group, text)| ((group.clone(), count_free(text)), text.clone())).collect();
         let mut bases: Vec<String> =
             items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named).filter_map(|e| e.base.0).collect();
         // Longest first, and repeats side by side for `dedup`.
         bases.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         bases.dedup();
-        GameData { stats: by_text, bases }
+        GameData { stats: by_text, count_free_texts, bases }
     }
 
     /// The trade stats in `group` with the text `text` (numbers as `#`), with whether each is
     /// the local one.
     pub fn stats(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
         self.stats.get(&(group.to_string(), text.to_string())).map(Vec::as_slice)
+    }
+
+    /// The trade stats in `group` whose text reads as `text` for any count: "# additional waves"
+    /// finds the stat listed as "an additional wave".
+    pub fn stats_for_any_count(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
+        let listed = self.count_free_texts.get(&(group.to_string(), count_free(text)))?;
+        self.stats(group, listed)
     }
 
     /// Whether the trade site has a stat with the id `id`.
@@ -144,6 +154,16 @@ impl GameData {
     pub fn stat_count(&self) -> usize {
         self.stats.len()
     }
+}
+
+/// `text` worded the same for one as for any count. The trade site lists a counted stat for one
+/// ("an additional wave", "# use remaining" on its own line), the game writes the count it has
+/// ("5 additional waves", "5 uses remaining").
+fn count_free(text: &str) -> String {
+    let word_stem = |word: &str| word.strip_suffix('s').unwrap_or(word).to_string();
+    let line_stem =
+        |line: &str| line.trim().replace("an additional ", "# additional ").split(' ').map(word_stem).collect::<Vec<_>>().join(" ");
+    text.lines().map(line_stem).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

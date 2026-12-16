@@ -83,6 +83,22 @@ pub struct Mod {
     pub ranges: Vec<(f64, f64)>,
 }
 
+impl Mod {
+    /// The mod of one stat written over several lines ("Adds an Otherworldy Breach to a Map",
+    /// "5 uses remaining"): their texts on lines of their own, their numbers in order.
+    pub fn joined(lines: &[Mod]) -> Mod {
+        let join = |part: fn(&Mod) -> &str| lines.iter().map(part).collect::<Vec<_>>().join("\n");
+        Mod {
+            kind: lines[0].kind,
+            text: join(|m| &m.text),
+            template: join(|m| &m.template),
+            values: lines.iter().flat_map(|m| m.values.iter().copied()).collect(),
+            tier: lines[0].tier,
+            ranges: lines.iter().flat_map(|m| m.ranges.iter().copied()).collect(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Item {
     pub class: String,
@@ -348,7 +364,9 @@ pub fn parse(text: &str) -> Option<Item> {
 
 fn header_kind(header: &str) -> Option<ModKind> {
     let h = header.to_lowercase();
-    if h.contains("desecrated") {
+    if h.contains("implicit") {
+        Some(ModKind::Implicit)
+    } else if h.contains("desecrated") {
         Some(ModKind::Desecrated)
     } else if h.contains("fractured") {
         Some(ModKind::Fractured)
@@ -361,8 +379,9 @@ fn header_kind(header: &str) -> Option<ModKind> {
 
 /// `[Presence|Presence]` / `[Presence]` keyword markup -> plain word.
 static KEYWORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(?:[^\]|]*\|)?([^\]]*)\]").unwrap());
-/// Roll ranges from advanced descriptions: `13(10-15)` -> `13`, keeping `10` and `15`.
-static ROLL_RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d)\((-?\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)").unwrap());
+/// Roll ranges from advanced descriptions: `13(10-15)` -> `13`, keeping `10` and `15`. Either end
+/// can be negative: `3(10--10)% reduced` rolls from 10% reduced to 10% increased.
+static ROLL_RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)").unwrap());
 /// A map's area bonus line: "Atlas Drops: +46% (augmented)".
 static MAP_BONUS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][A-Za-z ]+): \+(\d+)%").unwrap());
 /// `(Tier: 4)` in an advanced description's mod header. Crafted mods have a `(Rank: N)` instead.
@@ -553,6 +572,23 @@ mod tests {
         assert_eq!(fatigue.ranges, vec![(25.0, 30.0)], "a range listed high to low is put in order");
 
         assert!(!parse(RING).unwrap().is_map());
+    }
+
+    #[test]
+    fn a_range_that_crosses_zero_is_read() {
+        // "3(10--10)% reduced": the roll can go from 10% reduced to 10% increased.
+        let tablet = parse(include_str!("../dev/tablet-poe2.txt")).unwrap();
+        let fog = tablet.mods.iter().find(|m| m.text.contains("Deliriousness")).unwrap();
+        assert_eq!(fog.template, "Delirium Fog in Map applies #% reduced Deliriousness to Players");
+        assert_eq!((&fog.values, &fog.ranges), (&vec![3.0], &vec![(-10.0, 10.0)]));
+    }
+
+    #[test]
+    fn lines_under_an_implicit_header_are_implicit() {
+        // PoE 2's tablets list their implicit under a header, without "(implicit)" after it.
+        let tablet = parse(include_str!("../dev/tablet-breach-poe2.txt")).unwrap();
+        let implicits: Vec<&str> = tablet.mods.iter().filter(|m| m.kind == ModKind::Implicit).map(|m| m.template.as_str()).collect();
+        assert_eq!(implicits, ["Adds an Otherworldy Breach to a Map", "# uses remaining"]);
     }
 
     #[test]

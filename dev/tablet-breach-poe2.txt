@@ -1,0 +1,24 @@
+Item Class: Tablet
+Rarity: Unique
+Wraeclast Besieged
+Breach Tablet
+--------
+Item Level: 75
+--------
+{ Implicit Modifier }
+Adds an Otherworldy Breach to a Map
+5 uses remaining
+--------
+{ Unique Modifier }
+Breach Hives in Map have 5(2-5) additional waves of Hiveborn Monsters
+{ Unique Modifier }
+Breaches in Map have 19(20--10)% reduced Pack Size
+{ Unique Modifier }
+Unstable Breaches in Map take 120 additional seconds to collapse after timer is filled
+{ Unique Modifier }
+Unstable Breaches in Map spawn 4(2-5) additional Rare Monsters when Stabilised
+--------
+In his broken madness, Xesht spills forth the hordes,
+reaching out to wreak pain and ruination.
+--------
+Can be used in a personal Map Device to add modifiers to a Map.

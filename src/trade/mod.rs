@@ -5,6 +5,7 @@ mod filter_id;
 mod game_data;
 mod listed_item;
 mod rarity_search;
+mod stat_match;
 
 use default_search::{default_search, resolve_base};
 use game_data::GameData;
@@ -426,6 +427,37 @@ pub(crate) mod tests {
         let dmg = filter(&s, "increased Damage");
         assert_eq!((dmg.min, dmg.max), (Some(65.0), Some(89.0)), "bottom of the tier's range, max as before");
         assert_eq!(filter(&s, "Minion Skills").min, Some(3.0), "no range: tolerance as before");
+    }
+
+    #[test]
+    fn poe2_searches_a_reduced_mod_as_its_increased_stat_with_a_minus() {
+        // "19(20--10)% reduced Pack Size": the trade site lists only "#% increased Pack Size".
+        let mut c = cfg(Game::Poe2);
+        c.trade.min_from_tier = true;
+        let s = block(prepare(&parse(include_str!("../../dev/tablet-breach-poe2.txt")).unwrap(), &c)).unwrap();
+        let pack_size = filter(&s, "19% reduced Pack Size");
+        assert!(pack_size.id.to_string().starts_with("explicit."));
+        assert_eq!(pack_size.min, Some(-20.0), "20% reduced at worst is -20% increased");
+    }
+
+    #[test]
+    fn poe2_matches_a_count_to_the_stat_written_for_one() {
+        // The trade site lists "an additional wave"; the item has 5 of them.
+        let s = spec_for(include_str!("../../dev/tablet-breach-poe2.txt"), Game::Poe2);
+        let waves = filter(&s, "5 additional waves of Hiveborn Monsters");
+        assert_eq!((waves.min, waves.max, waves.range.as_deref()), (Some(4.0), Some(6.0), Some("2–5")));
+        filter(&s, "120 additional seconds to collapse");
+        filter(&s, "4 additional Rare Monsters when Stabilised");
+    }
+
+    #[test]
+    fn poe2_matches_a_stat_listed_over_several_lines() {
+        // A tablet's implicit is one trade stat: "Adds an Otherworldy Breach to a Map \n# use remaining".
+        let s = spec_for(include_str!("../../dev/tablet-breach-poe2.txt"), Game::Poe2);
+        let implicit = filter(&s, "Adds an Otherworldy Breach to a Map\n5 uses remaining");
+        assert!(implicit.id.to_string().starts_with("implicit."));
+        assert_eq!((implicit.min, implicit.max), (Some(4.0), Some(6.0)));
+        assert!(!s.filters.iter().any(|f| f.label == "5 uses remaining"), "the lines aren't searched apart too");
     }
 
     #[test]

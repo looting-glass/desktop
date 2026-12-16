@@ -48,6 +48,12 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Area contains a Mirage"),
     (None, "#% increased Magic Monsters"),
     (None, "Monsters reflect #% of Elemental Damage"),
+    // PoE 2 tablet mods (`dev/tablet-*.txt`), worded as the trade site lists them.
+    (None, "Breaches in Map have #% increased Pack Size"),
+    (None, "Breach Hives in Map have an additional wave of Hiveborn Monsters"),
+    (None, "Unstable Breaches in Map take an additional second to collapse after timer is filled"),
+    (None, "Unstable Breaches in Map spawn an additional Rare Monster when Stabilised"),
+    (None, "Adds an Otherworldy Breach to a Map \n# use remaining"),
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
 const OPTION_STATS: &[(&str, &str, &str)] =
