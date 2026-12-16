@@ -56,8 +56,7 @@ The log is meant to be safe to attach to a public issue. It holds:
 - The Looting Glass version, your operating system and, on Linux, how Looting Glass works with
   your desktop.
 - Each shortcut you pressed, and how far the price check got: what kind of item it was (such as
-  "Rare Boots"), whether the overlay opened and got the keyboard, where on the screen it was placed
-  (on Windows, and on Linux desktops where the overlay is an ordinary window), and any error.
+  "Rare Boots"), whether the overlay opened, and any error.
 - Your league, how many listings a search found, and the lines of item text Looting Glass couldn't
   match to the trade site, with their numbers left out (`#% increased Bolt Speed`).
 - Folders Looting Glass works with, with your home folder written as `~`, so your user name isn't
@@ -65,18 +64,17 @@ The log is meant to be safe to attach to a public issue. It holds:
 
 Looting Glass doesn't write your account or character names, sellers' names, your chat, your
 clipboard, or any password or login to it. Error messages go in as they are, though, and one can
-quote what went wrong: a mistyped line of `config.toml`, say, or the start of data the overlay
-couldn't read. The log is plain text, so open it in
+quote what went wrong: a mistyped line of `config.toml`, say. The log is plain text, so open it in
 Notepad or any text editor and read it before you attach it.
 
 ## More detail on Linux
 
 Started from a terminal with debug output, Looting Glass also prints each trade search it sends,
-with the item's mods, and the rate limits the trade site replies with:
+with the item's mods, the rate limits the trade site replies with, and Qt's own messages:
 
 ```bash
-RUST_LOG=lootingglass=debug lootingglass
+RUST_LOG=lootingglass=debug QT_FORCE_STDERR_LOGGING=1 lootingglass
 ```
 
-That goes into `lootingglass.log` too, so the log of such a run holds more of your items than the
-list above.
+The debug lines go into `lootingglass.log` too, so the log of such a run holds more of your items
+than the list above.
