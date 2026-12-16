@@ -2,7 +2,7 @@
 //! name (`C:\Users\Anna`, `/home/anna`), and the log is meant to be attached to a public bug report.
 
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The home folder, as it starts the paths in log lines (`/home/anna/`, `C:\Users\Anna\`), and
 /// the `~` it's written as instead. The separator after it keeps a neighbour such as
@@ -16,8 +16,10 @@ impl HomeFolder {
         let Some(home) = home.filter(|h| h.parent().is_some()) else {
             return HomeFolder(None);
         };
-        // `HOME=/home/anna/` is as valid as without the slash; the components drop it.
-        let home = home.components().collect::<PathBuf>().display().to_string();
+        // `HOME=/home/anna/` is as valid as without the slash. Trimmed as text rather than rebuilt
+        // from its components, which on Windows would turn a `/` into `\`.
+        let home = home.to_string_lossy();
+        let home = home.trim_end_matches(['/', '\\']);
         let (separator, tilde) = if home.contains('\\') { ('\\', "~\\") } else { ('/', "~/") };
         HomeFolder(Some((format!("{home}{separator}"), tilde)))
     }
