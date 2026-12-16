@@ -2,7 +2,7 @@
 //! desktop's own shortcut settings.
 
 use crate::Event;
-use crate::platform::BindHelp;
+use crate::platform::{BindHelp, shortcut_press};
 use crate::shortcut_list::{Scope, Shortcut};
 use anyhow::{Context, Result};
 use ashpd::desktop::{
@@ -145,9 +145,7 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
             continue;
         }
         let Some(ev) = super::event(a.shortcut_id()) else { continue };
-        if let Err(e) = tx.try_send(ev) {
-            log::warn!("shortcut {} dropped: {e}", a.shortcut_id());
-        }
+        shortcut_press::pass_on(&tx, a.shortcut_id(), ev);
     }
     Ok(())
 }

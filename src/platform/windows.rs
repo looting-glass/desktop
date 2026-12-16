@@ -11,12 +11,12 @@
 //! - overlay:   frameless always-on-top Qt::Tool window (cpp/tool_window_overlay.cpp); PoE must
 //!              run in windowed fullscreen, exclusive fullscreen can't be overlaid
 
-use super::{Copied, Platform, hotkey, own_hotkeys};
+use super::{Copied, Platform, hotkey, own_hotkeys, shortcut_press};
 use crate::Event;
 use crate::config::{Config, Game};
 use crate::game_paste::Paste;
 use crate::platform::GameWindow;
-use crate::shortcut_list::Scope;
+use crate::shortcut_list::Shortcut;
 use anyhow::{Context, Result, bail};
 use std::ffi::{CString, c_char};
 use std::future::Future;
@@ -83,17 +83,15 @@ impl Platform for Windows {
             } else {
                 GAME_IN_FRONT.store(game_or_ours(GetForegroundWindow()), Ordering::SeqCst);
             }
-            let mut events = register_all(0);
+            let mut shortcuts = register_all(0);
             while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
                 match msg.message {
                     WM_HOTKEY => {
-                        if let Some(ev) = events.get(msg.wParam) {
-                            if let Err(e) = tx.try_send(ev.clone()) {
-                                log::warn!("hotkey dropped: {e}");
-                            }
+                        if let Some((id, ev)) = shortcuts.get(msg.wParam) {
+                            shortcut_press::pass_on(&tx, id, ev.clone());
                         }
                     }
-                    WM_RELOAD => events = register_all(events.len()),
+                    WM_RELOAD => shortcuts = register_all(shortcuts.len()),
                     _ => {}
                 }
             }
@@ -226,13 +224,10 @@ fn wide(s: &str) -> Vec<u16> {
 
 // ── Hotkeys ──────────────────────────────────────────────────────────────────
 
-/// Hotkey id (index) → (keys, event, scope), for every shortcut (`shortcut_list`).
-fn bindings() -> Vec<(String, Event, Scope)> {
+/// Hotkey id (index) → (keys, shortcut), for every shortcut (`shortcut_list`).
+fn bindings() -> Vec<(String, Shortcut)> {
     let cfg = Config::current();
-    crate::shortcut_list::all(&cfg.chat.commands)
-        .into_iter()
-        .map(|s| (cfg.shortcuts.keys(&s.id, s.default_keys), s.event, s.scope))
-        .collect()
+    crate::shortcut_list::all(&cfg.chat.commands).into_iter().map(|s| (cfg.shortcuts.keys(&s.id, s.default_keys), s)).collect()
 }
 
 /// Whether the game, or one of our own windows (the overlay has the keyboard after a check), is in
@@ -244,17 +239,19 @@ static GAME_IN_FRONT: AtomicBool = AtomicBool::new(true);
 static PAUSED: AtomicBool = AtomicBool::new(false);
 
 /// (Re-)register the configured hotkeys that are active now (`Scope::active`) for the current
-/// thread, none while paused; returns the events by id, all of them, so ids stay the same.
-fn register_all(previous: usize) -> Vec<Event> {
+/// thread, none while paused; returns every shortcut's id and event by hotkey id, so hotkey ids
+/// stay the same.
+fn register_all(previous: usize) -> Vec<(String, Event)> {
     for id in 0..previous {
         // SAFETY: plain values; unregistering an id this thread didn't register just fails.
         unsafe { UnregisterHotKey(std::ptr::null_mut(), id as i32) };
     }
     let paused = PAUSED.load(Ordering::SeqCst);
     let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
-    let mut events = Vec::new();
-    for (id, (key, ev, scope)) in bindings().into_iter().enumerate() {
-        events.push(ev);
+    let mut shortcuts = Vec::new();
+    for (id, (key, shortcut)) in bindings().into_iter().enumerate() {
+        let scope = shortcut.scope;
+        shortcuts.push((shortcut.id, shortcut.event));
         if paused || key.trim().is_empty() || !scope.active(game_in_front) {
             continue;
         }
@@ -267,7 +264,7 @@ fn register_all(previous: usize) -> Vec<Event> {
             log::warn!("hotkey {key} is already taken by another application");
         }
     }
-    events
+    shortcuts
 }
 
 /// The keyboard layout's virtual key for a character key, such as `,` or `ö`, or `None` where

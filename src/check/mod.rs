@@ -75,6 +75,7 @@ fn show_if(ticket: Ticket, change: impl FnOnce(&mut OverlayView) + Send + 'stati
 /// Show `msg` with no item: there was none to check (nothing copied, or not an item). The previous
 /// check's item would read as if the error were about it.
 fn show_no_item(item: Ticket, msg: String) {
+    log::warn!("no item to check: {msg}");
     show_if(item, |view| *view = OverlayView::no_item(msg));
 }
 
@@ -85,6 +86,7 @@ pub async fn price_check() {
         // Pressed again while waiting for the turn: that press's copy is the one wanted, and the
         // game needn't get this one's keys.
         if !admits(item) {
+            log::info!("price check: a newer press took over before the copy");
             return None;
         }
         // An open overlay stays on screen, saying it's copying, and only lets go of the keyboard:
@@ -166,10 +168,12 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
     let Some(item) = item::parse(&text) else {
         return show_no_item(ticket, NOT_AN_ITEM.into());
     };
+    log::info!("price check: {:?} {}", item.rarity, item.class);
     ratelimit::refresh_warning();
     let cfg = follow_game(window, &item).await;
     // Another check may have started meanwhile; then this one has nothing more to fetch.
     if !admits(ticket) {
+        log::info!("price check: a newer one took over");
         return;
     }
     let Some(map_view) = new_map_view(ticket) else { return };
@@ -184,7 +188,10 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
     update_if(ticket, |view| view.info_url = info_url);
     let spec = match trade::prepare(&item, &cfg).await {
         Ok(s) => s,
-        Err(e) => return show_if(ticket, move |view| view.fail(format!("{e:#}"))),
+        Err(e) => {
+            log::warn!("price check: {e:#}");
+            return show_if(ticket, move |view| view.fail(format!("{e:#}")));
+        }
     };
     let shown = EditedSpec::new(spec.clone());
     update_if(ticket, |view| view.spec = Some(shown));

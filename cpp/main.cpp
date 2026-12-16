@@ -142,6 +142,15 @@ static void restoreQpa(const std::optional<QByteArray> &before)
 
 #endif
 
+// Implemented in Rust (src/qt_log.rs): writes a Qt message of type `type` to the app's log.
+extern "C" void lootingglass_qt_log(int type, const char *category, const char *message);
+
+// Every Qt message, QML's included, goes to the app's log, which is on stderr and in its file.
+static void logToRust(QtMsgType type, const QMessageLogContext &context, const QString &message)
+{
+    lootingglass_qt_log(type, context.category ? context.category : "default", message.toUtf8().constData());
+}
+
 // Implemented in Rust (src/bridge.rs): Looting Glass's User-Agent as NUL-terminated UTF-8 in
 // buf, returning the size it needs with the NUL.
 extern "C" size_t lootingglass_user_agent(char *buf, size_t len);
@@ -185,8 +194,6 @@ struct QtStart {
     const char *quickStyle;
     // Draw with Qt Quick's software renderer rather than the GPU (renderer::Renderer).
     bool software;
-    // Print Qt's messages, QML's included, on stderr even when it isn't a terminal.
-    bool logToStderr;
 };
 
 extern "C" int lootingglass_qt_main(const QtStart *start)
@@ -194,8 +201,7 @@ extern "C" int lootingglass_qt_main(const QtStart *start)
     static int argc = 1;
     static char arg0[] = "lootingglass";
     static char *argv[] = {arg0, nullptr};
-    if (start->logToStderr)
-        qputenv("QT_FORCE_STDERR_LOGGING", "1");
+    qInstallMessageHandler(logToRust);
 
 #ifdef LOOTINGGLASS_LAYER_SHELL
     const auto qpaBefore = preferWayland();

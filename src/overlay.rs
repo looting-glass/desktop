@@ -43,6 +43,9 @@ pub fn show_if(still_wanted: impl FnOnce() -> bool + Send + 'static, change: imp
     ui(|mut b| {
         if still_wanted() {
             set(b.as_mut(), change);
+            if !b.overlay_visible() {
+                log::info!("overlay opened");
+            }
             b.set_overlay_visible(true);
         }
     });

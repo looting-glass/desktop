@@ -3,6 +3,7 @@
 #include "overlay_properties.h"
 
 #include <QCursor>
+#include <QDebug>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWindow>
@@ -24,6 +25,9 @@ void makeToolWindowOverlay(QWindow *w)
     QObject::connect(w, &QWindow::visibleChanged, w, [w, place](bool visible) {
         if (visible) {
             place(true);
+            // Where it went, for a bug report about an overlay that didn't show: off its monitor
+            // reads at once next to the monitor's own rectangle.
+            qInfo().noquote() << "overlay placed at" << w->geometry() << "on" << w->screen()->name() << w->screen()->geometry();
             w->requestActivate();
         }
     });

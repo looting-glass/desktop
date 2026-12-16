@@ -160,6 +160,7 @@ ApplicationWindow {
         id: keyboardBack
         interval: 200
         onTriggered: if (win.visible && !win.active) {
+            console.warn("The overlay didn't get the keyboard, so it's shown again")
             Backend.overlayVisible = false
             Backend.overlayVisible = true
         }

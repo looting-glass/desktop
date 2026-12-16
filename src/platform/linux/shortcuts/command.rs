@@ -3,7 +3,7 @@
 //! single-instance lock. The message is the id and a newline.
 
 use crate::Event;
-use crate::platform::BindHelp;
+use crate::platform::{BindHelp, shortcut_press};
 use anyhow::{Context, Result};
 use std::convert::Infallible;
 use std::io::Write;
@@ -82,9 +82,7 @@ async fn receive(stream: UnixStream, tx: async_channel::Sender<Event>) {
     let Some(event) = super::event(id) else {
         return log::warn!("trigger: unknown shortcut {id:?}");
     };
-    if let Err(e) = tx.try_send(event) {
-        log::warn!("trigger: couldn't pass on {id}: {e}");
-    }
+    shortcut_press::pass_on(&tx, id, event);
 }
 
 /// The commands to bind keys to, one per shortcut.

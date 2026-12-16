@@ -49,6 +49,7 @@ mod pinned_trades_model;
 mod placement;
 mod platform;
 mod pseudo;
+mod qt_log;
 mod ratelimit;
 mod renderer;
 mod search_filters;
@@ -318,8 +319,6 @@ struct QtStart {
     quick_style: *const std::ffi::c_char,
     /// Draw with Qt Quick's software renderer rather than the GPU.
     software: bool,
-    /// Print Qt's messages, QML's included, on stderr even when it isn't a terminal.
-    log_to_stderr: bool,
 }
 
 unsafe extern "C" {
@@ -383,7 +382,7 @@ fn single_instance() -> bool {
 fn main() {
     measure::start_clock();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
-        .target(env_logger::Target::Pipe(Box::new(log_file::Output)))
+        .target(env_logger::Target::Pipe(Box::new(log_file::Output::default())))
         .init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {
@@ -401,6 +400,8 @@ fn main() {
     if !dev::dev_run() {
         log_file::start(&Config::dir());
     }
+    // A log attached to a bug report says which version and system it came from.
+    log::info!("Looting Glass {} on {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
     cxx_qt::init_crate!(cxx_qt_lib);
     cxx_qt::init_qml_module!("dev.lootingglass");
     let desktop_colors = *DESKTOP_COLORS.get_or_init(|| theme::Theme::from_config(&Config::current().appearance).follows_desktop());
@@ -416,9 +417,6 @@ fn main() {
     let start = QtStart {
         quick_style: style.to_set(user_style).map_or(std::ptr::null(), std::ffi::CStr::as_ptr),
         software: renderer == renderer::Renderer::Software,
-        // A snapshot run says which picture failed through QML; piped, as in CI or a script, Qt
-        // would send that to the journal instead, and the run would fail without a word.
-        log_to_stderr: dev::is_set(dev::SNAPSHOT),
     };
     // SAFETY: the declaration matches `lootingglass_qt_main` in cpp/main.cpp, which reads the
     // struct (laid out the same on both sides by `repr(C)`) while `start` and its 'static style

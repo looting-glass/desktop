@@ -114,7 +114,6 @@ jobs:
             $env:LOOTINGGLASS_MOCK_UPDATE = "1"   # also show the update notice (footer, About page)
             $env:LOOTINGGLASS_DEMO = "dev/boots.txt"
             $env:LOOTINGGLASS_SNAPSHOT = $out
-            $env:QT_FORCE_STDERR_LOGGING = "1"
             $p = Start-Process target/debug/lootingglass.exe -PassThru -RedirectStandardError "shots/$mode.log"
             # Snapshot mode saves every window's pictures, then quits.
             if (-not $p.WaitForExit(60000)) {
