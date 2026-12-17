@@ -45,8 +45,7 @@ impl Rarity {
         matches!(self, Rarity::Currency | Rarity::DivinationCard | Rarity::Normal | Rarity::Gem | Rarity::Other)
     }
 
-    /// Gear, named by its base type and rolling mods by its rarity, as opposed to currency, gems
-    /// and cards.
+    /// Gear: items with a base type and mods, as opposed to currency, gems and cards.
     pub fn is_gear(self) -> bool {
         matches!(self, Rarity::Normal | Rarity::Magic | Rarity::Rare | Rarity::Unique)
     }
@@ -371,7 +370,11 @@ pub fn parse(text: &str) -> Option<Item> {
 fn base_type(line: &str, rarity: Rarity) -> &str {
     // Currency in both games has the word in its name: "Exceptional Eldritch Ember".
     let exceptional = rarity.is_gear().then_some("Exceptional ");
-    ["Superior ", "Synthesised "].into_iter().chain(exceptional).fold(line, |base, prefix| base.strip_prefix(prefix).unwrap_or(base))
+    let mut base = line;
+    for prefix in ["Superior ", "Synthesised "].into_iter().chain(exceptional) {
+        base = base.strip_prefix(prefix).unwrap_or(base);
+    }
+    base
 }
 
 fn header_kind(header: &str) -> Option<ModKind> {
