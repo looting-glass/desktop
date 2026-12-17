@@ -88,6 +88,11 @@ six in one group.
 A PoE 2 socket, without colour or links, that holds a rune, soul core or talisman, or is empty.
 _Avoid_: rune socket (it holds more than runes)
 
+**Exceptional item**:
+PoE 2 gear with over 20% quality or more augment sockets than its base can have, which the game
+names "Exceptional Sekheman Crest Shield". It's searched as its base, plus what makes it
+exceptional.
+
 **Stale listing**:
 A listing older than a week, from a search that takes sellers who trade in person: shown dimmed,
 and left out of the suggested price, since it most likely won't sell. An instant-buyout search

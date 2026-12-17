@@ -6,7 +6,7 @@ use super::game_data::GameData;
 use super::stat_match::{StatMatch, mod_stats};
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
-use crate::item::{Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
+use crate::item::{Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
 use std::borrow::Cow;
 
@@ -17,6 +17,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         property_filters(item),
         weapon_filters(item),
         level_filters(item),
+        quality_filter(item, game).into_iter().collect(),
         socket_filters(item, game),
         influence_filters(item, game, data),
         map_tier_filter(item).into_iter().collect(),
@@ -132,19 +133,32 @@ fn weapon_filters(item: &Item) -> Vec<Filter> {
     filters
 }
 
-/// A gem's level and quality, and the item level of anything but gems and currency.
+/// A gem's level, and the item level of anything but gems and currency.
 fn level_filters(item: &Item) -> Vec<Filter> {
     let mut filters = Vec::new();
     if let Some(l) = item.gem_level {
         filters.push(filter(ItemFilter::Misc.id("gem_level"), format!("Gem Level: {l}"), "property", true, Bounds::at_least(l as f64)));
     }
-    if let (Some(q), true) = (item.quality, item.rarity == Rarity::Gem) {
-        filters.push(filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", false, Bounds::at_least(q as f64)));
-    }
     if let (Some(l), false) = (item.item_level, matches!(item.rarity, Rarity::Gem | Rarity::Currency)) {
         filters.push(filter(ItemFilter::Misc.id("ilvl"), format!("Item Level: {l}"), "property", false, Bounds::at_least(l as f64)));
     }
     filters
+}
+
+/// A gem's quality, or PoE 2 gear's over 20%, which makes it exceptional.
+fn quality_filter(item: &Item, game: Game) -> Option<Filter> {
+    let q = item.quality?;
+    let exceptional = game == Game::Poe2 && item.exceptional == Some(Exceptional::Quality);
+    (item.rarity == Rarity::Gem || exceptional).then(|| {
+        let enabled = priced_by(item, Exceptional::Quality);
+        filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", enabled, Bounds::at_least(q as f64))
+    })
+}
+
+/// Whether `item` sells for being exceptional by `what`: a normal item does, as it's only its
+/// base. A magic or rare item sells for its mods.
+fn priced_by(item: &Item, what: Exceptional) -> bool {
+    item.rarity == Rarity::Normal && item.exceptional == Some(what)
 }
 
 /// Sockets: links set a PoE 1 item's price (5- and 6-links); PoE 2 has rune sockets instead.
@@ -167,7 +181,14 @@ fn socket_filters(item: &Item, game: Game) -> Vec<Filter> {
             filters
         }
         (Game::Poe2, n) => {
-            vec![filter(ItemFilter::Property.id("rune_sockets"), format!("Rune Sockets: {n}"), "socket", false, Bounds::at_least(n as f64))]
+            let enabled = priced_by(item, Exceptional::Sockets);
+            vec![filter(
+                ItemFilter::Property.id("rune_sockets"),
+                format!("Rune Sockets: {n}"),
+                "socket",
+                enabled,
+                Bounds::at_least(n as f64),
+            )]
         }
     }
 }
