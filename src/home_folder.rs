@@ -12,15 +12,20 @@ pub struct HomeFolder(Option<(String, &'static str)>);
 impl HomeFolder {
     /// The home folder to hide; none, or one at the root, hides nothing.
     pub fn new(home: Option<&Path>) -> HomeFolder {
-        // A home at the root (`HOME=/` for a service) would turn every `/` into `~`.
-        let Some(home) = home.filter(|h| h.parent().is_some()) else {
+        let Some(home) = home else {
             return HomeFolder(None);
         };
         // `HOME=/home/anna/` is as valid as without the slash. Trimmed as text rather than rebuilt
         // from its components, which on Windows would turn a `/` into `\`.
-        let home = home.to_string_lossy();
-        let home = home.trim_end_matches(['/', '\\']);
-        let (separator, tilde) = if home.contains('\\') { ('\\', "~\\") } else { ('/', "~/") };
+        let written = home.to_string_lossy();
+        let (separator, tilde) = if written.contains('\\') { ('\\', "~\\") } else { ('/', "~/") };
+        let home = written.trim_end_matches(['/', '\\']);
+        // A home at the root (`HOME=/` for a service, or a drive such as `C:\`) would turn every
+        // path into one starting with `~`. Decided on the text, which reads the same on every
+        // platform, where `Path` sees no root in `C:\` on Linux.
+        if home.is_empty() || home.ends_with(':') {
+            return HomeFolder(None);
+        }
         HomeFolder(Some((format!("{home}{separator}"), tilde)))
     }
 
@@ -64,8 +69,14 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_home_folder_set_with_a_trailing_backslash_is_hidden_too() {
+        assert_eq!(HomeFolder::new(Some(Path::new(r"C:\Users\Anna\"))).hide(r"C:\Users\Anna\AppData"), r"~\AppData");
+    }
+
+    #[test]
     fn a_home_folder_at_the_root_or_unknown_hides_nothing() {
         assert_eq!(HomeFolder::new(Some(Path::new("/"))).hide("/usr/bin/lootingglass"), "/usr/bin/lootingglass");
+        assert_eq!(HomeFolder::new(Some(Path::new(r"C:\"))).hide(r"C:\Games\poe"), r"C:\Games\poe");
         assert_eq!(HomeFolder::new(None).hide("/home/anna"), "/home/anna");
     }
 }
