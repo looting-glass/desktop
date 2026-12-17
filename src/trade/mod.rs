@@ -837,6 +837,13 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn poe1_starts_no_socket_filter_on_for_an_exceptional_item() {
+        // PoE 1 never names an item "Exceptional": the parser doesn't know the game, the search does.
+        let s = spec_for(include_str!("../../dev/exceptional-sockets-poe2.txt"), Game::Poe1);
+        assert!(s.filters.iter().filter(|f| f.tag == "socket").all(|f| !f.enabled), "{:?}", s.filters);
+    }
+
+    #[test]
     fn quality_is_searched_in_both_games() {
         let gem = "Item Class: Skill Gems\nRarity: Gem\nVaal Grace\n--------\nLevel: 20 (Max)\nQuality: +20% (augmented)\n--------\n";
         let samples = [
