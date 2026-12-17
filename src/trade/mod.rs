@@ -844,19 +844,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn quality_is_searched_in_both_games() {
+    fn quality_starts_on_for_a_gem_or_past_20_percent() {
         let gem = "Item Class: Skill Gems\nRarity: Gem\nVaal Grace\n--------\nLevel: 20 (Max)\nQuality: +20% (augmented)\n--------\n";
         let samples = [
-            (gem, Game::Poe1, "Quality: 20%", 20.0),
-            (gem, Game::Poe2, "Quality: 20%", 20.0),
-            (include_str!("../../dev/axe.txt"), Game::Poe1, "Quality: 8%", 8.0),
-            (include_str!("../../dev/sixlink.txt"), Game::Poe1, "Quality: 20%", 20.0),
-            (include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2, "Quality: 20%", 20.0),
+            (gem, Game::Poe1, "Quality: 20%", true),
+            (gem, Game::Poe2, "Quality: 20%", true),
+            (include_str!("../../dev/axe.txt"), Game::Poe1, "Quality: 8%", false),
+            (include_str!("../../dev/sixlink.txt"), Game::Poe1, "Quality: 20%", false),
+            (include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2, "Quality: 20%", false),
+            (include_str!("../../dev/exceptional-poe2.txt"), Game::Poe2, "Quality: 21%", true),
         ];
-        for (sample, game, label, min) in samples {
+        for (sample, game, label, enabled) in samples {
             let s = spec_for(sample, game);
             let quality = by_id(&s, "misc:quality");
-            assert_eq!((quality.label.as_str(), quality.min, quality.enabled), (label, Some(min), true), "{label} in {game:?}");
+            assert_eq!((quality.label.as_str(), quality.enabled), (label, enabled), "{label} in {game:?}");
         }
         let boots = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         assert!(!boots.filters.iter().any(|f| f.id == FilterId::from("misc:quality")), "no Quality line");

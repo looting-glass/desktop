@@ -63,8 +63,9 @@ for older filters. That keeps a round of edits to one request.
 - **Defences and weapons.** Armour, evasion, energy shield and physical DPS are compared at 20%
   quality, the way the trade site does. Weapons get physical, elemental and total DPS, attack
   speed and critical chance filters.
-- **Quality.** Gear, flasks and gems that show their quality are searched for at least that
-  quality, since a listing with less is a lesser item. Untick *Quality* to include them.
+- **Quality.** Gear, flasks and gems that show their quality get a *Quality* filter. It starts on
+  for a gem, and for anything else only past 20%, which no currency adds: up to 20%, a listing with
+  less quality may be the same item a few currencies later.
 - **Exceptional items (PoE 2)** have over 20% quality or extra sockets. One with no more than
   20% quality has the sockets, so its *Rune Sockets* filter starts on if it's a normal item, whose
   price they set, and off if it's magic or rare, which sells for its mods.

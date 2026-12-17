@@ -166,10 +166,13 @@ fn first_float(s: &str) -> f64 {
     NUM.find(s).and_then(|m| m.as_str().parse().ok()).unwrap_or(0.0)
 }
 
+/// The most quality currency gives an item (20%): anything past it took more than currency.
+pub const CURRENCY_QUALITY: u32 = 20;
+
 /// What makes an exceptional item exceptional, and so what it sells for beyond its base.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exceptional {
-    /// Over 20% quality.
+    /// Over [`CURRENCY_QUALITY`].
     Quality,
     /// More sockets than its base can have.
     Sockets,
@@ -180,7 +183,7 @@ impl Exceptional {
     /// count is in no data we have, so: over 20% quality is the quality, and otherwise it can
     /// only be the sockets.
     fn of(quality: Option<u32>) -> Self {
-        if quality.is_some_and(|q| q > 20) { Self::Quality } else { Self::Sockets }
+        if quality.is_some_and(|q| q > CURRENCY_QUALITY) { Self::Quality } else { Self::Sockets }
     }
 }
 

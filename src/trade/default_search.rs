@@ -6,7 +6,7 @@ use super::game_data::GameData;
 use super::stat_match::{StatMatch, mod_stats};
 use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
-use crate::item::{Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
+use crate::item::{CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
 use std::borrow::Cow;
 
@@ -145,10 +145,15 @@ fn level_filters(item: &Item) -> Vec<Filter> {
     filters
 }
 
-/// The quality of anything that shows it, searched from the start: a listing with less quality
-/// than yours is a lesser item.
+/// The quality of anything that shows it. It starts on for a gem, whose quality is part of what it
+/// is, and for anything else only past what currency gives: up to there, a listing with less
+/// quality may be the same item a few currencies later (and defences and damage are compared at
+/// 20% already).
 fn quality_filter(item: &Item) -> Option<Filter> {
-    item.quality.map(|q| filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", true, Bounds::at_least(q as f64)))
+    item.quality.map(|q| {
+        let enabled = item.rarity == Rarity::Gem || q > CURRENCY_QUALITY;
+        filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", enabled, Bounds::at_least(q as f64))
+    })
 }
 
 /// Sockets: links set a PoE 1 item's price (5- and 6-links); PoE 2 has rune sockets instead.
