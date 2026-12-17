@@ -86,6 +86,8 @@ fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error>
 pub struct GameData {
     /// (stat group, text with `#`) -> [(stat id, is local)]
     stats: HashMap<(String, String), Vec<(String, bool)>>,
+    /// (stat group, [count-free](count_free) text) -> the text `stats` has it under.
+    count_free_texts: HashMap<(String, String), String>,
     /// Known base types, longest first (for resolving magic item names).
     bases: Vec<String>,
 }
@@ -106,18 +108,32 @@ impl GameData {
                 by_text.entry((group_id.clone(), text)).or_default().push((id, local));
             }
         }
+        let mut count_free_texts: HashMap<(String, String), String> = HashMap::new();
+        for (group, text) in by_text.keys() {
+            let listed = count_free_texts.entry((group.clone(), count_free(text))).or_insert_with(|| text.clone());
+            if listed_first(text, listed) {
+                *listed = text.clone();
+            }
+        }
         let mut bases: Vec<String> =
             items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named).filter_map(|e| e.base.0).collect();
         // Longest first, and repeats side by side for `dedup`.
         bases.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         bases.dedup();
-        GameData { stats: by_text, bases }
+        GameData { stats: by_text, count_free_texts, bases }
     }
 
     /// The trade stats in `group` with the text `text` (numbers as `#`), with whether each is
     /// the local one.
     pub fn stats(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
         self.stats.get(&(group.to_string(), text.to_string())).map(Vec::as_slice)
+    }
+
+    /// The trade stats in `group` whose text reads as `text` for any count: "# additional waves"
+    /// finds the stat listed as "an additional wave".
+    pub fn stats_for_any_count(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
+        let listed = self.count_free_texts.get(&(group.to_string(), count_free(text)))?;
+        self.stats(group, listed)
     }
 
     /// Whether the trade site has a stat with the id `id`.
@@ -144,6 +160,25 @@ impl GameData {
     pub fn stat_count(&self) -> usize {
         self.stats.len()
     }
+}
+
+/// Which of two stats with the same [count-free](count_free) text `count_free_texts` keeps:
+/// the one with a count ("Map contains # additional Azmeri Spirit" over "Map contains an
+/// additional Azmeri Spirit"), since a mod the exact text didn't find has one. Then the first
+/// in text order, so every run keeps the same one.
+fn listed_first(text: &str, than: &str) -> bool {
+    (!text.contains('#'), text) < (!than.contains('#'), than)
+}
+
+/// `text` worded the same for one as for any count. The trade site lists a counted stat for one
+/// ("an additional wave", "# use remaining" on its own line), the game writes the count it has
+/// ("5 additional waves", "5 uses remaining").
+fn count_free(text: &str) -> String {
+    let line_stem = |line: &str| {
+        let line = line.trim().replace("an additional ", "# additional ");
+        line.split(' ').map(|word| word.strip_suffix('s').unwrap_or(word)).collect::<Vec<_>>().join(" ")
+    };
+    text.lines().map(line_stem).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]
