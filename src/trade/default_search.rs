@@ -17,7 +17,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         property_filters(item),
         weapon_filters(item),
         level_filters(item),
-        quality_filter(item, game).into_iter().collect(),
+        quality_filter(item).into_iter().collect(),
         socket_filters(item, game),
         influence_filters(item, game, data),
         map_tier_filter(item).into_iter().collect(),
@@ -145,17 +145,10 @@ fn level_filters(item: &Item) -> Vec<Filter> {
     filters
 }
 
-/// The quality of anything that shows it. It starts off, since other things set most prices (a
-/// gem's level, gear's base and mods), unless quality is what an exceptional PoE 2 item sells for.
-fn quality_filter(item: &Item, game: Game) -> Option<Filter> {
-    let enabled = game == Game::Poe2 && priced_by(item, Exceptional::Quality);
-    item.quality.map(|q| filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", enabled, Bounds::at_least(q as f64)))
-}
-
-/// Whether `item` sells for being exceptional by `what`: a normal item does, as it's only its
-/// base. A magic or rare item sells for its mods.
-fn priced_by(item: &Item, what: Exceptional) -> bool {
-    item.rarity == Rarity::Normal && item.exceptional == Some(what)
+/// The quality of anything that shows it, searched from the start: a listing with less quality
+/// than yours is a lesser item.
+fn quality_filter(item: &Item) -> Option<Filter> {
+    item.quality.map(|q| filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", true, Bounds::at_least(q as f64)))
 }
 
 /// Sockets: links set a PoE 1 item's price (5- and 6-links); PoE 2 has rune sockets instead.
@@ -178,7 +171,9 @@ fn socket_filters(item: &Item, game: Game) -> Vec<Filter> {
             filters
         }
         (Game::Poe2, n) => {
-            let enabled = priced_by(item, Exceptional::Sockets);
+            // Extra sockets set the price of a normal exceptional item, which is only its base; a
+            // magic or rare one sells for its mods.
+            let enabled = item.rarity == Rarity::Normal && item.exceptional == Some(Exceptional::Sockets);
             vec![filter(
                 ItemFilter::Property.id("rune_sockets"),
                 format!("Rune Sockets: {n}"),

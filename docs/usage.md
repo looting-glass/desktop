@@ -63,12 +63,11 @@ for older filters. That keeps a round of edits to one request.
 - **Defences and weapons.** Armour, evasion, energy shield and physical DPS are compared at 20%
   quality, the way the trade site does. Weapons get physical, elemental and total DPS, attack
   speed and critical chance filters.
-- **Quality.** Gear, flasks and gems that show their quality get a *Quality* filter. It starts
-  off, since other things set most prices: a gem's level, gear's base and mods.
-- **Exceptional items (PoE 2).** Gear with over 20% quality or extra sockets is priced by what
-  makes it exceptional: its quality when that's over 20%, otherwise its augment sockets
-  (*Rune Sockets*). That filter starts on for a normal item, whose price it sets, and off for
-  magic and rare items, which sell for their mods.
+- **Quality.** Gear, flasks and gems that show their quality are searched for at least that
+  quality, since a listing with less is a lesser item. Untick *Quality* to include them.
+- **Exceptional items (PoE 2)** have over 20% quality or extra sockets. One with no more than
+  20% quality has the sockets, so its *Rune Sockets* filter starts on if it's a normal item, whose
+  price they set, and off if it's magic or rare, which sells for its mods.
 - **Maps and waystones.** Maps (PoE 1) and waystones (PoE 2) are searched by their tier within
   their category, with their mods as optional filters.
 

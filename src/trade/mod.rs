@@ -815,7 +815,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn exceptional_quality_is_searched_for_a_normal_poe2_item() {
+    fn poe2_searches_quality_in_its_type_filters() {
         let s = spec_for(include_str!("../../dev/exceptional-poe2.txt"), Game::Poe2);
         let quality = by_id(&s, "misc:quality");
         assert_eq!((quality.label.as_str(), quality.min, quality.enabled), ("Quality: 21%", Some(21.0), true));
@@ -831,36 +831,28 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn exceptional_filters_start_off_on_a_rare_which_sells_for_its_mods() {
-        let rare = |sample: &str, name: &str| spec_for(&sample.replace("Rarity: Normal", &format!("Rarity: Rare\n{name}")), Game::Poe2);
-        assert!(!by_id(&rare(include_str!("../../dev/exceptional-poe2.txt"), "Great Wall"), "misc:quality").enabled);
-        assert!(!by_id(&rare(include_str!("../../dev/exceptional-sockets-poe2.txt"), "Gale Coat"), "prop:rune_sockets").enabled);
+    fn exceptional_sockets_start_off_on_a_rare_which_sells_for_its_mods() {
+        let rare = include_str!("../../dev/exceptional-sockets-poe2.txt").replace("Rarity: Normal", "Rarity: Rare\nGale Coat");
+        assert!(!by_id(&spec_for(&rare, Game::Poe2), "prop:rune_sockets").enabled);
     }
 
     #[test]
-    fn quality_is_offered_off_in_both_games() {
+    fn quality_is_searched_in_both_games() {
         let gem = "Item Class: Skill Gems\nRarity: Gem\nVaal Grace\n--------\nLevel: 20 (Max)\nQuality: +20% (augmented)\n--------\n";
         let samples = [
-            (gem, Game::Poe1, "Quality: 20%"),
-            (gem, Game::Poe2, "Quality: 20%"),
-            (include_str!("../../dev/axe.txt"), Game::Poe1, "Quality: 8%"),
-            (include_str!("../../dev/sixlink.txt"), Game::Poe1, "Quality: 20%"),
-            (include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2, "Quality: 20%"),
+            (gem, Game::Poe1, "Quality: 20%", 20.0),
+            (gem, Game::Poe2, "Quality: 20%", 20.0),
+            (include_str!("../../dev/axe.txt"), Game::Poe1, "Quality: 8%", 8.0),
+            (include_str!("../../dev/sixlink.txt"), Game::Poe1, "Quality: 20%", 20.0),
+            (include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2, "Quality: 20%", 20.0),
         ];
-        for (sample, game, label) in samples {
+        for (sample, game, label, min) in samples {
             let s = spec_for(sample, game);
             let quality = by_id(&s, "misc:quality");
-            assert_eq!((quality.label.as_str(), quality.enabled), (label, false), "{label} in {game:?}");
+            assert_eq!((quality.label.as_str(), quality.min, quality.enabled), (label, Some(min), true), "{label} in {game:?}");
         }
         let boots = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         assert!(!boots.filters.iter().any(|f| f.id == FilterId::from("misc:quality")), "no Quality line");
-    }
-
-    #[test]
-    fn only_poe2_turns_exceptional_quality_on() {
-        // PoE 1 never names an item "Exceptional": the parser doesn't know the game, the search does.
-        let s = spec_for(include_str!("../../dev/exceptional-poe2.txt"), Game::Poe1);
-        assert!(!by_id(&s, "misc:quality").enabled);
     }
 
     #[test]

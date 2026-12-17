@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+
+* A price check now searches for at least your item's quality, so listings with less quality are left out. Untick *Quality* in the overlay to include them.
+
 ## [0.13.0](https://github.com/looting-glass/desktop/compare/v0.12.2...v0.13.0) (2026-12-15)
 
 ### Upgrading
