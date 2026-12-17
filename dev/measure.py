@@ -68,8 +68,8 @@ def run_once(item: str, repeat: int, real: str | None, offscreen: bool) -> dict:
 
 
 def failed_run(returncode: int, stdout: str, stderr: str) -> str:
-    """What a measuring run without a report left behind: how it ended, then the end of what it
-    printed, where the reason for a clean exit without the report would be."""
+    """Why a measuring run gave no report: how it ended, then the end of its output and its log.
+    A run that exits cleanly without its report can only explain itself there."""
     message = f"measuring run {how_it_ended(returncode)}."
     for name, text in [("output", stdout), ("log", stderr)]:
         if text.strip():
@@ -79,8 +79,9 @@ def failed_run(returncode: int, stdout: str, stderr: str) -> str:
 
 def how_it_ended(returncode: int) -> str:
     """How a measuring run without a report ended, from its exit status. On Linux and macOS a
-    negative status is the signal that killed it (-11 is SIGSEGV); a Windows crash is an NTSTATUS
-    such as 0xc0000005 (access violation), which reads best in hex."""
+    negative status is the signal that killed it (-11 is SIGSEGV). A status past 255 can only come
+    from Windows, where a crash is an NTSTATUS such as 0xc0000005 (access violation), which reads
+    best in hex."""
     if returncode < 0:
         try:
             return f"was killed by {signal.Signals(-returncode).name}"

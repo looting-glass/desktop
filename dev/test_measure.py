@@ -22,7 +22,6 @@ class HowItEndedTest(unittest.TestCase):
         self.assertEqual(how_it_ended(0), "exited without its report")
 
 
-
 class FailedRunTest(unittest.TestCase):
     def test_a_failed_run_says_how_it_ended_then_shows_its_output_and_log(self):
         self.assertEqual(
@@ -33,8 +32,11 @@ class FailedRunTest(unittest.TestCase):
         )
 
     def test_empty_output_is_left_out(self):
-        self.assertEqual(failed_run(-11, "", "INFO overlay opened\n"),
-                         "measuring run was killed by SIGSEGV.\nThe end of its log:\nINFO overlay opened\n")
+        self.assertEqual(
+            failed_run(-11, "", "INFO overlay opened\n"),
+            "measuring run was killed by SIGSEGV.\n"
+            "The end of its log:\nINFO overlay opened\n",
+        )
 
     def test_only_the_end_of_a_long_log_is_shown(self):
         self.assertTrue(failed_run(0, "", "x" * 5000).endswith("log:\n" + "x" * 2000))
