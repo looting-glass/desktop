@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import platform
+import signal
 import statistics
 import subprocess
 import tempfile
@@ -62,8 +63,35 @@ def run_once(item: str, repeat: int, real: str | None, offscreen: bool) -> dict:
             raise SystemExit(f"measuring run didn't finish in {e.timeout} s")
     line = next((l for l in out.stdout.splitlines() if l.startswith("measure: ")), None)
     if out.returncode != 0 or line is None:
-        raise SystemExit(f"measuring run failed:\n{out.stderr[-2000:]}")
+        raise SystemExit(failed_run(out.returncode, out.stdout, out.stderr))
     return json.loads(line.removeprefix("measure: "))
+
+
+def failed_run(returncode: int, stdout: str, stderr: str) -> str:
+    """Why a measuring run gave no report: how it ended, then the end of its output and its log.
+    A run that exits cleanly without its report can only explain itself there."""
+    message = f"measuring run {how_it_ended(returncode)}."
+    for name, text in [("output", stdout), ("log", stderr)]:
+        if text.strip():
+            message += f"\nThe end of its {name}:\n{text[-2000:]}"
+    return message
+
+
+def how_it_ended(returncode: int) -> str:
+    """How a measuring run without a report ended, from its exit status. On Linux and macOS a
+    negative status is the signal that killed it (-11 is SIGSEGV). A status past 255 can only come
+    from Windows, where a crash is an NTSTATUS such as 0xc0000005 (access violation), which reads
+    best in hex."""
+    if returncode < 0:
+        try:
+            return f"was killed by {signal.Signals(-returncode).name}"
+        except ValueError:
+            return f"was killed by signal {-returncode}"
+    if returncode > 0xFF:
+        return f"exited with {returncode:#x}"
+    if returncode:
+        return f"exited with code {returncode}"
+    return "exited without its report"
 
 
 def value(report: dict, key: str, field: str | None) -> float | None:
