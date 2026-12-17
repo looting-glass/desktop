@@ -838,21 +838,36 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_gems_quality_is_offered_off_in_both_games() {
+    fn quality_is_offered_off_in_both_games() {
         let gem = "Item Class: Skill Gems\nRarity: Gem\nVaal Grace\n--------\nLevel: 20 (Max)\nQuality: +20% (augmented)\n--------\n";
-        for game in [Game::Poe1, Game::Poe2] {
-            let s = spec_for(gem, game);
+        let samples = [
+            (gem, Game::Poe1, "Quality: 20%"),
+            (gem, Game::Poe2, "Quality: 20%"),
+            (include_str!("../../dev/axe.txt"), Game::Poe1, "Quality: 8%"),
+            (include_str!("../../dev/sixlink.txt"), Game::Poe1, "Quality: 20%"),
+            (include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2, "Quality: 20%"),
+        ];
+        for (sample, game, label) in samples {
+            let s = spec_for(sample, game);
             let quality = by_id(&s, "misc:quality");
-            assert_eq!((quality.label.as_str(), quality.min, quality.enabled), ("Quality: 20%", Some(20.0), false), "{game:?}");
+            assert_eq!((quality.label.as_str(), quality.enabled), (label, false), "{label} in {game:?}");
         }
+        let boots = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        assert!(!boots.filters.iter().any(|f| f.id == FilterId::from("misc:quality")), "no Quality line");
     }
 
     #[test]
-    fn gear_quality_is_left_out_up_to_20_percent_and_in_poe1() {
-        let sceptre = spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2);
-        assert!(!sceptre.filters.iter().any(|f| f.id == FilterId::from("misc:quality")), "Quality: +20%");
-        let poe1 = spec_for(include_str!("../../dev/exceptional-poe2.txt"), Game::Poe1);
-        assert!(!poe1.filters.iter().any(|f| f.id == FilterId::from("misc:quality")));
+    fn only_poe2_turns_exceptional_quality_on() {
+        // PoE 1 never names an item "Exceptional": the parser doesn't know the game, the search does.
+        let s = spec_for(include_str!("../../dev/exceptional-poe2.txt"), Game::Poe1);
+        assert!(!by_id(&s, "misc:quality").enabled);
+    }
+
+    #[test]
+    fn poe1_searches_quality_in_its_misc_filters() {
+        let mut s = spec_for(include_str!("../../dev/axe.txt"), Game::Poe1);
+        s.filters.iter_mut().for_each(|f| f.enabled = f.id == FilterId::from("misc:quality"));
+        assert_eq!(build_query(&s)["query"]["filters"]["misc_filters"]["filters"]["quality"]["min"], json!(8));
     }
 
     #[test]

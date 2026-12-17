@@ -145,14 +145,11 @@ fn level_filters(item: &Item) -> Vec<Filter> {
     filters
 }
 
-/// A gem's quality, or PoE 2 gear's over 20%, which makes it exceptional.
+/// The quality of anything that shows it. It starts off, since other things set most prices (a
+/// gem's level, gear's base and mods), unless quality is what an exceptional PoE 2 item sells for.
 fn quality_filter(item: &Item, game: Game) -> Option<Filter> {
-    let q = item.quality?;
-    let exceptional = game == Game::Poe2 && item.exceptional == Some(Exceptional::Quality);
-    (item.rarity == Rarity::Gem || exceptional).then(|| {
-        let enabled = priced_by(item, Exceptional::Quality);
-        filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", enabled, Bounds::at_least(q as f64))
-    })
+    let enabled = game == Game::Poe2 && priced_by(item, Exceptional::Quality);
+    item.quality.map(|q| filter(ItemFilter::Misc.id("quality"), format!("Quality: {q}%"), "property", enabled, Bounds::at_least(q as f64)))
 }
 
 /// Whether `item` sells for being exceptional by `what`: a normal item does, as it's only its
