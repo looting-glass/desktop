@@ -152,7 +152,10 @@ mod tests {
     fn advanced_item_text_shows_tiers_and_roll_ranges() {
         let rows = FilterRow::list(&spec_for(include_str!("../dev/sceptre-poe2.txt"), Game::Poe2).filters);
         let tiers: Vec<_> = rows.iter().map(|row| (row.tier, row.range.as_str())).collect();
-        assert_eq!(tiers, [(0, ""), (0, ""), (0, ""), (4, "65–74"), (11, "10–14"), (5, "39–44"), (1, "66–80"), (4, "5–7"), (1, "")]);
+        assert_eq!(
+            tiers,
+            [(0, ""), (0, ""), (0, ""), (0, ""), (4, "65–74"), (11, "10–14"), (5, "39–44"), (1, "66–80"), (4, "5–7"), (1, "")]
+        );
     }
 
     #[test]
