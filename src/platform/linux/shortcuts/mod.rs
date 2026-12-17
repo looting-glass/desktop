@@ -14,7 +14,7 @@ use super::select::Role;
 use crate::Event;
 use crate::config::Config;
 use crate::platform::qt_keys::key_text;
-use crate::platform::{BindHelp, ShortcutCheck, ShortcutList};
+use crate::platform::{BindHelp, ShortcutCheck, ShortcutList, shortcut_press};
 use crate::shortcut_list::{self, Shortcut, ShortcutRow};
 use anyhow::{Result, bail};
 
@@ -54,9 +54,13 @@ impl Role for Shortcuts {
     }
 }
 
-/// What the shortcut with this id asks the app to do.
-fn event(id: &str) -> Option<Event> {
-    event_in(&shortcuts(), id)
+/// Pass on the press of the shortcut with this id. An id we don't know (a typo in the window
+/// manager's config, or a chat command deleted after its key was bound) is logged and dropped.
+fn pass_on(tx: &async_channel::Sender<Event>, id: &str) {
+    match event_in(&shortcuts(), id) {
+        Some(event) => shortcut_press::pass_on(tx, id, event),
+        None => log::warn!("shortcut {id:?} pressed, but Looting Glass has no shortcut by that name"),
+    }
 }
 
 fn event_in(shortcuts: &[Shortcut], id: &str) -> Option<Event> {

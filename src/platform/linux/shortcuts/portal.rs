@@ -144,10 +144,7 @@ pub async fn run(tx: async_channel::Sender<Event>) -> Result<()> {
             log::debug!("shortcut {} delivered again for the same press; ignored", a.shortcut_id());
             continue;
         }
-        let Some(ev) = super::event(a.shortcut_id()) else { continue };
-        if let Err(e) = tx.try_send(ev) {
-            log::warn!("shortcut {} dropped: {e}", a.shortcut_id());
-        }
+        super::pass_on(&tx, a.shortcut_id());
     }
     Ok(())
 }

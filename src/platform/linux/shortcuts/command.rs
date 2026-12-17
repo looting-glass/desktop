@@ -79,12 +79,7 @@ async fn receive(stream: UnixStream, tx: async_channel::Sender<Event>) {
     if id.is_empty() {
         return;
     }
-    let Some(event) = super::event(id) else {
-        return log::warn!("trigger: unknown shortcut {id:?}");
-    };
-    if let Err(e) = tx.try_send(event) {
-        log::warn!("trigger: couldn't pass on {id}: {e}");
-    }
+    super::pass_on(&tx, id);
 }
 
 /// The commands to bind keys to, one per shortcut.

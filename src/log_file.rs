@@ -3,6 +3,8 @@
 //! new one, so the log of a run that went wrong survives the restart, and a run that stays in the
 //! tray for days starts the file over at its size limit rather than let it grow.
 
+use crate::home_folder::HomeFolder;
+use std::borrow::Cow;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -64,16 +66,31 @@ fn is_full(written: u64, incoming: u64, limit: u64) -> bool {
 
 static FILE: OnceLock<Mutex<LogFile>> = OnceLock::new();
 
-/// Where the logger writes: stderr, and the log file once `start` has opened it.
-pub struct Output;
+/// Where the logger writes: stderr, and the log file once `start` has opened it, with the home
+/// folder hidden in both.
+pub struct Output {
+    home: HomeFolder,
+}
+
+impl Output {
+    /// Writes with `home` hidden as `~`.
+    pub fn hiding(home: Option<&Path>) -> Output {
+        Output { home: HomeFolder::new(home) }
+    }
+}
 
 impl Write for Output {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        // The logger writes each line whole, in one call, so a path can't be split between two.
+        let line = std::str::from_utf8(buf).map_or(Cow::Borrowed(buf), |text| match self.home.hide(text) {
+            Cow::Borrowed(_) => Cow::Borrowed(buf),
+            Cow::Owned(hidden) => Cow::Owned(hidden.into_bytes()),
+        });
         // A Windows build has no console; the file is the log there.
-        let _ = io::stderr().write_all(buf);
+        let _ = io::stderr().write_all(&line);
         if let Some(file) = FILE.get() {
             // A thread that panicked mid-line left at most that line torn; the log goes on.
-            file.lock().unwrap_or_else(PoisonError::into_inner).write_all(buf)?;
+            file.lock().unwrap_or_else(PoisonError::into_inner).write_all(&line)?;
         }
         Ok(buf.len())
     }

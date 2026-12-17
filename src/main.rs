@@ -20,6 +20,7 @@ mod filter_match;
 mod filter_role;
 mod filter_row;
 mod game_paste;
+mod home_folder;
 mod http;
 mod item;
 mod item_pane;
@@ -258,10 +259,7 @@ async fn handle(ev: Event) {
         Event::OpenManual => ui(|b| b.open_manual()),
         Event::OpenCurrency => ui(|b| b.open_currency()),
         Event::CheckText(text) => check::check_text(text).await,
-        Event::HideOverlay => {
-            ui(|b| b.set_overlay_visible(false));
-            Desktop::focus_game().await;
-        }
+        Event::HideOverlay => ui(|b| b.hide_overlay()),
         Event::OpenItemInfo => check::open_item_info().await,
         Event::MarkMapMod(template, level) => map_check_ui::mark(&template, level).await,
         Event::StashSearch(game, deadly) => map_check_ui::send_to_settings(game, deadly).await,
@@ -383,7 +381,7 @@ fn single_instance() -> bool {
 fn main() {
     measure::start_clock();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
-        .target(env_logger::Target::Pipe(Box::new(log_file::Output)))
+        .target(env_logger::Target::Pipe(Box::new(log_file::Output::hiding(dirs::home_dir().as_deref()))))
         .init();
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("trigger") {
@@ -401,6 +399,8 @@ fn main() {
     if !dev::dev_run() {
         log_file::start(&Config::dir());
     }
+    // A log attached to a bug report says which version and system it came from.
+    log::info!("Looting Glass {} on {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
     cxx_qt::init_crate!(cxx_qt_lib);
     cxx_qt::init_qml_module!("dev.lootingglass");
     let desktop_colors = *DESKTOP_COLORS.get_or_init(|| theme::Theme::from_config(&Config::current().appearance).follows_desktop());

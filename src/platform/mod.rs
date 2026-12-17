@@ -166,6 +166,7 @@ mod hotkey;
 #[cfg(any(windows, test))]
 mod own_hotkeys;
 mod qt_keys;
+mod shortcut_press;
 pub use game_clipboard::clipboard_turn;
 
 #[cfg(windows)]

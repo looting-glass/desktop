@@ -60,7 +60,8 @@ The full guide is in [`docs/`](docs/README.md) and on the
 [website](https://looting-glass.github.io/docs/): [install](docs/install.md),
 [usage](docs/usage.md), [shortcuts](docs/shortcuts.md), [configuration](docs/configuration.md),
 [updates](docs/updates.md), [troubleshooting](docs/troubleshooting.md),
-[desktops](docs/desktops.md) and [development](docs/development.md).
+[reporting a bug](docs/reporting-bugs.md), [desktops](docs/desktops.md) and
+[development](docs/development.md).
 
 ## Development
 

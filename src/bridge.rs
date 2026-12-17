@@ -463,7 +463,11 @@ impl qobject::Backend {
         });
     }
 
-    fn hide_overlay(self: Pin<&mut Self>) {
+    /// Close the overlay and give the game back the keyboard.
+    pub fn hide_overlay(self: Pin<&mut Self>) {
+        if *self.overlay_visible() {
+            log::info!("overlay closed");
+        }
         self.set_overlay_visible(false);
         rt().spawn(Desktop::focus_game());
     }
