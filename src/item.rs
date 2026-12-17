@@ -44,6 +44,11 @@ impl Rarity {
     pub fn has_market_prices(self) -> bool {
         matches!(self, Rarity::Currency | Rarity::DivinationCard | Rarity::Normal | Rarity::Gem | Rarity::Other)
     }
+
+    /// Gear: items with a base type and mods, as opposed to currency, gems and cards.
+    pub fn is_gear(self) -> bool {
+        matches!(self, Rarity::Normal | Rarity::Magic | Rarity::Rare | Rarity::Unique)
+    }
 }
 
 /// Where a mod comes from, as the game's tooltip groups them.
@@ -274,11 +279,7 @@ pub fn parse(text: &str) -> Option<Item> {
             it.base = base.to_string();
         }
     }
-    for prefix in ["Superior ", "Synthesised "] {
-        if let Some(b) = it.base.strip_prefix(prefix) {
-            it.base = b.to_string();
-        }
-    }
+    it.base = base_type(&it.base, it.rarity).to_string();
 
     let is_map = matches!(it.class.as_str(), "Maps" | "Waystones");
     if is_map {
@@ -361,6 +362,19 @@ pub fn parse(text: &str) -> Option<Item> {
         }
     }
     Some(it)
+}
+
+/// The base type in an item's base line, without the words the game writes before it:
+/// "Superior" for quality, "Synthesised", and PoE 2's "Exceptional" for gear with over 20% quality
+/// or extra sockets ("Exceptional Sekheman Crest Shield").
+fn base_type(line: &str, rarity: Rarity) -> &str {
+    // Currency in both games has the word in its name: "Exceptional Eldritch Ember".
+    let exceptional = rarity.is_gear().then_some("Exceptional ");
+    let mut base = line;
+    for prefix in ["Superior ", "Synthesised "].into_iter().chain(exceptional) {
+        base = base.strip_prefix(prefix).unwrap_or(base);
+    }
+    base
 }
 
 fn header_kind(header: &str) -> Option<ModKind> {
@@ -582,6 +596,19 @@ mod tests {
         let fog = tablet.mods.iter().find(|m| m.text.contains("Deliriousness")).unwrap();
         assert_eq!(fog.template, "Delirium Fog in Map applies #% reduced Deliriousness to Players");
         assert_eq!((&fog.values, &fog.ranges), (&vec![3.0], &vec![(-10.0, 10.0)]));
+    }
+
+    #[test]
+    fn exceptional_gear_is_its_base() {
+        let shield = parse(include_str!("../dev/exceptional-poe2.txt")).unwrap();
+        assert_eq!(shield.base, "Sekheman Crest Shield");
+    }
+
+    #[test]
+    fn exceptional_currency_keeps_its_name() {
+        let ember =
+            parse("Item Class: Stackable Currency\nRarity: Currency\nExceptional Eldritch Ember\n--------\nStack Size: 1/10\n").unwrap();
+        assert_eq!(ember.base, "Exceptional Eldritch Ember");
     }
 
     #[test]
