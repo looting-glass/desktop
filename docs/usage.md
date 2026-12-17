@@ -61,9 +61,9 @@ for older filters. That keeps a round of edits to one request.
   and veiled items. PoE 2 rune sockets, with the socketed runes as their own mods.
 - **Cluster jewels** by passive count, enchant and notables. **Gems** by their level and quality.
 - **Exceptional items (PoE 2).** Gear with over 20% quality or extra sockets gets a filter for
-  what makes it exceptional: its quality when that's over 20%, otherwise its augment sockets. It
-  starts on for a normal item, whose price it sets, and off for magic and rare items, which sell
-  for their mods.
+  what makes it exceptional: its quality when that's over 20%, otherwise its augment sockets
+  (*Rune Sockets*). It starts on for a normal item, whose price it sets, and off for magic and
+  rare items, which sell for their mods.
 - **Defences and weapons.** Armour, evasion, energy shield and physical DPS are compared at 20%
   quality, the way the trade site does. Weapons get physical, elemental and total DPS, attack
   speed and critical chance filters.
