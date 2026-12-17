@@ -279,6 +279,12 @@ pub fn parse(text: &str) -> Option<Item> {
             it.base = b.to_string();
         }
     }
+    // PoE 2 names gear with over 20% quality or extra sockets "Exceptional Sekheman Crest Shield".
+    // Currency in both games has the word in its name: "Exceptional Eldritch Ember".
+    let is_gear = matches!(it.rarity, Rarity::Normal | Rarity::Magic | Rarity::Rare | Rarity::Unique);
+    if let Some(b) = it.base.strip_prefix("Exceptional ").filter(|_| is_gear) {
+        it.base = b.to_string();
+    }
 
     let is_map = matches!(it.class.as_str(), "Maps" | "Waystones");
     if is_map {
@@ -582,6 +588,15 @@ mod tests {
         let fog = tablet.mods.iter().find(|m| m.text.contains("Deliriousness")).unwrap();
         assert_eq!(fog.template, "Delirium Fog in Map applies #% reduced Deliriousness to Players");
         assert_eq!((&fog.values, &fog.ranges), (&vec![3.0], &vec![(-10.0, 10.0)]));
+    }
+
+    #[test]
+    fn exceptional_gear_is_its_base_and_exceptional_currency_keeps_its_name() {
+        let shield = parse(include_str!("../dev/exceptional-poe2.txt")).unwrap();
+        assert_eq!(shield.base, "Sekheman Crest Shield");
+        let ember =
+            parse("Item Class: Stackable Currency\nRarity: Currency\nExceptional Eldritch Ember\n--------\nStack Size: 1/10\n").unwrap();
+        assert_eq!(ember.base, "Exceptional Eldritch Ember");
     }
 
     #[test]

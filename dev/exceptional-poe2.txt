@@ -1,0 +1,14 @@
+Item Class: Crest Shields
+Rarity: Normal
+Exceptional Sekheman Crest Shield
+--------
+Quality: +21% (augmented)
+Block chance: 25%
+Armour: 149 (augmented)
+Energy Shield: 41 (augmented)
+--------
+Requires: Level 70, 54 Str, 54 Int
+--------
+Item Level: 79
+--------
+Grants Skill: Raise Shield
