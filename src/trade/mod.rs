@@ -832,7 +832,7 @@ pub(crate) mod tests {
 
     #[test]
     fn exceptional_filters_start_off_on_a_rare_which_sells_for_its_mods() {
-        let rare = |sample: &str, name: &str| spec_for(&sample.replace("Rarity: Normal\n", &format!("Rarity: Rare\n{name}\n")), Game::Poe2);
+        let rare = |sample: &str, name: &str| spec_for(&sample.replace("Rarity: Normal", &format!("Rarity: Rare\n{name}")), Game::Poe2);
         assert!(!by_id(&rare(include_str!("../../dev/exceptional-poe2.txt"), "Great Wall"), "misc:quality").enabled);
         assert!(!by_id(&rare(include_str!("../../dev/exceptional-sockets-poe2.txt"), "Gale Coat"), "prop:rune_sockets").enabled);
     }
