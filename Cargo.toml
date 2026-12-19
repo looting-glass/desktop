@@ -59,6 +59,10 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+# The stand-in game window of the shortcut tests (tests/windows_shortcuts) registers a window class.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Graphics_Gdi", "Win32_System_LibraryLoader"] }
+
 [build-dependencies]
 cxx-qt-build = "0.10.0"
 

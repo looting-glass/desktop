@@ -251,6 +251,7 @@ fn register_all(previous: usize) -> Vec<Shortcut> {
     let paused = PAUSED.load(Ordering::SeqCst);
     let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
     let mut shortcuts = Vec::new();
+    let mut registered = 0;
     for (id, (key, shortcut)) in bindings().into_iter().enumerate() {
         let active = shortcut.scope.active(game_in_front);
         shortcuts.push(shortcut);
@@ -264,8 +265,19 @@ fn register_all(previous: usize) -> Vec<Shortcut> {
         // SAFETY: plain values; a null window ties the hotkey to this thread's message queue.
         if unsafe { RegisterHotKey(std::ptr::null_mut(), id as i32, mods | MOD_NOREPEAT, vk) } == 0 {
             log::warn!("hotkey {key} is already taken by another application");
+        } else {
+            registered += 1;
         }
     }
+    // A press that never reached us shows up in the log as the game's hotkeys being off then.
+    let state = if paused {
+        "paused while Settings records keys"
+    } else if game_in_front {
+        "game in front"
+    } else {
+        "game not in front"
+    };
+    log::info!("hotkeys registered: {registered}, {state}");
     shortcuts
 }
 

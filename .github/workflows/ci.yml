@@ -142,3 +142,26 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "## Memory and speed on Windows" >> $env:GITHUB_STEP_SUMMARY
           Get-Content measure.md >> $env:GITHUB_STEP_SUMMARY
+
+  # The price check's shortcut pressed on a real Windows desktop, end to end, with a stand-in game
+  # window (tests/windows_shortcuts): each scenario moves the windows the way a player does, then
+  # presses Ctrl+D and expects the overlay. The scenarios are ignored by plain `cargo test`, which
+  # mustn't press keys on a developer's desktop.
+  windows-shortcuts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Update Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ci
+      # One scenario at a time: they share the desktop.
+      - name: Press the shortcuts
+        run: cargo test --locked --test windows_shortcuts -- --ignored --test-threads=1
