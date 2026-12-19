@@ -269,7 +269,9 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    // A part of the page, above the foldable sections the keyboard shortcuts are listed in.
+    // Heads General and Keyboard shortcuts: larger than the sections' headers and without their
+    // fold, so the tray click doesn't read as a fourth section of keys. The part below General
+    // keeps twice the sections' 8 pixels above it, so the two parts stand apart.
     component PartHeading: Label {
         font.pointSize: TextScale.points(11)
         font.bold: true
