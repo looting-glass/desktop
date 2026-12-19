@@ -3,8 +3,9 @@ import QtTest
 import dev.lootingglass
 import "../../qml"
 
-// Settings → Shortcuts on the stand-ins of the ShortcutRows and ChatCommands models: sections that
-// fold away and show only their own shortcuts, and the player's own chat commands, edited in place.
+// Settings → Shortcuts on the stand-ins of the ShortcutRows and ChatCommands models: the window a
+// click on the tray icon opens, sections that fold away and show only their own shortcuts, and the
+// player's own chat commands, edited in place.
 Item {
     width: 700
     height: 600
@@ -46,6 +47,7 @@ Item {
             edits.discardRecorded()
             page.folded = {}
             page.error = ""
+            page.load({ tray: { click: "currency" } })
             waitForRendering(page)
         }
 
@@ -79,6 +81,20 @@ Item {
         // The keys shown for shortcut `id`.
         function boundKeys(id) {
             return shownItems(page).find(i => i.shortcutId === id && i.keys !== undefined)
+        }
+
+        function test_the_tray_click_is_chosen_above_the_shortcuts() {
+            const trayClick = shown("trayClick")[0]
+            const items = shownItems(page)
+            verify(items.indexOf(trayClick) < items.indexOf(header("Price check")))
+            compare(trayClick.currentText, "Currency", "the saved choice")
+            mouseClick(trayClick)
+            tryVerify(() => trayClick.popup.opened)
+            mouseClick(trayClick.popup.contentItem.itemAtIndex(2))
+            tryVerify(() => !trayClick.popup.opened)
+            const cfg = { tray: { click: "currency" } }
+            page.store(cfg)
+            compare(cfg.tray.click, "settings")
         }
 
         function test_each_section_shows_only_its_shortcuts() {
