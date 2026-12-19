@@ -4,7 +4,7 @@
 use crate::window::Window;
 use crate::{input, wait};
 use std::path::PathBuf;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_D, VK_F9, VK_SHIFT};
 
 /// The debug build of the app, from `cargo build` at the top of the repo.
@@ -31,7 +31,12 @@ impl LootingGlass {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => panic!("can't remove the last log: {e}"),
             _ => {}
         }
-        let process = Command::new(APP).env("LOOTINGGLASS_MOCK", "1").spawn().expect("can't start Looting Glass: build it first");
+        let process = Command::new(APP)
+            .env("LOOTINGGLASS_MOCK", "1")
+            // The log file says the same, and a failed scenario shows it.
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("can't start Looting Glass: build it first");
         let app = LootingGlass { process };
         assert!(wait::until(|| app.log().contains("hotkeys registered")), "Looting Glass didn't register its hotkeys.\n{}", app.report());
         app
