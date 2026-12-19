@@ -66,7 +66,7 @@ QtObject {
         trade: { status: "securable", stat_tolerance: 20, min_from_tier: false, max_results: 20 },
         appearance: { theme: "system", mode: "system", colors: "", text_size: "medium" },
         updates: { check: true }, links: { site: "poedb" }, map_check: { enabled: true },
-        chat: { commands: [] },
+        chat: { commands: [] }, tray: { click: "currency" },
     })
     // What `themePreview` answers: the built-in themes and a look with its swatches.
     readonly property var previewLook: Object.assign({

@@ -4,10 +4,12 @@ import QtQuick.Layouts
 import "json.js" as Json
 import "textScale.js" as TextScale
 
-// Settings → Shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set
-// here, then the shortcuts in sections that fold away, with the player's own chat commands under
-// Chat commands. Key changes go into `edits`; the own commands are edited in `commands`, and
-// Settings saves both.
+// Settings → Shortcuts, in two parts. General: the window a click on the tray icon opens. Keyboard
+// shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set here, then
+// the shortcuts in sections that fold away, with the player's own chat commands under Chat
+// commands. Key changes go into `edits`; the own commands are edited in `commands`, and Settings
+// saves both. The tray click stays here until Settings saves it: load() takes the config, store()
+// writes it into it.
 ColumnLayout {
     id: page
     // In the Settings sidebar.
@@ -42,12 +44,38 @@ ColumnLayout {
     readonly property var sections: [["price-check", "Price check"], ["windows", "Windows"], ["chat-commands", "Chat commands"]]
     property var folded: ({})
 
+    function load(cfg) {
+        trayClick.currentIndex = Math.max(0, trayClick.indexOfValue(cfg.tray.click))
+    }
+
+    function store(cfg) {
+        cfg.tray.click = trayClick.currentValue
+    }
+
     function toggleSection(key) {
         const f = Object.assign({}, folded)
         f[key] = !f[key]
         folded = f
     }
 
+    PartHeading { text: "General" }
+    RowLayout {
+        spacing: 12
+        Label { text: "Clicking the tray icon opens:" }
+        ComboBox {
+            id: trayClick
+            objectName: "trayClick"
+            // `TrayClick`'s names, which are the shortcuts' that open the same windows.
+            model: [
+                { value: "currency", text: "Currency" },
+                { value: "manual-check", text: "Manual check" },
+                { value: "settings", text: "Settings" },
+            ]
+            textRole: "text"
+            valueRole: "value"
+        }
+    }
+    PartHeading { text: "Keyboard shortcuts"; Layout.topMargin: 16 }
     Repeater {
         model: page.desktop ? page.desktop.missing : []
         Label {
@@ -239,6 +267,15 @@ ColumnLayout {
         font.pointSize: TextScale.points(8)
         wrapMode: Text.Wrap
         Layout.fillWidth: true
+    }
+
+    // Heads General and Keyboard shortcuts: larger than the sections' headers and without their
+    // fold, so the tray click doesn't read as a fourth section of keys. The part below General
+    // keeps twice the sections' 8 pixels above it, so the two parts stand apart.
+    component PartHeading: Label {
+        font.pointSize: TextScale.points(11)
+        font.bold: true
+        Layout.bottomMargin: 4
     }
 
     // Marks a shortcut that works only while the game is in front.
