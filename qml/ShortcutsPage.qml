@@ -4,11 +4,12 @@ import QtQuick.Layouts
 import "json.js" as Json
 import "textScale.js" as TextScale
 
-// Settings → Shortcuts: the window a click on the tray icon opens, what the desktop is missing for
-// Looting Glass, how its shortcuts are set here, then the shortcuts in sections that fold away,
-// with the player's own chat commands under Chat commands. Key changes go into `edits`; the own
-// commands are edited in `commands`, and Settings saves both. The tray click stays here until
-// Settings saves it: load() takes the config, store() writes it into it.
+// Settings → Shortcuts, in two parts. General: the window a click on the tray icon opens. Keyboard
+// shortcuts: what the desktop is missing for Looting Glass, how its shortcuts are set here, then
+// the shortcuts in sections that fold away, with the player's own chat commands under Chat
+// commands. Key changes go into `edits`; the own commands are edited in `commands`, and Settings
+// saves both. The tray click stays here until Settings saves it: load() takes the config, store()
+// writes it into it.
 ColumnLayout {
     id: page
     // In the Settings sidebar.
@@ -57,9 +58,9 @@ ColumnLayout {
         folded = f
     }
 
+    PartHeading { text: "General" }
     RowLayout {
         spacing: 12
-        Layout.bottomMargin: 8
         Label { text: "Clicking the tray icon opens:" }
         ComboBox {
             id: trayClick
@@ -74,6 +75,7 @@ ColumnLayout {
             valueRole: "value"
         }
     }
+    PartHeading { text: "Keyboard shortcuts"; Layout.topMargin: 16 }
     Repeater {
         model: page.desktop ? page.desktop.missing : []
         Label {
@@ -265,6 +267,13 @@ ColumnLayout {
         font.pointSize: TextScale.points(8)
         wrapMode: Text.Wrap
         Layout.fillWidth: true
+    }
+
+    // A part of the page, above the foldable sections the keyboard shortcuts are listed in.
+    component PartHeading: Label {
+        font.pointSize: TextScale.points(11)
+        font.bold: true
+        Layout.bottomMargin: 4
     }
 
     // Marks a shortcut that works only while the game is in front.
