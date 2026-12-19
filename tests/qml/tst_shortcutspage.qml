@@ -83,10 +83,16 @@ Item {
             return shownItems(page).find(i => i.shortcutId === id && i.keys !== undefined)
         }
 
-        function test_the_tray_click_is_chosen_above_the_shortcuts() {
-            const trayClick = shown("trayClick")[0]
+        function test_the_tray_click_is_under_general_and_the_keys_under_keyboard_shortcuts() {
             const items = shownItems(page)
-            verify(items.indexOf(trayClick) < items.indexOf(header("Price check")))
+            const at = text => items.findIndex(i => i.text === text)
+            const order = [at("General"), items.indexOf(shown("trayClick")[0]), at("Keyboard shortcuts"), items.indexOf(header("Price check"))]
+            verify(order.every(i => i >= 0), order)
+            compare(order.slice().sort((a, b) => a - b), order)
+        }
+
+        function test_the_tray_click_shows_the_saved_choice_and_stores_the_one_picked() {
+            const trayClick = shown("trayClick")[0]
             compare(trayClick.currentText, "Currency", "the saved choice")
             mouseClick(trayClick)
             tryVerify(() => trayClick.popup.opened)
