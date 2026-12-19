@@ -4,7 +4,8 @@ The global shortcuts work while you play, with the game in front. How to set the
 desktop (below); the keys that work inside Looting Glass's own windows are
 [at the end](#keys-inside-the-windows).
 
-*Settings → Shortcuts* lists them in three sections:
+*Settings → Shortcuts* starts with the window a click on the tray icon opens
+([below](#tray-icon)), then lists the shortcuts in three sections:
 
 | Action | Default | Id |
 |---|---|---|
@@ -209,6 +210,13 @@ of `config.toml`.
 Any other window manager without the GlobalShortcuts portal works the same way as Sway: bind a
 key to run `lootingglass trigger <id>`. GNOME isn't supported;
 [Desktops](desktops.md#why-gnome-isnt-supported) says why.
+
+## Tray icon
+
+A click on the Looting Glass icon in the tray opens the currency window. To have it open another
+window, choose it under *Clicking the tray icon opens* at the top of *Settings → Shortcuts*:
+Currency, Manual check or Settings. The icon's menu has all three either way. It's saved as
+`[tray] click` in the [config file](configuration.md#tray-icon).
 
 ## Keys inside the windows
 

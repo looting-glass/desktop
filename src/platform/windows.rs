@@ -581,6 +581,12 @@ extern "C" fn lootingglass_tray_action(action: i32) {
     }
 }
 
+/// A left click on the tray icon.
+#[unsafe(no_mangle)]
+extern "C" fn lootingglass_tray_clicked() {
+    crate::tray_click::clicked();
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn lootingglass_tray_game() -> i32 {
     match Config::current().game {

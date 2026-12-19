@@ -87,7 +87,7 @@ Item {
             settingsShot("settings-custom-theme.png", "Appearance", 0,
                          { theme: "custom", mode: "system", colors: "lg1:1f1a17,e8833a,3fb5a8", text_size: "medium" }),
             // Tall enough for all three sections and a chat command of your own.
-            settingsShot("settings-shortcuts.png", "Shortcuts", 760),
+            settingsShot("settings-shortcuts.png", "Shortcuts", 800),
             settingsShot("settings-about.png", "About"),
         ]
     }

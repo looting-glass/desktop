@@ -154,7 +154,8 @@ Ctrl+Enter. The results open in the overlay as usual.
 
 The currency window prices currency and other stackables you can't hover, and finds the best
 way to trade one into another. Click the tray icon or press Ctrl+Shift+D (see
-[Shortcuts](shortcuts.md)).
+[Shortcuts](shortcuts.md)); a click on the icon can
+[open another window](shortcuts.md#tray-icon) instead.
 
 ![Currency window: 300 exalted into divine, with a better route through an uncut support gem](screenshots/currency-window.png)
 

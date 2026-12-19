@@ -1,6 +1,7 @@
 use crate::named_enum::named_enum;
 use crate::shared::Shared;
 use crate::text_size::TextSize;
+use crate::tray_click::TrayClick;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -235,6 +236,7 @@ pub struct Config {
     pub links: LinksConfig,
     pub map_check: MapCheckConfig,
     pub chat: ChatConfig,
+    pub tray: TrayConfig,
     /// Optional contact info appended to the User-Agent (GGG asks API clients to identify themselves).
     pub contact: String,
     /// Global hotkeys, on platforms where Looting Glass registers them itself (Windows). On Linux
@@ -371,6 +373,15 @@ pub struct LinksConfig {
     pub site: crate::links::InfoSite,
 }
 
+/// The tray icon (Settings → Shortcuts).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TrayConfig {
+    /// The window a left click on the icon opens.
+    #[serde(deserialize_with = "known_or_default")]
+    pub click: TrayClick,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UpdatesConfig {
@@ -467,6 +478,7 @@ impl Default for Config {
             links: LinksConfig::default(),
             map_check: MapCheckConfig::default(),
             chat: ChatConfig::default(),
+            tray: TrayConfig::default(),
             contact: String::new(),
             #[cfg(windows)]
             shortcuts: ShortcutsConfig::default(),
@@ -967,6 +979,19 @@ mod tests {
         let from_qml: AppearanceConfig =
             serde_json::from_str(r#"{"theme":"system","mode":"system","colors":"","text_size":"extra-large"}"#).unwrap();
         assert_eq!(from_qml.text_size, TextSize::ExtraLarge);
+    }
+
+    #[test]
+    fn tray_click_keeps_opening_the_currency_window_until_chosen() {
+        let old: Config = toml::from_str("game = \"poe1\"\n").unwrap();
+        assert_eq!(old.tray.click, TrayClick::Currency, "configs from before the choice");
+        let c: Config = toml::from_str("[tray]\nclick = \"manual-check\"\n").unwrap();
+        assert_eq!(c.tray.click, TrayClick::ManualCheck);
+        // An unknown window keeps the rest of the config.
+        let typo: Config = toml::from_str("game = \"poe2\"\n[tray]\nclick = \"manual\"\n").unwrap();
+        assert_eq!((typo.game, typo.tray.click), (Game::Poe2, TrayClick::Currency));
+        let saved = toml::to_string(&Config { tray: TrayConfig { click: TrayClick::Settings }, ..Config::default() }).unwrap();
+        assert!(saved.contains("[tray]\nclick = \"settings\"\n"), "{saved}");
     }
 
     #[test]
