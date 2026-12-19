@@ -47,7 +47,9 @@ jobs:
           key: ci
       # Formatting is the same on every platform, so only this job checks it (rustfmt.toml).
       - name: Check formatting
-        run: cargo fmt --check
+        run: |
+          cargo fmt --check
+          cargo fmt --check --manifest-path tests/windows_shortcuts/Cargo.toml
       # Compiles the app and its tests in one go (a separate cargo build would compile twice).
       - name: Test
         run: cargo test --locked
@@ -144,9 +146,8 @@ jobs:
           Get-Content measure.md >> $env:GITHUB_STEP_SUMMARY
 
   # The price check's shortcut pressed on a real Windows desktop, end to end, with a stand-in game
-  # window (tests/windows_shortcuts): each scenario moves the windows the way a player does, then
-  # presses Ctrl+D and expects the overlay. The scenarios are ignored by plain `cargo test`, which
-  # mustn't press keys on a developer's desktop.
+  # window (tests/windows_shortcuts, a crate of its own): each scenario moves the windows the way a
+  # player does, then presses Ctrl+D and expects the overlay.
   windows-shortcuts:
     runs-on: windows-latest
     steps:
@@ -162,6 +163,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ci
+      - name: Build
+        run: cargo build --locked
       # One scenario at a time: they share the desktop.
       - name: Press the shortcuts
-        run: cargo test --locked --test windows_shortcuts -- --ignored --test-threads=1
+        run: >
+          cargo test --locked --manifest-path tests/windows_shortcuts/Cargo.toml
+          --target-dir target/windows_shortcuts -- --test-threads=1

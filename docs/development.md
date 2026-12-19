@@ -30,6 +30,18 @@ QT_QPA_PLATFORM=offscreen target/qmltests/qmltests
 The tests run without the app, so `tests/qml/imports` stands in for its `dev.lootingglass` module:
 a `Backend` with only the properties the tested components read.
 
+On Windows, `tests/windows_shortcuts` presses the price check's shortcut end to end: a stand-in
+game window (the game's window class and title, copying `dev/boots-poe2.txt` on Ctrl+C) is moved
+the way a player moves windows, and each scenario expects the overlay after Ctrl+D. It is a crate
+of its own that runs the app's debug build. The scenarios press keys on the desktop and replace
+Looting Glass's config, so they refuse to run outside GitHub Actions; CI's `windows-shortcuts` job
+runs them with:
+
+```bash
+cargo build
+cargo test --manifest-path tests/windows_shortcuts/Cargo.toml --target-dir target/windows_shortcuts -- --test-threads=1
+```
+
 The release automation's scripts have their own tests:
 
 ```bash

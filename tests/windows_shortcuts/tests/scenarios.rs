@@ -1,30 +1,11 @@
-//! The price check's shortcut pressed on a real Windows desktop, end to end: from the key press,
-//! through the hotkey Looting Glass registers, to the overlay on screen. A stand-in game window
-//! takes the game's place (`stand_in_game`).
-//!
-//! The game's hotkeys are registered only while the game or Looting Glass is in front, following
-//! the window in front (`src/platform/windows.rs`), so each scenario moves the windows the way a
-//! player does before pressing (#230).
-//!
-//! The scenarios press keys on the desktop and replace Looting Glass's config, so they run only
-//! when asked to, on CI's Windows runner (the `windows-shortcuts` job in `.github/workflows/ci.yml`):
-//!
-//! ```text
-//! cargo test --test windows_shortcuts -- --ignored --test-threads=1
-//! ```
+//! The scenarios: each moves the windows as a player does, then presses the price check's keys.
 
-#![cfg(windows)]
-
-mod input;
-mod looting_glass;
-mod stand_in_game;
-mod wait;
-mod window;
-
-use looting_glass::LootingGlass;
-use stand_in_game::Desktop;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use windows_shortcuts::looting_glass::LootingGlass;
+use windows_shortcuts::stand_in_game::Desktop;
+use windows_shortcuts::window::Window;
+use windows_shortcuts::{input, wait};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_MENU, VK_TAB};
 
 /// The desktop, for one scenario at a time: they share the window in front and the app's config.
@@ -56,7 +37,6 @@ fn price_check_shows_the_overlay(app: &LootingGlass, desktop: &Desktop, times: u
 }
 
 #[test]
-#[ignore = "presses keys on the desktop: CI's windows-shortcuts job runs it"]
 fn the_game_in_front_when_looting_glass_starts() {
     let desktop = take_desktop();
     desktop.game.bring_to_front();
@@ -65,7 +45,6 @@ fn the_game_in_front_when_looting_glass_starts() {
 }
 
 #[test]
-#[ignore = "presses keys on the desktop: CI's windows-shortcuts job runs it"]
 fn the_game_comes_to_the_front_after_looting_glass_starts() {
     let desktop = take_desktop();
     desktop.other.bring_to_front();
@@ -75,7 +54,6 @@ fn the_game_comes_to_the_front_after_looting_glass_starts() {
 }
 
 #[test]
-#[ignore = "presses keys on the desktop: CI's windows-shortcuts job runs it"]
 fn alt_tab_away_and_back() {
     let desktop = take_desktop();
     desktop.game.bring_to_front();
@@ -84,12 +62,11 @@ fn alt_tab_away_and_back() {
     wait::settle();
     // Alt+Tab goes back to the window that was in front before: the game.
     input::press(&[VK_MENU, VK_TAB]);
-    assert!(wait::until(|| window::Window::in_front() == Some(desktop.game)), "Alt+Tab didn't go back to the game. {}", desktop.report());
+    assert!(wait::until(|| Window::in_front() == Some(desktop.game)), "Alt+Tab didn't go back to the game. {}", desktop.report());
     price_check_shows_the_overlay(&app, &desktop, 1);
 }
 
 #[test]
-#[ignore = "presses keys on the desktop: CI's windows-shortcuts job runs it"]
 fn minimize_the_game_and_restore_it() {
     let desktop = take_desktop();
     desktop.game.bring_to_front();
@@ -102,7 +79,6 @@ fn minimize_the_game_and_restore_it() {
 }
 
 #[test]
-#[ignore = "presses keys on the desktop: CI's windows-shortcuts job runs it"]
 fn open_settings_and_close_it() {
     let desktop = take_desktop();
     desktop.game.bring_to_front();
@@ -113,7 +89,6 @@ fn open_settings_and_close_it() {
 }
 
 #[test]
-#[ignore = "presses keys on the desktop: CI's windows-shortcuts job runs it"]
 fn two_presses_in_a_row() {
     let desktop = take_desktop();
     desktop.game.bring_to_front();

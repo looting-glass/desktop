@@ -18,7 +18,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 /// The item the game copies, as the game puts it on the clipboard: Windows line ends.
-const ITEM: &str = include_str!("../../dev/boots-poe2.txt");
+const ITEM: &str = include_str!("../../../dev/boots-poe2.txt");
 
 /// Times the game put the item on the clipboard.
 static COPIES: AtomicUsize = AtomicUsize::new(0);
