@@ -37,6 +37,13 @@ On KDE, Sway and Umbriel, Looting Glass presses the game's Ctrl+C (and a chat co
 Ctrl+V) with **Right** Ctrl, so the Left Ctrl you may still be holding from Ctrl+D can't get in its
 way. Keep Right Ctrl out of your own shortcuts there for the same reason.
 
+## Tray icon
+
+A click on the Looting Glass icon in the tray opens the currency window. To have it open another
+window, choose it under *General → Clicking the tray icon opens* in *Settings → Shortcuts*:
+Currency, Manual check or Settings. The icon's menu has all three either way. It's saved as
+`[tray] click` in the [config file](configuration.md#tray-icon).
+
 ## Chat commands
 
 A chat command shortcut sends one line to the game's chat, the way Awakened PoE Trade does: the
@@ -210,13 +217,6 @@ of `config.toml`.
 Any other window manager without the GlobalShortcuts portal works the same way as Sway: bind a
 key to run `lootingglass trigger <id>`. GNOME isn't supported;
 [Desktops](desktops.md#why-gnome-isnt-supported) says why.
-
-## Tray icon
-
-A click on the Looting Glass icon in the tray opens the currency window. To have it open another
-window, choose it under *General → Clicking the tray icon opens* in *Settings → Shortcuts*:
-Currency, Manual check or Settings. The icon's menu has all three either way. It's saved as
-`[tray] click` in the [config file](configuration.md#tray-icon).
 
 ## Keys inside the windows
 

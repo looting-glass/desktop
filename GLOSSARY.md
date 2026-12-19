@@ -163,6 +163,12 @@ How large the text is in every window: S, M, L or XL, where M is the desktop's o
 
 ## Platform
 
+**Tray icon**:
+Looting Glass's icon in the desktop's tray (on Windows, by the clock). Its menu opens every window;
+a click on it opens the one the player chose, the tray click: the currency window unless they
+chose the manual check or Settings.
+_Avoid_: menu bar icon, status icon
+
 **Desktop**:
 The environment the app runs in: KDE Plasma, Hyprland, Sway, Umbriel or Windows. What the app can
 do there (overlay, shortcuts, copying) depends on it.
