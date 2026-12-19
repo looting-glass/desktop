@@ -48,8 +48,12 @@ mod tests {
     }
 
     #[test]
-    fn a_click_opens_the_currency_window_until_the_player_chooses() {
-        assert_eq!(TrayClick::default().event(), Event::OpenCurrency);
+    fn each_choice_opens_what_the_shortcut_of_its_name_opens() {
+        let shortcuts = crate::shortcut_list::all(&[]);
+        for click in TrayClick::ALL {
+            let shortcut = shortcuts.iter().find(|s| s.id == click.name()).unwrap_or_else(|| panic!("no shortcut {}", click.name()));
+            assert_eq!(click.event(), shortcut.event, "{}", click.name());
+        }
     }
 
     #[test]
