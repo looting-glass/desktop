@@ -114,6 +114,8 @@ pub struct Item {
     pub item_level: Option<u32>,
     pub gem_level: Option<u32>,
     pub quality: Option<u32>,
+    /// Why gear the game names "Exceptional" is exceptional; only PoE 2 names any.
+    pub exceptional: Option<Exceptional>,
     pub stack_size: Option<u32>,
     pub corrupted: bool,
     pub unidentified: bool,
@@ -162,6 +164,27 @@ fn avg_ranges(s: &str) -> f64 {
 
 fn first_float(s: &str) -> f64 {
     NUM.find(s).and_then(|m| m.as_str().parse().ok()).unwrap_or(0.0)
+}
+
+/// The most quality currency gives an item (20%): anything past it took more than currency.
+pub const CURRENCY_QUALITY: u32 = 20;
+
+/// What makes an exceptional item exceptional, and so what it sells for beyond its base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exceptional {
+    /// Over [`CURRENCY_QUALITY`].
+    Quality,
+    /// More sockets than its base can have.
+    Sockets,
+}
+
+impl Exceptional {
+    /// Why an item with `quality` is exceptional. Its name doesn't say, and a base's normal socket
+    /// count is in no data we have, so: over 20% quality is the quality, and otherwise it can
+    /// only be the sockets.
+    fn of(quality: Option<u32>) -> Self {
+        if quality.is_some_and(|q| q > CURRENCY_QUALITY) { Self::Quality } else { Self::Sockets }
+    }
 }
 
 impl Item {
@@ -279,7 +302,12 @@ pub fn parse(text: &str) -> Option<Item> {
             it.base = base.to_string();
         }
     }
-    it.base = base_type(&it.base, it.rarity).to_string();
+    let base = base_type(&it.base);
+    // PoE 2 gear with over 20% quality or extra sockets: "Exceptional Sekheman Crest Shield".
+    // Currency in both games has the word in its name: "Exceptional Eldritch Ember".
+    let exceptional_base = base.strip_prefix("Exceptional ").filter(|_| it.rarity.is_gear());
+    let exceptional_name = exceptional_base.is_some();
+    it.base = exceptional_base.unwrap_or(base).to_string();
 
     let is_map = matches!(it.class.as_str(), "Maps" | "Waystones");
     if is_map {
@@ -361,17 +389,15 @@ pub fn parse(text: &str) -> Option<Item> {
             }
         }
     }
+    it.exceptional = exceptional_name.then(|| Exceptional::of(it.quality));
     Some(it)
 }
 
-/// The base type in an item's base line, without the words the game writes before it:
-/// "Superior" for quality, "Synthesised", and PoE 2's "Exceptional" for gear with over 20% quality
-/// or extra sockets ("Exceptional Sekheman Crest Shield").
-fn base_type(line: &str, rarity: Rarity) -> &str {
-    // Currency in both games has the word in its name: "Exceptional Eldritch Ember".
-    let exceptional = rarity.is_gear().then_some("Exceptional ");
+/// The base type in an item's base line, without the words the game writes before it for quality
+/// ("Superior") and for synthesised items.
+fn base_type(line: &str) -> &str {
     let mut base = line;
-    for prefix in ["Superior ", "Synthesised "].into_iter().chain(exceptional) {
+    for prefix in ["Superior ", "Synthesised "] {
         base = base.strip_prefix(prefix).unwrap_or(base);
     }
     base
@@ -605,10 +631,23 @@ mod tests {
     }
 
     #[test]
+    fn exceptional_gear_says_what_makes_it_exceptional() {
+        let shield = parse(include_str!("../dev/exceptional-poe2.txt")).unwrap();
+        assert_eq!(shield.exceptional, Some(Exceptional::Quality), "Quality: +21%");
+        let robe = parse(include_str!("../dev/exceptional-sockets-poe2.txt")).unwrap();
+        assert_eq!(robe.exceptional, Some(Exceptional::Sockets), "no quality, so its sockets");
+        let at_20 = parse(&include_str!("../dev/exceptional-poe2.txt").replace("+21%", "+20%")).unwrap();
+        assert_eq!(at_20.exceptional, Some(Exceptional::Sockets), "20% is still normal quality");
+        let plain = parse(include_str!("../dev/sceptre-poe2.txt")).unwrap();
+        assert_eq!(plain.exceptional, None);
+    }
+
+    #[test]
     fn exceptional_currency_keeps_its_name() {
         let ember =
             parse("Item Class: Stackable Currency\nRarity: Currency\nExceptional Eldritch Ember\n--------\nStack Size: 1/10\n").unwrap();
         assert_eq!(ember.base, "Exceptional Eldritch Ember");
+        assert_eq!(ember.exceptional, None);
     }
 
     #[test]

@@ -815,6 +815,62 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn poe2_searches_quality_in_its_type_filters() {
+        let s = spec_for(include_str!("../../dev/exceptional-poe2.txt"), Game::Poe2);
+        let quality = by_id(&s, "misc:quality");
+        assert_eq!((quality.label.as_str(), quality.min, quality.enabled), ("Quality: 21%", Some(21.0), true));
+        assert_eq!(build_query(&s)["query"]["filters"]["type_filters"]["filters"]["quality"]["min"], json!(21));
+    }
+
+    #[test]
+    fn exceptional_sockets_are_searched_for_a_normal_poe2_item() {
+        let s = spec_for(include_str!("../../dev/exceptional-sockets-poe2.txt"), Game::Poe2);
+        let sockets = by_id(&s, "prop:rune_sockets");
+        assert_eq!((sockets.label.as_str(), sockets.min, sockets.enabled), ("Rune Sockets: 3", Some(3.0), true));
+        assert!(!s.filters.iter().any(|f| f.id == FilterId::from("misc:quality")), "no quality to search");
+    }
+
+    #[test]
+    fn exceptional_sockets_start_off_on_a_rare_which_sells_for_its_mods() {
+        let rare = include_str!("../../dev/exceptional-sockets-poe2.txt").replace("Rarity: Normal", "Rarity: Rare\nGale Coat");
+        assert!(!by_id(&spec_for(&rare, Game::Poe2), "prop:rune_sockets").enabled);
+    }
+
+    #[test]
+    fn poe1_starts_no_socket_filter_on_for_an_exceptional_item() {
+        // PoE 1 never names an item "Exceptional": the parser doesn't know the game, the search does.
+        let s = spec_for(include_str!("../../dev/exceptional-sockets-poe2.txt"), Game::Poe1);
+        assert!(s.filters.iter().filter(|f| f.tag == "socket").all(|f| !f.enabled), "{:?}", s.filters);
+    }
+
+    #[test]
+    fn quality_starts_on_for_a_gem_or_past_20_percent() {
+        let gem = "Item Class: Skill Gems\nRarity: Gem\nVaal Grace\n--------\nLevel: 20 (Max)\nQuality: +20% (augmented)\n--------\n";
+        let samples = [
+            (gem, Game::Poe1, "Quality: 20%", true),
+            (gem, Game::Poe2, "Quality: 20%", true),
+            (include_str!("../../dev/axe.txt"), Game::Poe1, "Quality: 8%", false),
+            (include_str!("../../dev/sixlink.txt"), Game::Poe1, "Quality: 20%", false),
+            (include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2, "Quality: 20%", false),
+            (include_str!("../../dev/exceptional-poe2.txt"), Game::Poe2, "Quality: 21%", true),
+        ];
+        for (sample, game, label, enabled) in samples {
+            let s = spec_for(sample, game);
+            let quality = by_id(&s, "misc:quality");
+            assert_eq!((quality.label.as_str(), quality.enabled), (label, enabled), "{label} in {game:?}");
+        }
+        let boots = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        assert!(!boots.filters.iter().any(|f| f.id == FilterId::from("misc:quality")), "no Quality line");
+    }
+
+    #[test]
+    fn poe1_searches_quality_in_its_misc_filters() {
+        let mut s = spec_for(include_str!("../../dev/axe.txt"), Game::Poe1);
+        s.filters.iter_mut().for_each(|f| f.enabled = f.id == FilterId::from("misc:quality"));
+        assert_eq!(build_query(&s)["query"]["filters"]["misc_filters"]["filters"]["quality"]["min"], json!(8));
+    }
+
+    #[test]
     fn search_fetches_listings_in_chunks_of_ten() {
         let s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         let r = block(search(&s, &cfg(Game::Poe1))).unwrap();
