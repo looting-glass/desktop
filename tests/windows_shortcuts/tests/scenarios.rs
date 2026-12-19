@@ -3,15 +3,15 @@
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use windows_shortcuts::looting_glass::LootingGlass;
-use windows_shortcuts::stand_in_game::Desktop;
+use windows_shortcuts::stand_in_game::StandInWindows;
 use windows_shortcuts::window::Window;
 use windows_shortcuts::{input, wait};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_MENU, VK_TAB};
 
 /// The desktop, for one scenario at a time: they share the window in front and the app's config.
-fn take_desktop() -> MutexGuard<'static, Desktop> {
+fn take_desktop() -> MutexGuard<'static, StandInWindows> {
     assert!(std::env::var_os("GITHUB_ACTIONS").is_some(), "these scenarios take over the desktop: they run on CI's Windows runner");
-    static DESKTOP: LazyLock<Mutex<Desktop>> = LazyLock::new(|| Mutex::new(Desktop::open()));
+    static DESKTOP: LazyLock<Mutex<StandInWindows>> = LazyLock::new(|| Mutex::new(StandInWindows::open()));
     // A scenario that failed leaves nothing behind that the next one doesn't reset.
     let desktop = DESKTOP.lock().unwrap_or_else(PoisonError::into_inner);
     desktop.reset();
@@ -19,9 +19,9 @@ fn take_desktop() -> MutexGuard<'static, Desktop> {
 }
 
 /// Press the price check's keys `times` times, the game in front, and see every press reach
-/// Looting Glass and the overlay come up.
-fn price_check_shows_the_overlay(app: &LootingGlass, desktop: &Desktop, times: usize) {
-    app.wait_for_game_hotkeys();
+/// Looting Glass, the game copy the item and the overlay come up.
+fn price_check_shows_the_overlay(app: &LootingGlass, desktop: &StandInWindows, times: usize) {
+    wait::settle();
     assert_eq!(app.overlay(), None, "the overlay showed before the press");
     let before = app.price_check_presses();
     for press in 0..times {
@@ -33,6 +33,7 @@ fn price_check_shows_the_overlay(app: &LootingGlass, desktop: &Desktop, times: u
     }
     let report = || format!("{}\n{}", desktop.report(), app.report());
     assert!(wait::until(|| app.price_check_presses() == before + times), "not every press reached Looting Glass. {}", report());
+    assert!(wait::until(|| desktop.copies() > 0), "the game wasn't asked to copy the item. {}", report());
     assert!(wait::until(|| app.overlay().is_some()), "the overlay didn't show. {}", report());
 }
 

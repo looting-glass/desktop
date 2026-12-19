@@ -8,13 +8,8 @@
 //! player does before pressing (#230).
 //!
 //! The scenarios (`tests/scenarios.rs`) press keys on the desktop and replace Looting Glass's
-//! config, so they run only on CI's Windows runner (the `windows-shortcuts` job in
-//! `.github/workflows/ci.yml`), one at a time:
-//!
-//! ```text
-//! cargo build
-//! cargo test --manifest-path tests/windows_shortcuts/Cargo.toml --target-dir target/windows_shortcuts -- --test-threads=1
-//! ```
+//! config, so they run only on CI's Windows runner, one at a time: `docs/development.md` has the
+//! command, and the `windows-shortcuts` job in `.github/workflows/ci.yml` runs it.
 
 pub mod input;
 pub mod looting_glass;

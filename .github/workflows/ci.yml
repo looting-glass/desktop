@@ -163,6 +163,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ci
+          workspaces: |
+            . -> target
+            tests/windows_shortcuts -> target/windows_shortcuts
       - name: Build
         run: cargo build --locked
       # One scenario at a time: they share the desktop.

@@ -12,8 +12,10 @@ const APP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/debug/looti
 /// The keys the config gives Settings, which has none by default.
 const SETTINGS_KEYS: &str = "Ctrl+Shift+F9";
 const SETTINGS_TITLE: &str = "Looting Glass Settings";
-/// What the log says of the hotkeys while the game is in front (`register_all`).
-const GAME_HOTKEYS_ON: &str = "game in front";
+/// What the app's log says, which the scenarios read: that it registered its hotkeys
+/// (`register_all` in `src/platform/windows.rs`), and each press (`src/platform/shortcut_press.rs`).
+const HOTKEYS_REGISTERED: &str = "hotkeys registered";
+const PRICE_CHECK_PRESSED: &str = "shortcut price-check pressed";
 
 pub struct LootingGlass {
     process: Child,
@@ -38,15 +40,8 @@ impl LootingGlass {
             .spawn()
             .expect("can't start Looting Glass: build it first");
         let app = LootingGlass { process };
-        assert!(wait::until(|| app.log().contains("hotkeys registered")), "Looting Glass didn't register its hotkeys.\n{}", app.report());
+        assert!(wait::until(|| app.log().contains(HOTKEYS_REGISTERED)), "Looting Glass didn't register its hotkeys.\n{}", app.report());
         app
-    }
-
-    /// Wait until the game's hotkeys are registered, as they should be with the game in front.
-    pub fn wait_for_game_hotkeys(&self) {
-        wait::settle();
-        let on = || self.log().lines().rfind(|l| l.contains("hotkeys registered")).is_some_and(|l| l.ends_with(GAME_HOTKEYS_ON));
-        assert!(wait::until(on), "the game is in front, but Looting Glass didn't register its hotkeys.\n{}", self.report());
     }
 
     /// Press the price check's keys (the default, Ctrl+D).
@@ -56,7 +51,7 @@ impl LootingGlass {
 
     /// How many presses of the price check reached Looting Glass.
     pub fn price_check_presses(&self) -> usize {
-        self.log().matches("shortcut price-check pressed").count()
+        self.log().matches(PRICE_CHECK_PRESSED).count()
     }
 
     /// Open Settings with its keys, and return its window.
@@ -67,9 +62,9 @@ impl LootingGlass {
         settings().expect("Settings stays open")
     }
 
-    /// The overlay, while it shows: Looting Glass's window that isn't Settings.
+    /// The overlay, while it shows: Looting Glass's one tool window (cpp/tool_window_overlay.cpp).
     pub fn overlay(&self) -> Option<Window> {
-        self.windows().into_iter().find(|w| w.title() != SETTINGS_TITLE)
+        self.windows().into_iter().find(|w| w.is_tool_window())
     }
 
     fn windows(&self) -> Vec<Window> {
@@ -94,7 +89,7 @@ impl Drop for LootingGlass {
     }
 }
 
-/// Where Looting Glass keeps its config and log (`Config::dir`).
+/// Where Looting Glass keeps its config and log (`Config::dir`, `log_file::LOG`).
 fn config_dir() -> PathBuf {
     dirs::config_dir().expect("Windows has a config folder").join("lootingglass")
 }

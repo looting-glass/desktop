@@ -5,7 +5,7 @@
 use crate::window::Window;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{GlobalFree, HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
 use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -26,22 +26,22 @@ static COPIES: AtomicUsize = AtomicUsize::new(0);
 static PRICE_CHECK_KEYS: AtomicUsize = AtomicUsize::new(0);
 
 /// The stand-in game's window, and another program's.
-pub struct Desktop {
+pub struct StandInWindows {
     pub game: Window,
     pub other: Window,
 }
 
-impl Desktop {
+impl StandInWindows {
     /// Open both windows, on a thread of their own that runs their message loop for as long as
     /// the tests run.
-    pub fn open() -> Desktop {
+    pub fn open() -> StandInWindows {
         let (opened, desktop) = mpsc::channel();
         std::thread::Builder::new()
             .name("stand-in game".into())
             .spawn(move || {
                 let game = open_window("POEWindowClass", "Path of Exile 2", Some(game_window));
                 let other = open_window("LootingGlassTestOther", "Another program", Some(DefWindowProcW));
-                opened.send(Desktop { game, other }).expect("the test waits for the windows");
+                opened.send(StandInWindows { game, other }).expect("the test waits for the windows");
                 run_messages();
             })
             .expect("can't start the stand-in game's thread");
@@ -57,12 +57,17 @@ impl Desktop {
         PRICE_CHECK_KEYS.store(0, Ordering::SeqCst);
     }
 
+    /// How many times the game put the item on the clipboard since `reset`.
+    pub fn copies(&self) -> usize {
+        COPIES.load(Ordering::SeqCst)
+    }
+
     /// What the game saw, for a scenario that failed.
     pub fn report(&self) -> String {
         format!(
             "In front: {:?}. The game copied the item {} times, and got Ctrl+D itself {} times (Looting Glass hadn't registered it).",
             Window::in_front(),
-            COPIES.load(Ordering::SeqCst),
+            self.copies(),
             PRICE_CHECK_KEYS.load(Ordering::SeqCst),
         )
     }
@@ -143,22 +148,26 @@ unsafe extern "system" fn game_window(hwnd: HWND, message: u32, wparam: WPARAM, 
 fn copy_item(hwnd: HWND) -> bool {
     // `lines` also drops the `\r` of a checkout with Windows line ends.
     let text = wide(&ITEM.lines().collect::<Vec<_>>().join("\r\n"));
-    // SAFETY: the clipboard is open between OpenClipboard and CloseClipboard, on this thread. The
-    // memory is allocated for exactly `text`, locked for the copy and unlocked after it; the
-    // clipboard takes it over once SetClipboardData succeeds.
+    // SAFETY: the memory is allocated for exactly `text`, locked for the copy and unlocked after
+    // it; the clipboard takes it over once SetClipboardData succeeds, and it's freed here when
+    // that fails. The clipboard is open between OpenClipboard and CloseClipboard, on this thread.
     unsafe {
-        if OpenClipboard(hwnd) == 0 {
-            return false;
-        }
-        EmptyClipboard();
         let memory = GlobalAlloc(GMEM_MOVEABLE, text.len() * size_of::<u16>());
         let p = GlobalLock(memory) as *mut u16;
-        let copied = !p.is_null() && {
-            std::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len());
-            GlobalUnlock(memory);
-            !SetClipboardData(CF_UNICODETEXT as u32, memory).is_null()
+        if p.is_null() {
+            GlobalFree(memory);
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len());
+        GlobalUnlock(memory);
+        let copied = OpenClipboard(hwnd) != 0 && {
+            let set = EmptyClipboard() != 0 && !SetClipboardData(CF_UNICODETEXT as u32, memory).is_null();
+            CloseClipboard();
+            set
         };
-        CloseClipboard();
+        if !copied {
+            GlobalFree(memory);
+        }
         copied
     }
 }

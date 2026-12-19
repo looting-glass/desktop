@@ -3,8 +3,8 @@
 use crate::{input, wait};
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SC_MINIMIZE, SC_RESTORE,
-    SetForegroundWindow, WM_CLOSE, WM_SYSCOMMAND,
+    EnumWindows, GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+    PostMessageW, SC_MINIMIZE, SC_RESTORE, SetForegroundWindow, WM_CLOSE, WM_SYSCOMMAND, WS_EX_TOOLWINDOW,
 };
 
 /// A top-level window. The handle is kept as a number, which every thread may share: it only
@@ -47,6 +47,13 @@ impl Window {
     pub fn is_visible(self) -> bool {
         // SAFETY: a handle Windows gave us; a closed window just reads as hidden.
         unsafe { IsWindowVisible(self.hwnd()) != 0 }
+    }
+
+    /// Whether it's a tool window, such as the overlay (`Qt::Tool`): one the taskbar doesn't list.
+    pub fn is_tool_window(self) -> bool {
+        // SAFETY: plain values; a closed window reads as no styles.
+        let ex_style = unsafe { GetWindowLongPtrW(self.hwnd(), GWL_EXSTYLE) };
+        ex_style as u32 & WS_EX_TOOLWINDOW != 0
     }
 
     fn process(self) -> u32 {

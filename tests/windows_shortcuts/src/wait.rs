@@ -17,8 +17,9 @@ pub fn until(mut done: impl FnMut() -> bool) -> bool {
     true
 }
 
-/// Let window events already on their way arrive: Windows delivers the one Looting Glass follows
-/// (`EVENT_SYSTEM_FOREGROUND`) through its message queue, a moment after the change.
+/// A player's pause between a window coming to the front and the next key press. Looting Glass
+/// hears of the change through its message queue (`EVENT_SYSTEM_FOREGROUND`), a moment after it,
+/// and has to have its hotkeys registered by the end of this.
 pub fn settle() {
     std::thread::sleep(Duration::from_millis(300));
 }
