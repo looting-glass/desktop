@@ -20,13 +20,13 @@ Item {
     // The rows SearchFilters gives for the sample's filters.
     readonly property var sampleRows: [
         { label: "+52 total maximum Life", tag: "", tooltip: "+52 total maximum Life", enabled: true,
-          comparison: "range", min: "41", max: "63", tier: 0, section: "Totals (pseudo stats)",
+          hasMin: true, hasMax: true, min: "41", max: "63", tier: 0, section: "Totals (pseudo stats)",
           firstInSection: true, sectionDetail: "1 of 1" },
         { label: "25% increased Movement Speed", tag: "T1", tooltip: "25% increased Movement Speed\nT1",
-          enabled: false, comparison: "range", min: "20", max: "30", tier: 1, section: "Mods",
+          enabled: false, hasMin: true, hasMax: true, min: "20", max: "30", tier: 1, section: "Mods",
           firstInSection: true, sectionDetail: "0 of 2" },
         { label: "+30% to Cold Resistance", tag: "Fractured", tooltip: "+30% to Cold Resistance\nFractured",
-          enabled: false, comparison: "range", min: "24", max: "38", tier: 0, section: "Mods",
+          enabled: false, hasMin: true, hasMax: true, min: "24", max: "38", tier: 0, section: "Mods",
           firstInSection: false, sectionDetail: "" },
     ]
 
