@@ -42,10 +42,11 @@ cargo build
 cargo test --manifest-path tests/windows_shortcuts/Cargo.toml --target-dir target/windows_shortcuts -- --test-threads=1
 ```
 
-The release automation's scripts have their own tests:
+The release automation's scripts and the dev tools in `dev/` have their own tests:
 
 ```bash
 python3 -m unittest discover --start-directory .github/scripts
+python3 -m unittest discover --start-directory dev
 ```
 
 The "Supported desktops" table in [Desktops](desktops.md) is rendered from the desktops listed in
