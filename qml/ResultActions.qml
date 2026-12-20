@@ -55,7 +55,7 @@ ColumnLayout {
                 if (!actions.spec) return ""
                 const wider = actions.spec.widened_tolerance
                 return actions.spec.widened ? "Back to the " + actions.spec.stat_tolerance + "% in Settings"
-                    : "Search " + wider + "% either side of each roll, and " + wider + "% below each property"
+                    : "Search " + wider + "% either side of each roll, and " + wider + "% below defences and weapon stats"
             }
             onToggled: actions.widenToggled()
         }

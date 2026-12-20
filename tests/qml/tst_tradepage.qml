@@ -21,12 +21,20 @@ Item {
             compare(cfg, saved)
         }
 
-        function test_the_widen_note_follows_the_tolerance() {
+        function test_the_widen_note_says_how_far_widen_goes() {
             page.load({ trade: { status: "securable", stat_tolerance: 15, min_from_tier: false, max_results: 8 }, contact: "" })
+            compare(page.statTolerance, 15, "for Settings to ask Rust how far Widen goes")
+            page.widenedTolerance = 30
+            compare(findChild(page, "widenNote").text,
+                    "Widen, beside Search in the overlay, doubles it when too few listings show: 15% becomes 30%.")
+        }
+
+        function test_the_widen_note_sits_right_under_the_tolerance() {
+            const tolerance = findChild(page, "statTolerance")
             const note = findChild(page, "widenNote")
-            compare(note.text, "Widen, beside Search in the overlay, doubles it when too few listings show: 15% becomes 30%.")
-            findChild(page, "statTolerance").value = 20
-            verify(note.text.endsWith("20% becomes 40%."), note.text)
+            const below = item => item.mapToItem(page, 0, 0).y
+            verify(below(note) > below(tolerance))
+            verify(below(note) < below(findChild(page, "minFromTier")), "above the tier checkbox, which goes with the tolerance")
         }
 
         function test_each_status_is_offered_by_its_name() {

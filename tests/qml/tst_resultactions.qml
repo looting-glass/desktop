@@ -70,7 +70,7 @@ Item {
         function test_widen_shows_whether_it_is_on_and_how_far_it_spreads() {
             const widen = findChild(actions, "widenOption")
             verify(!widen.on)
-            compare(widen.ToolTip.text, "Search 40% either side of each roll, and 40% below each property")
+            compare(widen.ToolTip.text, "Search 40% either side of each roll, and 40% below defences and weapon stats")
             actions.spec = { can_widen: true, widened: true, stat_tolerance: 10, widened_tolerance: 20 }
             verify(widen.on)
             compare(widen.ToolTip.text, "Back to the 10% in Settings")

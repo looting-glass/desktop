@@ -12,6 +12,10 @@ FormPage {
     readonly property url navIcon: "image://bundled/qml/icons/nav-trade.svg"
     // The window's AppTheme, for the note's colour.
     required property var appTheme
+    // The tolerance as it's set here, and how far Widen spreads at it, which Settings asks Rust
+    // (`trade::widened_tolerance`).
+    readonly property alias statTolerance: tolerance.value
+    property int widenedTolerance
 
     function load(cfg) {
         status.currentIndex = Math.max(0, ListingStatus.names.indexOf(cfg.trade.status))
@@ -43,18 +47,19 @@ FormPage {
         from: 0; to: 50
     }
     Item { implicitWidth: 1 }
-    LgCheckBox {
-        id: minFromTier
-        text: "Use the bottom of the mod's tier instead (Ctrl+Alt+C)"
-    }
-    Item { implicitWidth: 1 }
     Label {
         objectName: "widenNote"
         text: "Widen, beside Search in the overlay, doubles it when too few listings show: "
-              + tolerance.value + "% becomes " + tolerance.value * 2 + "%."
+              + tolerance.value + "% becomes " + page.widenedTolerance + "%."
         color: page.appTheme.secondaryText
         wrapMode: Text.Wrap
         Layout.preferredWidth: page.fieldWidth
+    }
+    Item { implicitWidth: 1 }
+    LgCheckBox {
+        id: minFromTier
+        objectName: "minFromTier"
+        text: "Use the bottom of the mod's tier instead (Ctrl+Alt+C)"
     }
     FormLabel { text: "Listings shown:" }
     SpinBox {

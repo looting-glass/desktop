@@ -126,6 +126,8 @@ QtObject {
     function clearBound(index, bound) { recordEdit(["clearBound", index, bound]) }
     function toggleBase() { recordEdit(["toggleBase"]) }
     function toggleWidened() { recordEdit(["toggleWidened"]) }
+    // As `trade::widened_tolerance`.
+    function widenedTolerance(tolerance) { return tolerance * 2 }
     function stepCorruptedSearch() { recordEdit(["stepCorruptedSearch"]) }
     function chooseRarity(rarity) { recordEdit(["chooseRarity", rarity]) }
     function toggleSellers() { recordEdit(["toggleSellers"]) }
