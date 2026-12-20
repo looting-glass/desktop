@@ -20,13 +20,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The release automation's decisions (.github/scripts): plain Python, no dependencies.
+  # The decisions of the release automation (.github/scripts) and the dev tools (dev/): plain
+  # Python, no dependencies.
   scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Test
-        run: python3 -m unittest discover --start-directory .github/scripts
+        run: |
+          python3 -m unittest discover --start-directory .github/scripts
+          python3 -m unittest discover --start-directory dev
 
   linux:
     runs-on: ubuntu-latest
