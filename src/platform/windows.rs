@@ -251,6 +251,7 @@ fn register_all(previous: usize) -> Vec<Shortcut> {
     let paused = PAUSED.load(Ordering::SeqCst);
     let game_in_front = GAME_IN_FRONT.load(Ordering::SeqCst);
     let mut shortcuts = Vec::new();
+    let mut registered = 0;
     for (id, (key, shortcut)) in bindings().into_iter().enumerate() {
         let active = shortcut.scope.active(game_in_front);
         shortcuts.push(shortcut);
@@ -264,9 +265,24 @@ fn register_all(previous: usize) -> Vec<Shortcut> {
         // SAFETY: plain values; a null window ties the hotkey to this thread's message queue.
         if unsafe { RegisterHotKey(std::ptr::null_mut(), id as i32, mods | MOD_NOREPEAT, vk) } == 0 {
             log::warn!("hotkey {key} is already taken by another application");
+        } else {
+            registered += 1;
         }
     }
+    // One line each time the game comes to the front or leaves it (`on_foreground`) or the
+    // shortcuts change, not per window switch. A press that never reached us then shows in the log
+    // as the game's hotkeys being off at the time.
+    log::info!("hotkeys registered: {registered}, {}", hotkeys_state(paused, game_in_front));
     shortcuts
+}
+
+/// Why the hotkeys registered are the ones they are, for the log.
+fn hotkeys_state(paused: bool, game_in_front: bool) -> &'static str {
+    match (paused, game_in_front) {
+        (true, _) => "paused while Settings records keys",
+        (false, true) => "game in front",
+        (false, false) => "game not in front",
+    }
 }
 
 /// The keyboard layout's virtual key for a character key, such as `,` or `ö`, or `None` where
@@ -625,6 +641,13 @@ mod tests {
         ]
         .concat();
         assert_eq!(pressed, expected, "the waits press nothing");
+    }
+
+    #[test]
+    fn the_log_says_why_the_game_hotkeys_are_on_or_off() {
+        assert_eq!(hotkeys_state(false, true), "game in front");
+        assert_eq!(hotkeys_state(false, false), "game not in front");
+        assert_eq!(hotkeys_state(true, true), "paused while Settings records keys", "recording keys pauses them all");
     }
 
     #[test]

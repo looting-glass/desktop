@@ -1,0 +1,21 @@
+# The price check's shortcut pressed on a real Windows desktop (src/lib.rs says how and why). A
+# crate of its own: the app's tests link its Qt code, which a test that runs the app as a program
+# doesn't need.
+[package]
+name = "windows_shortcuts"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+dirs = "7.0.0"
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
