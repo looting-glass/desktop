@@ -12,9 +12,9 @@ import "textScale.js" as TextScale
 // and the overlay decides what that does to the filter.
 ToggleRow {
     id: row
-    // The filter's row of the spec's filters, with its roles: label, tag, tooltip, comparison
-    // ("atLeast", "range" or "presence"), min and max (the fields' text) and tier (0 for none):
-    // `FilterRow` in Rust.
+    // The filter's row of the spec's filters, with its roles: label, tag, tooltip, hasMin and
+    // hasMax (the bounds its comparison offers), min and max (the fields' text) and tier (0 for
+    // none): `FilterRow` in Rust.
     required property var filter
     required property color faintText
     // The tag column's width and text size, the same for every row so the names all end in one
@@ -80,7 +80,7 @@ ToggleRow {
             color: row.filter.tier === 1 ? row.accent : row.faintText
             Layout.preferredWidth: row.tagWidth
         }
-        BoundField { bound: "min"; offered: row.filter.comparison !== "presence" }
-        BoundField { bound: "max"; offered: row.filter.comparison === "range" }
+        BoundField { bound: "min"; offered: row.filter.hasMin }
+        BoundField { bound: "max"; offered: row.filter.hasMax }
     }
 }

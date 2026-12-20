@@ -29,28 +29,28 @@ Item {
         TestRow {
             id: life
             filter: ({ label: "+52 to maximum Life", tag: "T2", tooltip: "+52 to maximum Life\nT2 · 50–59",
-                       comparison: "range", min: "46", max: "58", tier: 2 })
+                       hasMin: true, hasMax: true, min: "46", max: "58", tier: 2 })
         }
         TestRow {
             id: speed
             filter: ({ label: "25% increased Movement Speed", tag: "", tooltip: "25% increased Movement Speed",
-                       comparison: "range", min: "22", max: "28", tier: 0 })
+                       hasMin: true, hasMax: true, min: "22", max: "28", tier: 0 })
         }
         TestRow {
             id: fractured
-            filter: ({ label: "Fractured", tag: "", tooltip: "Fractured", comparison: "presence",
+            filter: ({ label: "Fractured", tag: "", tooltip: "Fractured", hasMin: false, hasMax: false,
                        min: "", max: "", tier: 0 })
         }
         TestRow {
             id: armour
-            filter: ({ label: "Armour: 1043", tag: "", tooltip: "Armour: 1043", comparison: "atLeast",
+            filter: ({ label: "Armour: 1043", tag: "", tooltip: "Armour: 1043", hasMin: true, hasMax: false,
                        min: "1043", max: "", tier: 0 })
         }
         TestRow {
             id: longName
             filter: ({ label: "Allies in your Presence have 6% increased Attack Speed and a great deal more besides",
                        tag: "T4", tooltip: "Allies in your Presence have 6% increased Attack Speed and a great deal more besides\nT4 · 5–7",
-                       comparison: "range", min: "5", max: "7", tier: 4 })
+                       hasMin: true, hasMax: true, min: "5", max: "7", tier: 4 })
         }
     }
 
