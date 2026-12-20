@@ -158,8 +158,8 @@ QtObject {
     }))
     // As `tray_click::choices`.
     function trayClicks() {
-        return JSON.stringify([{ value: "currency", text: "Currency" }, { value: "manual-check", text: "Manual check" },
-                               { value: "settings", text: "Settings" }])
+        return JSON.stringify([{ id: "currency", label: "Currency" }, { id: "manual-check", label: "Manual check" },
+                               { id: "settings", label: "Settings" }])
     }
     function themePreview(appearanceJson) {
         return JSON.stringify({ looks: { light: previewLook, dark: previewLook }, error: null,

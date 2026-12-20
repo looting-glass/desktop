@@ -30,10 +30,10 @@ Item {
         commands: ChatCommands
         // `tray_click::choices`, with a window Rust might add, so the box shows Rust's list.
         trayClicks: [
-            { value: "currency", text: "Currency" },
-            { value: "manual-check", text: "Manual check" },
-            { value: "settings", text: "Settings" },
-            { value: "map-check", text: "Map check" },
+            { id: "currency", label: "Currency" },
+            { id: "manual-check", label: "Manual check" },
+            { id: "settings", label: "Settings" },
+            { id: "map-check", label: "Map check" },
         ]
     }
 

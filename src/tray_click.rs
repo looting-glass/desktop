@@ -43,13 +43,13 @@ impl TrayClick {
 /// A window Settings → Shortcuts offers for the click: its name in the config, and its title.
 #[derive(Debug, Serialize)]
 pub struct Choice {
-    value: &'static str,
-    text: &'static str,
+    id: &'static str,
+    label: &'static str,
 }
 
 /// Every window a click can open, for Settings → Shortcuts, so the page lists no names of its own.
 pub fn choices() -> Vec<Choice> {
-    TrayClick::ALL.into_iter().map(|click| Choice { value: click.name(), text: click.title() }).collect()
+    TrayClick::ALL.into_iter().map(|click| Choice { id: click.name(), label: click.title() }).collect()
 }
 
 /// The tray icon was clicked: open the window the player chose for it.
@@ -82,9 +82,9 @@ mod tests {
         assert_eq!(
             serde_json::to_value(choices()).unwrap(),
             serde_json::json!([
-                { "value": "currency", "text": "Currency" },
-                { "value": "manual-check", "text": "Manual check" },
-                { "value": "settings", "text": "Settings" },
+                { "id": "currency", "label": "Currency" },
+                { "id": "manual-check", "label": "Manual check" },
+                { "id": "settings", "label": "Settings" },
             ])
         );
     }
