@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtTest
 import "../../qml"
 
@@ -18,18 +19,22 @@ Item {
     })
     // The rows SearchFilters gives for the sample's filters.
     readonly property var sampleRows: [
-        { id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo", enabled: true,
-          min: "41", max: "63", tier: 0, range: "", section: "Totals (pseudo stats)",
+        { label: "+52 total maximum Life", tag: "", tooltip: "+52 total maximum Life", enabled: true,
+          hasMin: true, hasMax: true, min: "41", max: "63", tier: 0, section: "Totals (pseudo stats)",
           firstInSection: true, sectionDetail: "1 of 1" },
-        { id: "explicit.stat_1", label: "25% increased Movement Speed", tag: "explicit", enabled: false,
-          min: "20", max: "30", tier: 0, range: "", section: "Mods", firstInSection: true,
-          sectionDetail: "0 of 2" },
-        { id: "explicit.stat_2", label: "+30% to Cold Resistance", tag: "explicit", enabled: false,
-          min: "24", max: "38", tier: 0, range: "", section: "Mods", firstInSection: false,
-          sectionDetail: "" },
+        { label: "25% increased Movement Speed", tag: "T1", tooltip: "25% increased Movement Speed\nT1",
+          enabled: false, hasMin: true, hasMax: true, min: "20", max: "30", tier: 1, section: "Mods",
+          firstInSection: true, sectionDetail: "0 of 2" },
+        { label: "+30% to Cold Resistance", tag: "Fractured", tooltip: "+30% to Cold Resistance\nFractured",
+          enabled: false, hasMin: true, hasMax: true, min: "24", max: "38", tier: 0, section: "Mods",
+          firstInSection: false, sectionDetail: "" },
     ]
 
-    ListModel { id: filters }
+    // The model's `tags`, as SearchFilters gives them for its rows.
+    ListModel {
+        id: filters
+        property list<string> tags: []
+    }
 
     FilterEditor {
         id: editor
@@ -67,6 +72,7 @@ Item {
         editor.hasSpec = spec !== null
         filters.clear()
         for (const row of rows) filters.append(row)
+        filters.tags = [...new Set(rows.map(row => row.tag).filter(tag => tag !== ""))]
     }
     // The spec after an edit of its options, as Rust sets it again: a new object.
     function editSpec(change) {
@@ -226,12 +232,34 @@ Item {
 
         function test_the_base_option_shows_what_is_searched_and_asks_to_switch() {
             const base = findChild(editor, "baseOption")
-            compare(base.text, "Any Boots (click for Slink Boots only)")
+            compare(base.text, "Any Boots")
+            compare(base.ToolTip.text, "Click for Slink Boots only")
+            mouseMove(base)
+            tryVerify(() => base.ToolTip.visible)
             mouseClick(base)
             compare(baseToggled.count, 1)
             editSpec(spec => spec.use_base = true)
             compare(base.text, "Base: Slink Boots")
+            compare(base.ToolTip.text, "Click for any Boots")
             verify(base.on)
+        }
+
+        function test_every_rows_tag_column_is_as_wide_as_the_widest_tag() {
+            const [total, speed, cold] = rows()
+            const tag = row => findChild(row, "filterTag")
+            verify(tag(cold).implicitWidth > tag(speed).implicitWidth, "Fractured is wider than T1")
+            for (const row of [total, speed, cold]) {
+                verify(row.tagWidth >= tag(cold).implicitWidth, row.filter.label)
+                compare(findChild(row, "filterName").width, findChild(cold, "filterName").width, row.filter.label)
+            }
+        }
+
+        function test_rows_without_tags_have_no_tag_column() {
+            show(sampleSpec, sampleRows.map(row => Object.assign({}, row, { tag: "" })))
+            for (const row of rows()) {
+                compare(row.tagWidth, 0)
+                verify(!findChild(row, "filterTag").visible)
+            }
         }
 
         function test_sellers_show_the_status_searched_and_ask_to_switch() {

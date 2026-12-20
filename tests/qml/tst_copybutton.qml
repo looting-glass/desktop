@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import "../../qml"
 
-// The overlay's Copy price note button: it copies only once there's a note.
+// The map check's Copy stash search button: it copies only once there's a search.
 Item {
     width: 200
     height: 40
@@ -19,7 +19,7 @@ Item {
         property var copiedTexts: []
         anchors.fill: parent
         appTheme: looks
-        label: "Copy price note"
+        label: "Copy stash search"
         copyText: text => copiedTexts = copiedTexts.concat([text])
     }
 
@@ -32,17 +32,17 @@ Item {
             copy.copied = ""
         }
 
-        function test_a_click_without_a_note_copies_nothing() {
+        function test_a_click_without_a_search_copies_nothing() {
             mouseClick(copy)
             compare(copy.copiedTexts, [], "nothing to copy yet")
             verify(copy.enabled, "it stays enabled, so Breeze doesn't repaint it (#95)")
             verify(!copy.hoverEnabled, "and has no hover highlight")
         }
 
-        function test_a_click_copies_the_note() {
-            copy.copied = "~price 4 exalted"
+        function test_a_click_copies_the_search() {
+            copy.copied = "\"!reflect\""
             mouseClick(copy)
-            compare(copy.copiedTexts, ["~price 4 exalted"])
+            compare(copy.copiedTexts, ["\"!reflect\""])
             verify(copy.hoverEnabled)
         }
     }

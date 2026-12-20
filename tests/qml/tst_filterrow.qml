@@ -1,15 +1,16 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import QtTest
 import "../../qml"
 
 // The overlay's filter rows, driven the way a player does: clicks on the row, clicks into the
-// min/max fields, typing, Enter. Each test checks what the row reports (toggled, boundEdited);
-// what that does to the search is the overlay's business.
+// min/max fields, typing, Enter, hovering. Each test checks what the row reports (toggled,
+// boundEdited) or shows; what that does to the search is the overlay's business.
 Item {
     id: root
     width: 420
-    height: 120
+    height: 220
 
     // Flips `on` when toggled, as the overlay's spec does.
     component TestRow: FilterRow {
@@ -18,6 +19,8 @@ Item {
         accent: "steelblue"
         bar: "steelblue"
         faintText: "gray"
+        tagPointSize: 8
+        tagWidth: 30
         onToggled: on = !on
     }
 
@@ -25,24 +28,36 @@ Item {
         anchors.fill: parent
         TestRow {
             id: life
-            filter: ({ id: "explicit.stat_3299347043", label: "+52 to maximum Life", tag: "explicit",
-                       min: "46", max: "58", tier: 2, range: "50–59" })
+            filter: ({ label: "+52 to maximum Life", tag: "T2", tooltip: "+52 to maximum Life\nT2 · 50–59",
+                       hasMin: true, hasMax: true, min: "46", max: "58", tier: 2 })
         }
         TestRow {
             id: speed
-            filter: ({ id: "explicit.stat_2250533757", label: "25% increased Movement Speed",
-                       tag: "explicit", min: "22", max: "28", tier: 0, range: "" })
+            filter: ({ label: "25% increased Movement Speed", tag: "", tooltip: "25% increased Movement Speed",
+                       hasMin: true, hasMax: true, min: "22", max: "28", tier: 0 })
         }
         TestRow {
             id: fractured
-            filter: ({ id: "flag:fractured", label: "Fractured", tag: "property",
-                       min: "", max: "", tier: 0, range: "" })
+            filter: ({ label: "Fractured", tag: "", tooltip: "Fractured", hasMin: false, hasMax: false,
+                       min: "", max: "", tier: 0 })
+        }
+        TestRow {
+            id: armour
+            filter: ({ label: "Armour: 1043", tag: "", tooltip: "Armour: 1043", hasMin: true, hasMax: false,
+                       min: "1043", max: "", tier: 0 })
+        }
+        TestRow {
+            id: longName
+            filter: ({ label: "Allies in your Presence have 6% increased Attack Speed and a great deal more besides",
+                       tag: "T4", tooltip: "Allies in your Presence have 6% increased Attack Speed and a great deal more besides\nT4 · 5–7",
+                       hasMin: true, hasMax: true, min: "5", max: "7", tier: 4 })
         }
     }
 
     SignalSpy { id: lifeToggled; target: life; signalName: "toggled" }
     SignalSpy { id: lifeBound; target: life; signalName: "boundEdited" }
     SignalSpy { id: speedToggled; target: speed; signalName: "toggled" }
+    SignalSpy { id: armourBound; target: armour; signalName: "boundEdited" }
 
     TestCase {
         name: "FilterRow"
@@ -68,13 +83,13 @@ Item {
         }
 
         function init() {
-            for (const row of [life, speed, fractured]) {
+            for (const row of [life, speed, fractured, armour, longName]) {
                 row.on = true
                 field(row, "min").text = row.filter.min
                 field(row, "max").text = row.filter.max
             }
             root.forceActiveFocus()
-            for (const spy of [lifeToggled, lifeBound, speedToggled]) spy.clear()
+            for (const spy of [lifeToggled, lifeBound, speedToggled, armourBound]) spy.clear()
         }
 
         function test_each_click_toggles() {
@@ -174,6 +189,37 @@ Item {
             verify(!field(fractured, "min").enabled)
             mouseClick(field(fractured, "max"))
             compare(fractured.on, false, "a yes/no filter has no fields to catch the click")
+        }
+
+        function test_an_at_least_row_has_a_min_and_no_max() {
+            verify(field(armour, "min").visible && field(armour, "min").enabled)
+            verify(!field(armour, "max").enabled, "nothing to type a maximum into")
+            compare(field(armour, "min").x, field(life, "min").x, "the min stays in the min column")
+            typeInto(armour, "min", [Qt.Key_1, Qt.Key_2, Qt.Key_0, Qt.Key_0, Qt.Key_Return])
+            const args = armourBound.signalArguments[0]
+            compare([args[0], args[1]], ["min", 1200])
+            mouseClick(field(armour, "max"))
+            compare(armour.on, false, "a click where the max would be toggles the row")
+        }
+
+        function test_every_row_is_one_line() {
+            compare(longName.height, speed.height, "a long name is cut short rather than wrapped")
+            const name = findChild(longName, "filterName")
+            verify(name.truncated, "and ends in an ellipsis")
+        }
+
+        function test_names_cut_off_at_the_same_place_with_or_without_a_tag() {
+            compare(findChild(life, "filterName").width, findChild(speed, "filterName").width)
+            compare(findChild(life, "filterTag").text, "T2")
+        }
+
+        function test_hovering_a_row_shows_its_whole_name_and_details() {
+            verify(!longName.ToolTip.visible)
+            mouseMove(longName, 40, longName.height / 2)
+            tryVerify(() => longName.ToolTip.visible)
+            compare(longName.ToolTip.text, longName.filter.tooltip)
+            mouseMove(root, root.width - 1, root.height - 1)
+            tryVerify(() => !longName.ToolTip.visible)
         }
     }
 }

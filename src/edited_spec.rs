@@ -157,7 +157,7 @@ impl EditedSpec {
 mod tests {
     use super::*;
     use crate::config::Game;
-    use crate::trade::{CorruptedSearch, FilterId};
+    use crate::trade::{Comparison, CorruptedSearch, FilterId};
 
     fn filter(stat: &str, label: &str, enabled: bool, min: f64, max: f64) -> Filter {
         Filter {
@@ -170,6 +170,7 @@ mod tests {
             tier: None,
             range: None,
             roll: None,
+            comparison: Comparison::Range,
         }
     }
 

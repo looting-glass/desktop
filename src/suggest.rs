@@ -25,8 +25,8 @@ pub struct Asking {
 /// What to list the item at.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Suggestion {
-    /// About `amount` of `currency`, from that many `listings`.
-    ListAt { amount: f64, currency: String, listings: usize },
+    /// About `amount` of `currency`.
+    ListAt { amount: f64, currency: String },
     /// Too few listings, in currencies it could compare, to say.
     TooFew,
     /// Too few once the stale listings were left out: a search with plenty of matches, all old,
@@ -38,20 +38,9 @@ impl Suggestion {
     /// What the overlay says.
     pub fn text(&self) -> String {
         match self {
-            Suggestion::ListAt { amount, currency, listings } => {
-                format!("List at about {amount} {currency}, from {listings} listings")
-            }
-            Suggestion::TooFew => "Too few listings to suggest a price".into(),
-            Suggestion::TooFewRecent => "Too few listings from the past week to suggest a price".into(),
-        }
-    }
-
-    /// The note that prices an item in a premium stash tab or its own note: "~price 4 exalted".
-    pub fn price_note(&self) -> Option<String> {
-        match self {
-            // f64's Display drops a whole number's ".0": "~price 4 exalted".
-            Suggestion::ListAt { amount, currency, .. } => Some(format!("~price {amount} {currency}")),
-            Suggestion::TooFew | Suggestion::TooFewRecent => None,
+            Suggestion::ListAt { amount, currency } => format!("List at about {amount} {currency}"),
+            Suggestion::TooFew => "Too few listings to price".into(),
+            Suggestion::TooFewRecent => "Too few recent listings to price".into(),
         }
     }
 }
@@ -76,7 +65,7 @@ pub fn suggest(listings: &[Asking], status: ListingStatus, rate: impl Fn(&str, &
         return too_few;
     }
     amounts.sort_by(f64::total_cmp);
-    Suggestion::ListAt { amount: number::significant(median(&amounts), 2), currency: currency.to_string(), listings: amounts.len() }
+    Suggestion::ListAt { amount: number::significant(median(&amounts), 2), currency: currency.to_string() }
 }
 
 /// The currency most of `listings` ask in; the cheapest listing's of those tied.
@@ -120,7 +109,7 @@ mod tests {
     #[test]
     fn median_of_the_cheapest_five_listings() {
         let listings: Vec<Asking> = [2.0, 3.0, 4.0, 5.0, 6.0, 50.0].map(|a| asking(a, "chaos", 5)).to_vec();
-        let expected = Suggestion::ListAt { amount: 4.0, currency: "chaos".into(), listings: 5 };
+        let expected = Suggestion::ListAt { amount: 4.0, currency: "chaos".into() };
         assert_eq!(suggest(&listings, ListingStatus::Securable, no_rates, now()), expected);
     }
 
@@ -129,7 +118,7 @@ mod tests {
         // The issue's example: the cheapest is 1 exalted, listed 84 days ago.
         let mut listings = vec![asking(1.0, "exalted", 84 * 24)];
         listings.extend([4.0, 4.0, 5.0].map(|a| asking(a, "exalted", 30)));
-        let expected = Suggestion::ListAt { amount: 4.0, currency: "exalted".into(), listings: 3 };
+        let expected = Suggestion::ListAt { amount: 4.0, currency: "exalted".into() };
         assert_eq!(suggest(&listings, ListingStatus::Any, no_rates, now()), expected);
     }
 
@@ -164,7 +153,7 @@ mod tests {
             [(1.0, 40), (1.0, 57), (1.0, 90), (2.0, 83), (2.0, 91), (3.0, 63), (4.0, 63), (5.0, 90), (5.0, 68), (5.0, 59)]
                 .map(|(amount, days)| asking(amount, "exalted", days * 24))
                 .to_vec();
-        let expected = Suggestion::ListAt { amount: 1.0, currency: "exalted".into(), listings: 5 };
+        let expected = Suggestion::ListAt { amount: 1.0, currency: "exalted".into() };
         assert_eq!(suggest(&listings, ListingStatus::Securable, no_rates, now()), expected);
     }
 
@@ -174,7 +163,7 @@ mod tests {
         // 1 chaos listed 8–22 days before.
         let mut listings = vec![asking(3.0, "alch", 12)];
         listings.extend([516, 490, 480, 206, 526, 540, 499, 523, 528].map(|hours| asking(1.0, "chaos", hours)));
-        let expected = Suggestion::ListAt { amount: 1.0, currency: "chaos".into(), listings: 4 };
+        let expected = Suggestion::ListAt { amount: 1.0, currency: "chaos".into() };
         assert_eq!(suggest(&listings, ListingStatus::Securable, no_rates, now()), expected);
         assert_eq!(suggest(&listings, ListingStatus::Available, no_rates, now()), Suggestion::TooFewRecent);
     }
@@ -202,19 +191,19 @@ mod tests {
     #[test]
     fn mixed_currencies_are_priced_in_the_most_common() {
         // 0.75, 1, 1, 1.2 and 1.3 divine.
-        let expected = Suggestion::ListAt { amount: 1.0, currency: "divine".into(), listings: 5 };
+        let expected = Suggestion::ListAt { amount: 1.0, currency: "divine".into() };
         assert_eq!(suggest(&mixed(), ListingStatus::Securable, poe2_rates, now()), expected);
     }
 
     #[test]
     fn listings_in_a_currency_without_a_rate_are_left_out() {
-        let expected = Suggestion::ListAt { amount: 1.0, currency: "divine".into(), listings: 3 };
+        let expected = Suggestion::ListAt { amount: 1.0, currency: "divine".into() };
         assert_eq!(suggest(&mixed(), ListingStatus::Securable, no_rates, now()), expected);
         let mut mostly_exalted = mixed();
         mostly_exalted[1].currency = "exalted".into();
         mostly_exalted[1].amount = 190.0;
         // 150, 190 and 260 exalted remain; the two divine listings can't be compared.
-        let expected = Suggestion::ListAt { amount: 190.0, currency: "exalted".into(), listings: 3 };
+        let expected = Suggestion::ListAt { amount: 190.0, currency: "exalted".into() };
         assert_eq!(suggest(&mostly_exalted, ListingStatus::Securable, no_rates, now()), expected);
     }
 
@@ -223,27 +212,18 @@ mod tests {
         let listings = [12.37, 12.4, 13.0].map(|a| asking(a, "chaos", 1));
         assert_eq!(
             suggest(&listings, ListingStatus::Securable, no_rates, now()),
-            Suggestion::ListAt { amount: 12.0, currency: "chaos".into(), listings: 3 }
+            Suggestion::ListAt { amount: 12.0, currency: "chaos".into() }
         );
     }
 
     #[test]
-    fn says_what_to_list_at_and_from_what() {
-        let list_at = Suggestion::ListAt { amount: 4.0, currency: "exalted".into(), listings: 5 };
-        assert_eq!(list_at.text(), "List at about 4 exalted, from 5 listings");
-        let fewer = Suggestion::ListAt { amount: 1.5, currency: "divine".into(), listings: 3 };
-        assert_eq!(fewer.text(), "List at about 1.5 divine, from 3 listings");
-        assert_eq!(Suggestion::TooFew.text(), "Too few listings to suggest a price");
-        assert_eq!(Suggestion::TooFewRecent.text(), "Too few listings from the past week to suggest a price");
-    }
-
-    #[test]
-    fn price_note_in_the_games_syntax() {
-        let list_at = |amount: f64, currency: &str| Suggestion::ListAt { amount, currency: currency.into(), listings: 5 };
-        assert_eq!(list_at(4.0, "exalted").price_note().as_deref(), Some("~price 4 exalted"));
-        assert_eq!(list_at(1.5, "divine").price_note().as_deref(), Some("~price 1.5 divine"));
-        assert_eq!(Suggestion::TooFew.price_note(), None);
-        assert_eq!(Suggestion::TooFewRecent.price_note(), None);
+    fn says_what_to_list_at_short_enough_to_sit_beside_the_links() {
+        let list_at = Suggestion::ListAt { amount: 4.0, currency: "exalted".into() };
+        assert_eq!(list_at.text(), "List at about 4 exalted");
+        let fraction = Suggestion::ListAt { amount: 1.5, currency: "divine".into() };
+        assert_eq!(fraction.text(), "List at about 1.5 divine");
+        assert_eq!(Suggestion::TooFew.text(), "Too few listings to price");
+        assert_eq!(Suggestion::TooFewRecent.text(), "Too few recent listings to price");
     }
 
     #[test]

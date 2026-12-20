@@ -22,8 +22,8 @@ Item {
             search_corrupted: "any", status: "securable", item_level: 82, corrupted: false,
         })
         readonly property var lifeFilter: ({
-            id: "pseudo.pseudo_total_life", label: "+52 total maximum Life", tag: "pseudo", enabled: true,
-            min: "41", max: "63", tier: 0, range: "", section: "Totals (pseudo stats)",
+            label: "+52 total maximum Life", tag: "", tooltip: "+52 total maximum Life", enabled: true,
+            hasMin: true, hasMax: true, min: "41", max: "63", tier: 0, section: "Totals (pseudo stats)",
             firstInSection: true, sectionDetail: "1 of 1",
         })
 

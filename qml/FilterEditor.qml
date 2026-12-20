@@ -15,10 +15,10 @@ ColumnLayout {
     required property var spec
     // Off while there's no spec, so no binding reads into a null one.
     required property bool hasSpec
-    // The spec's filters, a list model with the roles id, label, tag, enabled, min and max (the
-    // fields' text), tier (0 for none), range, section, firstInSection and sectionDetail (the
-    // section's "2 of 6" on the row that opens it): `SearchFilters` (src/search_filters.rs) in the
-    // overlay.
+    // The spec's filters, a list model with the roles label, tag, tooltip, enabled, hasMin, hasMax,
+    // min and max (the fields' text), tier (0 for none), section, firstInSection and sectionDetail
+    // (the section's "2 of 6" on the row that opens it), and `tags`, the tags its rows show:
+    // `SearchFilters` (src/search_filters.rs) in the overlay.
     required property var filters
     // The filters are shown; folded with the button below them, kept from one check to the next.
     property bool expanded: true
@@ -45,15 +45,15 @@ ColumnLayout {
         collapsed = c
     }
 
-    // Filters carry no checkbox, so say once what clicking them does.
-    Label {
-        visible: editor.expanded
-        text: "Click a row to include it in the search."
+    // The rows' tag column, as wide as the widest tag they show (in bold, as a top tier is), or
+    // none when they show none.
+    FontMetrics {
+        id: tagMetrics
         font.pointSize: TextScale.points(8)
-        color: editor.appTheme.faintText
-        wrapMode: Text.Wrap
-        Layout.fillWidth: true
+        font.bold: true
     }
+    readonly property real tagWidth: Math.ceil(Math.max(0, ...Array.from(filters.tags, tag => tagMetrics.advanceWidth(tag))))
+
     // The base option on its own line rather than flowing with the rest: its text changes length
     // when it's clicked, which would move the options after it from line to line. Those two wrap
     // where a narrow card or a wide font leaves no room for both, so what they search for shows.
@@ -69,13 +69,15 @@ ColumnLayout {
             faintText: editor.appTheme.faintText
             visible: editor.hasSpec && editor.spec.base != null
             // Off = search the whole item category (default for rares).
-            text: {
-                if (!editor.hasSpec) return ""
-                if (editor.spec.use_base || !editor.spec.category) return "Base: " + editor.spec.base
-                return "Any " + editor.spec.class + " (click for " + editor.spec.base + " only)"
-            }
+            readonly property bool anyOfClass: editor.hasSpec && !editor.spec.use_base && !!editor.spec.category
+            text: !editor.hasSpec ? "" : anyOfClass ? "Any " + editor.spec.class : "Base: " + editor.spec.base
             on: editor.hasSpec && editor.spec.use_base
             onToggled: editor.baseToggled()
+            // An item with no category to widen to has only its base.
+            ToolTip.visible: hovered && editor.hasSpec && !!editor.spec.category
+            ToolTip.delay: 500
+            ToolTip.text: !editor.hasSpec ? "" : anyOfClass ? "Click for " + editor.spec.base + " only"
+                                                            : "Click for any " + editor.spec.class
         }
         Flow {
             id: optionFlow
@@ -157,6 +159,8 @@ ColumnLayout {
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
+                tagWidth: editor.tagWidth
+                tagPointSize: tagMetrics.font.pointSize
                 onToggled: editor.filterToggled(group.index)
                 onBoundEdited: (bound, value) => {
                     if (value === null) editor.boundCleared(group.index, bound)

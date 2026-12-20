@@ -38,6 +38,7 @@ mod tests {
     use super::*;
     use crate::config::Game;
     use crate::mock::fetched_items;
+    use crate::trade::Comparison;
 
     /// The recorded PoE 1 boots: Maelström Road, with +47 to maximum Life and +25% to Fire
     /// Resistance among its mods.
@@ -56,6 +57,7 @@ mod tests {
             tier: None,
             range: None,
             roll: (!roll.is_empty()).then(|| roll.into()),
+            comparison: Comparison::Range,
         }
     }
 

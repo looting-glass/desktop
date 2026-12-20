@@ -337,7 +337,6 @@ ApplicationWindow {
                     busy: Backend.copying || Backend.overlayState === "loading"
                     filtersChanged: Backend.edited
                     suggestion: Backend.suggestion
-                    priceNote: Backend.priceNote
                     infoLabel: Backend.infoLabel
                     infoUrl: Backend.infoUrl
                     tradeUrl: Backend.tradeUrl

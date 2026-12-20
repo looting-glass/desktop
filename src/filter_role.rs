@@ -8,14 +8,15 @@ use crate::named_enum::named_enum;
 /// A value of a filter's row that the overlay shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FilterRole {
-    Id,
     Label,
     Tag,
+    Tooltip,
     Enabled,
+    HasMin,
+    HasMax,
     Min,
     Max,
     Tier,
-    Range,
     Section,
     FirstInSection,
     SectionDetail,
@@ -23,14 +24,15 @@ pub enum FilterRole {
 
 // The names the filter editor's delegate reads from its `model`.
 named_enum!(FilterRole, "filter role", {
-    Id => "id",
     Label => "label",
     Tag => "tag",
+    Tooltip => "tooltip",
     Enabled => "enabled",
+    HasMin => "hasMin",
+    HasMax => "hasMax",
     Min => "min",
     Max => "max",
     Tier => "tier",
-    Range => "range",
     Section => "section",
     FirstInSection => "firstInSection",
     SectionDetail => "sectionDetail",
@@ -40,14 +42,15 @@ impl FilterRole {
     /// What `row` shows for this role.
     pub fn value(self, row: &FilterRow) -> RoleValue<'_> {
         match self {
-            FilterRole::Id => RoleValue::Text(&row.id),
             FilterRole::Label => RoleValue::Text(&row.label),
             FilterRole::Tag => RoleValue::Text(&row.tag),
+            FilterRole::Tooltip => RoleValue::Text(&row.tooltip),
             FilterRole::Enabled => RoleValue::Flag(row.enabled),
+            FilterRole::HasMin => RoleValue::Flag(row.comparison.has_min()),
+            FilterRole::HasMax => RoleValue::Flag(row.comparison.has_max()),
             FilterRole::Min => RoleValue::Text(&row.min),
             FilterRole::Max => RoleValue::Text(&row.max),
             FilterRole::Tier => RoleValue::Number(row.tier.into()),
-            FilterRole::Range => RoleValue::Text(&row.range),
             FilterRole::Section => RoleValue::Text(row.section.title()),
             FilterRole::FirstInSection => RoleValue::Flag(row.first_in_section),
             FilterRole::SectionDetail => RoleValue::Text(&row.section_detail),
@@ -67,14 +70,15 @@ mod tests {
         assert_eq!(
             FilterRole::ALL.map(|role| role.value(&rows[4])),
             [
-                RoleValue::Text("explicit.stat_3299347043"),
                 RoleValue::Text("+52 to maximum Life"),
-                RoleValue::Text("explicit"),
+                RoleValue::Text(""),
+                RoleValue::Text("+52 to maximum Life"),
                 RoleValue::Flag(false),
+                RoleValue::Flag(true),
+                RoleValue::Flag(true),
                 RoleValue::Text("41"),
                 RoleValue::Text("63"),
                 RoleValue::Number(0),
-                RoleValue::Text(""),
                 RoleValue::Text("Mods"),
                 RoleValue::Flag(true),
                 RoleValue::Text("1 of 5"),

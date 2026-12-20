@@ -152,7 +152,6 @@ fn set<R>(mut b: Pin<&mut Backend>, change: impl FnOnce(&mut OverlayView) -> R) 
     b.as_mut().set_open_listing(view.open_listing.map_or(-1, crate::list_model::qt_count));
     b.as_mut().set_trade_url(q(&view.trade_url));
     b.as_mut().set_suggestion(q(&view.suggestion));
-    b.as_mut().set_price_note(q(&view.price_note));
     // Last: QML acts on a new state (a result, a search waiting for the last one to finish) with
     // the fields that go with it.
     b.as_mut().set_overlay_state(q(view.state.name()));

@@ -4,7 +4,7 @@
 
 use super::game_data::GameData;
 use super::stat_match::{StatMatch, mod_stats};
-use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
+use super::{Comparison, CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
 use crate::item::{CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
@@ -66,7 +66,8 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
 }
 
 fn filter(id: FilterId, label: String, tag: &str, enabled: bool, bounds: Bounds) -> Filter {
-    Filter { id, label, tag: tag.into(), enabled, min: bounds.min, max: bounds.max, tier: None, range: None, roll: None }
+    let Bounds { min, max, comparison } = bounds;
+    Filter { id, label, tag: tag.into(), enabled, min, max, tier: None, range: None, roll: None, comparison }
 }
 
 /// The item's defences and block. Armour, evasion and energy shield are searched at 20% quality.
@@ -404,43 +405,50 @@ fn category(class: &str) -> Option<&'static str> {
     })
 }
 
-/// The range a filter searches, either end open.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+/// The range a filter searches, either end open, and how its row compares: which of the two
+/// bounds it offers to edit, whatever they start at.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Bounds {
     min: Option<f64>,
     max: Option<f64>,
+    comparison: Comparison,
 }
 
 impl Bounds {
     /// Open at both ends: a yes/no filter.
-    const ANY: Bounds = Bounds { min: None, max: None };
+    const ANY: Bounds = Bounds { min: None, max: None, comparison: Comparison::Presence };
 
     fn at_least(min: f64) -> Bounds {
-        Bounds { min: Some(min), max: None }
+        Bounds { min: Some(min), max: None, comparison: Comparison::AtLeast }
     }
 
     fn exactly(value: f64) -> Bounds {
-        Bounds { min: Some(value), max: Some(value) }
+        Bounds::between(Some(value), Some(value))
+    }
+
+    /// A minimum and a maximum to edit, either of which may start open.
+    fn between(min: Option<f64>, max: Option<f64>) -> Bounds {
+        Bounds { min, max, comparison: Comparison::Range }
     }
 }
 
 /// The range a stat filter searches around a rolled `value`: `tolerance` percent either side,
 /// widened to whole numbers (74 at 10% is 66–82), and never across zero. A negative value, a
 /// "reduced" mod counted against its "increased" stat, is spanned the same way below zero (-74
-/// is -82 to -66). Open for zero, which has nothing to bound.
+/// is -82 to -66). Open for zero, which has nothing to bound yet, though its row still offers both.
 fn span(value: f64, tolerance: u32) -> Bounds {
     if value < 0.0 {
         let mirrored = span(-value, tolerance);
-        return Bounds { min: mirrored.max.map(|max| -max), max: mirrored.min.map(|min| -min) };
+        return Bounds::between(mirrored.max.map(|max| -max), mirrored.min.map(|min| -min));
     }
     if value == 0.0 {
-        return Bounds::ANY;
+        return Bounds::between(None, None);
     }
     // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
     // 55.000000000000007 and would round up to 56.
     let percent = |p: f64| value * p / 100.0;
     let t = tolerance as f64;
-    Bounds { min: Some(percent(100.0 - t).floor().max(0.0)), max: Some(percent(100.0 + t).ceil()) }
+    Bounds::between(Some(percent(100.0 - t).floor().max(0.0)), Some(percent(100.0 + t).ceil()))
 }
 
 /// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
@@ -483,16 +491,16 @@ mod tests {
 
     #[test]
     fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
-        assert_eq!(span(74.0, 10), Bounds { min: Some(66.0), max: Some(82.0) });
-        assert_eq!(span(5.0, 10), Bounds { min: Some(4.0), max: Some(6.0) }, "small rolls still get a span");
-        assert_eq!(span(50.0, 10), Bounds { min: Some(45.0), max: Some(55.0) }, "exact products stay exact");
-        assert_eq!(span(100.0, 10), Bounds { min: Some(90.0), max: Some(110.0) });
-        assert_eq!(span(90.0, 30), Bounds { min: Some(63.0), max: Some(117.0) });
-        assert_eq!(span(52.0, 0), Bounds { min: Some(52.0), max: Some(52.0) }, "no tolerance: the exact roll");
-        assert_eq!(span(0.0, 10), Bounds::ANY);
-        assert_eq!(span(-12.0, 10), Bounds { min: Some(-14.0), max: Some(-10.0) }, "a reduced roll, below zero");
-        assert_eq!(span(-10.0, 150), Bounds { min: Some(-25.0), max: Some(0.0) }, "stops at zero from below too");
-        assert_eq!(span(10.0, 150), Bounds { min: Some(0.0), max: Some(25.0) }, "a tolerance over 100% stops at zero");
+        assert_eq!(span(74.0, 10), Bounds::between(Some(66.0), Some(82.0)));
+        assert_eq!(span(5.0, 10), Bounds::between(Some(4.0), Some(6.0)), "small rolls still get a span");
+        assert_eq!(span(50.0, 10), Bounds::between(Some(45.0), Some(55.0)), "exact products stay exact");
+        assert_eq!(span(100.0, 10), Bounds::between(Some(90.0), Some(110.0)));
+        assert_eq!(span(90.0, 30), Bounds::between(Some(63.0), Some(117.0)));
+        assert_eq!(span(52.0, 0), Bounds::between(Some(52.0), Some(52.0)), "no tolerance: the exact roll");
+        assert_eq!(span(0.0, 10), Bounds::between(None, None), "a roll of 0: nothing to bound yet, but still a roll");
+        assert_eq!(span(-12.0, 10), Bounds::between(Some(-14.0), Some(-10.0)), "a reduced roll, below zero");
+        assert_eq!(span(-10.0, 150), Bounds::between(Some(-25.0), Some(0.0)), "stops at zero from below too");
+        assert_eq!(span(10.0, 150), Bounds::between(Some(0.0), Some(25.0)), "a tolerance over 100% stops at zero");
     }
 
     #[test]
