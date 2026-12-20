@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.13.1](https://github.com/looting-glass/desktop/compare/v0.13.0...v0.13.1) (2026-12-20)
 
 ### Removed
 
@@ -9,6 +9,19 @@
 ### Upgrading
 
 * A gem's quality, and an item's quality over 20%, are now searched from the start, so listings with less quality are left out. Untick *Quality* in the overlay to include them.
+
+### Features
+
+* **overlay:** widen every filter's range with one click ([#274](https://github.com/looting-glass/desktop/pull/274))
+* **overlay:** tidy the filters so the listings keep room ([#273](https://github.com/looting-glass/desktop/pull/273))
+* choose which window a click on the tray icon opens ([#270](https://github.com/looting-glass/desktop/pull/270))
+* offer a quality filter, and search PoE 2 exceptional gear by its extra sockets ([#264](https://github.com/looting-glass/desktop/pull/264))
+* say in the log where a price check stopped, and keep the user name out of it ([#260](https://github.com/looting-glass/desktop/pull/260))
+
+### Bug Fixes
+
+* **poe2:** search exceptional gear under its base ([#263](https://github.com/looting-glass/desktop/pull/263))
+* **poe2:** match tablet mods to the trade site's stats ([#259](https://github.com/looting-glass/desktop/pull/259))
 
 ## [0.13.0](https://github.com/looting-glass/desktop/compare/v0.12.2...v0.13.0) (2026-12-15)
 
