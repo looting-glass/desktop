@@ -4,7 +4,8 @@ The global shortcuts work while you play, with the game in front. How to set the
 desktop (below); the keys that work inside Looting Glass's own windows are
 [at the end](#keys-inside-the-windows).
 
-*Settings → Shortcuts* lists them in three sections:
+*Settings → Shortcuts* starts with *General*, where you choose the window a click on the tray icon
+opens ([below](#tray-icon)). Under *Keyboard shortcuts* it lists the shortcuts in three sections:
 
 | Action | Default | Id |
 |---|---|---|
@@ -35,6 +36,13 @@ every shortcut is global, so give the game ones keys nothing else uses.
 On KDE, Sway and Umbriel, Looting Glass presses the game's Ctrl+C (and a chat command's Ctrl+A and
 Ctrl+V) with **Right** Ctrl, so the Left Ctrl you may still be holding from Ctrl+D can't get in its
 way. Keep Right Ctrl out of your own shortcuts there for the same reason.
+
+## Tray icon
+
+A click on the Looting Glass icon in the tray opens the currency window. To have it open another
+window, choose it under *General → Clicking the tray icon opens* in *Settings → Shortcuts*:
+Currency, Manual check or Settings. The icon's menu has all three either way. It's saved as
+`[tray] click` in the [config file](configuration.md#tray-icon).
 
 ## Chat commands
 

@@ -63,6 +63,9 @@ mod suggest;
 mod text_size;
 mod theme;
 mod trade;
+mod tray_click;
+mod tray_click_role;
+mod tray_clicks_model;
 mod update;
 
 use bridge::{apply_config, q, ui};

@@ -44,6 +44,7 @@ AppWindow {
         mapsPage.load(cfg)
         tradePage.load(cfg)
         appearancePage.load(cfg.appearance)
+        shortcutsPage.load(cfg)
         aboutPage.load(cfg)
         ChatCommands.load()
         saveStatus.text = ""
@@ -86,6 +87,7 @@ AppWindow {
         mapsPage.store(c)
         tradePage.store(c)
         c.appearance = appearancePage.appearance()
+        shortcutsPage.store(c)
         aboutPage.store(c)
         // If they can't be read, the commands loaded are saved: an empty list would delete them.
         c.chat.commands = Json.parse(ChatCommands.commands(), c.chat.commands, "chat commands")
@@ -252,6 +254,7 @@ AppWindow {
                         edits: shortcutEdits
                         shortcuts: ShortcutRows
                         commands: ChatCommands
+                        trayClicks: TrayClicks
                         desktop: Json.parse(Backend.desktopInfo, null, "desktop")
                         error: Backend.shortcutError
                         onUseFile: path => Backend.useShortcutFile(path)

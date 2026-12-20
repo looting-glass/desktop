@@ -3,8 +3,9 @@ import QtTest
 import dev.lootingglass
 import "../../qml"
 
-// Settings → Shortcuts on the stand-ins of the ShortcutRows and ChatCommands models: sections that
-// fold away and show only their own shortcuts, and the player's own chat commands, edited in place.
+// Settings → Shortcuts on the stand-ins of the ShortcutRows and ChatCommands models: the window a
+// click on the tray icon opens, sections that fold away and show only their own shortcuts, and the
+// player's own chat commands, edited in place.
 Item {
     width: 700
     height: 600
@@ -27,6 +28,7 @@ Item {
         edits: edits
         shortcuts: ShortcutRows
         commands: ChatCommands
+        trayClicks: TrayClicks
     }
 
     TestCase {
@@ -42,10 +44,16 @@ Item {
             ShortcutRows.error = ""
             ChatCommands.clear()
             ChatCommands.append({ id: "chat-1", line: "/afk", keys: "F7" })
+            // TrayClick's windows, and one Rust might add, so the box shows the model's list.
+            TrayClicks.clear()
+            for (const [name, title] of [["currency", "Currency"], ["manual-check", "Manual check"],
+                                         ["settings", "Settings"], ["map-check", "Map check"]])
+                TrayClicks.append({ name, title })
             edits.mode = "record"
             edits.discardRecorded()
             page.folded = {}
             page.error = ""
+            page.load({ tray: { click: "currency" } })
             waitForRendering(page)
         }
 
@@ -79,6 +87,33 @@ Item {
         // The keys shown for shortcut `id`.
         function boundKeys(id) {
             return shownItems(page).find(i => i.shortcutId === id && i.keys !== undefined)
+        }
+
+        function test_the_tray_click_is_under_general_and_the_keys_under_keyboard_shortcuts() {
+            const items = shownItems(page)
+            const at = text => items.findIndex(i => i.text === text)
+            const order = [at("General"), items.indexOf(shown("trayClick")[0]), at("Keyboard shortcuts"), items.indexOf(header("Price check"))]
+            verify(order.every(i => i >= 0), order)
+            compare(order.slice().sort((a, b) => a - b), order)
+        }
+
+        function test_the_tray_click_offers_the_windows_rust_gives() {
+            const trayClick = shown("trayClick")[0]
+            compare(trayClick.count, 4)
+            page.load({ tray: { click: "map-check" } })
+            compare(trayClick.currentText, "Map check")
+        }
+
+        function test_the_tray_click_shows_the_saved_choice_and_stores_the_one_picked() {
+            const trayClick = shown("trayClick")[0]
+            compare(trayClick.currentText, "Currency", "the saved choice")
+            mouseClick(trayClick)
+            tryVerify(() => trayClick.popup.opened)
+            mouseClick(trayClick.popup.contentItem.itemAtIndex(2))
+            tryVerify(() => !trayClick.popup.opened)
+            const cfg = { tray: { click: "currency" } }
+            page.store(cfg)
+            compare(cfg.tray.click, "settings")
         }
 
         function test_each_section_shows_only_its_shortcuts() {

@@ -140,6 +140,15 @@ check = true             # look for a new release at start-up and once a day
 
 See [Updates](updates.md).
 
+## Tray icon
+
+```toml
+[tray]
+click = "currency"       # the window a click on the icon opens: "currency", "manual-check" or "settings"
+```
+
+Settings → Shortcuts sets it: see [Shortcuts](shortcuts.md#tray-icon).
+
 ## Shortcuts (Windows)
 
 ```toml

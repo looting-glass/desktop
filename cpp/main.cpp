@@ -27,6 +27,7 @@
 #ifdef LOOTINGGLASS_QT_TRAY
 // Implemented in Rust (src/platform/windows.rs).
 extern "C" void lootingglass_tray_action(int action);
+extern "C" void lootingglass_tray_clicked();
 extern "C" int lootingglass_tray_game();
 extern "C" int lootingglass_tray_update(char *buf, size_t len);
 
@@ -101,7 +102,7 @@ static void setupTray(QApplication &app)
     tray->setContextMenu(menu);
     QObject::connect(tray, &QSystemTrayIcon::activated, [](QSystemTrayIcon::ActivationReason r) {
         if (r == QSystemTrayIcon::Trigger)
-            lootingglass_tray_action(OpenCurrency);
+            lootingglass_tray_clicked();
     });
     QObject::connect(tray, &QSystemTrayIcon::messageClicked, [] {
         if (messageAction != NoAction)

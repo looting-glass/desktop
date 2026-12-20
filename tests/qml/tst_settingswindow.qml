@@ -25,6 +25,9 @@ Item {
         function init() {
             failOnWarning(Warnings.unexpected)
             Backend.savedConfigs = []
+            TrayClicks.clear()
+            for (const [name, title] of [["currency", "Currency"], ["manual-check", "Manual check"], ["settings", "Settings"]])
+                TrayClicks.append({ name, title })
             settings.show()
             waitForRendering(settings.contentItem)
         }
@@ -88,6 +91,20 @@ Item {
             const saved = JSON.parse(Backend.savedConfigs[0])
             compare(saved.chat.commands, [{ id: "chat-1", line: "/afk" }, { id: "", line: "/oos" }])
             compare(saved.chat.last_id, 1, "the ids are Rust's to give")
+        }
+
+        function test_the_tray_click_chosen_on_shortcuts_is_saved() {
+            Backend.config = Object.assign({}, Backend.config, { tray: { click: "settings" } })
+            settings.load()
+            settings.showPage("Shortcuts")
+            waitForRendering(settings.contentItem)
+            const trayClick = findChild(settings.contentItem, "trayClick")
+            compare(trayClick.currentText, "Settings", "the saved choice")
+            trayClick.forceActiveFocus()
+            keyClick(Qt.Key_Up)
+            compare(trayClick.currentText, "Manual check")
+            verify(settings.save())
+            compare(JSON.parse(Backend.savedConfigs[0]).tray.click, "manual-check")
         }
 
         function test_save_writes_the_text_size_chosen() {
