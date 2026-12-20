@@ -21,6 +21,15 @@ pub enum TrayClick {
 named_enum!(TrayClick, "tray click", { Currency => "currency", ManualCheck => "manual-check", Settings => "settings" });
 
 impl TrayClick {
+    /// The window as Settings names it.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Currency => "Currency",
+            Self::ManualCheck => "Manual check",
+            Self::Settings => "Settings",
+        }
+    }
+
     /// The event that opens the window.
     pub fn event(self) -> Event {
         match self {
@@ -29,6 +38,18 @@ impl TrayClick {
             Self::Settings => Event::OpenSettings,
         }
     }
+}
+
+/// A window Settings → Shortcuts offers for the click: its name in the config, and its title.
+#[derive(Debug, Serialize)]
+pub struct Choice {
+    id: &'static str,
+    label: &'static str,
+}
+
+/// Every window a click can open, for Settings → Shortcuts, so the page lists no names of its own.
+pub fn choices() -> Vec<Choice> {
+    TrayClick::ALL.into_iter().map(|click| Choice { id: click.name(), label: click.title() }).collect()
 }
 
 /// The tray icon was clicked: open the window the player chose for it.
@@ -54,6 +75,18 @@ mod tests {
             let shortcut = shortcuts.iter().find(|s| s.id == click.name()).unwrap_or_else(|| panic!("no shortcut {}", click.name()));
             assert_eq!(click.event(), shortcut.event, "{}", click.name());
         }
+    }
+
+    #[test]
+    fn settings_offers_every_window_by_its_config_name() {
+        assert_eq!(
+            serde_json::to_value(choices()).unwrap(),
+            serde_json::json!([
+                { "id": "currency", "label": "Currency" },
+                { "id": "manual-check", "label": "Manual check" },
+                { "id": "settings", "label": "Settings" },
+            ])
+        );
     }
 
     #[test]

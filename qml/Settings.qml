@@ -258,6 +258,7 @@ AppWindow {
                         edits: shortcutEdits
                         shortcuts: ShortcutRows
                         commands: ChatCommands
+                        trayClicks: Json.parse(Backend.trayClicks(), [], "tray clicks")
                         desktop: Json.parse(Backend.desktopInfo, null, "desktop")
                         error: Backend.shortcutError
                         onUseFile: path => Backend.useShortcutFile(path)

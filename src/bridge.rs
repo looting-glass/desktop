@@ -90,6 +90,9 @@ pub mod qobject {
         fn save_config(self: Pin<&mut Backend>, json: &QString) -> QString;
         #[qinvokable]
         fn theme_preview(self: &Backend, appearance_json: &QString) -> QString;
+        /// The windows a click on the tray icon can open, as JSON (`tray_click::choices`).
+        #[qinvokable]
+        fn tray_clicks(self: &Backend) -> QString;
         #[qinvokable]
         fn theme_code(self: &Backend, background: &QString, accent: &QString, selection_bar: &QString) -> QString;
         #[qinvokable]
@@ -393,6 +396,10 @@ impl qobject::Backend {
             }
             Err(e) => q(e.to_string()),
         }
+    }
+
+    fn tray_clicks(&self) -> QString {
+        json(&crate::tray_click::choices())
     }
 
     /// Appearance settings not saved yet (JSON `config::AppearanceConfig`), as `theme::Preview`.

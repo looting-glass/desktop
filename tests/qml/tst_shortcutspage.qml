@@ -28,6 +28,13 @@ Item {
         edits: edits
         shortcuts: ShortcutRows
         commands: ChatCommands
+        // `tray_click::choices`, with a window Rust might add, so the box shows Rust's list.
+        trayClicks: [
+            { id: "currency", label: "Currency" },
+            { id: "manual-check", label: "Manual check" },
+            { id: "settings", label: "Settings" },
+            { id: "map-check", label: "Map check" },
+        ]
     }
 
     TestCase {
@@ -89,6 +96,13 @@ Item {
             const order = [at("General"), items.indexOf(shown("trayClick")[0]), at("Keyboard shortcuts"), items.indexOf(header("Price check"))]
             verify(order.every(i => i >= 0), order)
             compare(order.slice().sort((a, b) => a - b), order)
+        }
+
+        function test_the_tray_click_offers_the_windows_rust_gives() {
+            const trayClick = shown("trayClick")[0]
+            compare(trayClick.count, 4)
+            page.load({ tray: { click: "map-check" } })
+            compare(trayClick.currentText, "Map check")
         }
 
         function test_the_tray_click_shows_the_saved_choice_and_stores_the_one_picked() {
