@@ -75,6 +75,21 @@ named_enum!(ModKind, "mod kind", {
     Crafted => "crafted",
 });
 
+impl ModKind {
+    /// The kind as the overlay names it, beside a mod's filter.
+    pub fn title(self) -> &'static str {
+        match self {
+            ModKind::Enchant => "Enchant",
+            ModKind::Implicit => "Implicit",
+            ModKind::Rune => "Rune",
+            ModKind::Fractured => "Fractured",
+            ModKind::Explicit => "Explicit",
+            ModKind::Desecrated => "Desecrated",
+            ModKind::Crafted => "Crafted",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Mod {
     pub kind: ModKind,

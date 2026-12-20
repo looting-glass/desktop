@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 
-// Copies `copied`, such as the price note, to the clipboard. Dimmed and inactive while there's
-// nothing to copy (ResultButton says why).
+// Copies `copied`, such as the map check's stash search, to the clipboard. Dimmed and inactive
+// while there's nothing to copy (ResultButton says why).
 ResultButton {
     id: copyBtn
     property string copied

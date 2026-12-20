@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Removed
+
+* The overlay's *Copy price note* button is gone, to leave the listings more room. The suggested price still shows beside the item's links.
+
 ### Upgrading
 
 * A gem's quality, and an item's quality over 20%, are now searched from the start, so listings with less quality are left out. Untick *Quality* in the overlay to include them.

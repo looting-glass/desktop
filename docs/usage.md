@@ -32,11 +32,15 @@ Pick the game yourself from the tray menu, in *Settings → Game*, or with the
 
 **Uniques** are searched by name. **Rares and magic items** are searched by their mods: every
 matched mod gets a row with min/max values, pre-filled with your roll give or take a tolerance
-you can set (20% by default). Click a row to include it in the search or leave it out; included
-rows are tinted, with a bar on the left. Typing a min or max includes the row too; empty the field
-to drop that bound, and type decimals with a point or a comma (`1.5` or `1,5`). Sensible mods
-(life, resistances, movement speed, …) are included by default. The layout follows Awakened PoE
-Trade and Exiled Exchange 2.
+you can set (20% by default). Properties (armour, item level, sockets, quality, …) are searched
+for at least your item's value, so they have a min only; a map's tier, searched exactly, has
+both. Yes/no filters, such as an influence, have neither.
+
+Each filter takes one line. A name too long for it ends in "…"; hover the row to read it whole.
+Click a row to include it in the search or leave it out; included rows are tinted, with a bar on
+the left. Typing a min or max includes the row too; empty the field to drop that bound, and type
+decimals with a point or a comma (`1.5` or `1,5`). Sensible mods (life, resistances, movement
+speed, …) are included by default. The layout follows Awakened PoE Trade and Exiled Exchange 2.
 
 The price check searches once with these defaults. Changing filters doesn't search again by
 itself: set everything you want, then press **Search**, which lights up while the listings are
@@ -47,15 +51,17 @@ for older filters. That keeps a round of edits to one request.
   value split differently still match. The single mods stay listed for an exact search. Filters
   are grouped into foldable Properties, Totals and Mods sections.
 - **Base type, corruption and rarity.** Rares search their whole item class (any boots, say);
-  click *Any Boots* to search only their exact base. Click *Corrupted* to go from any, to not
-  corrupted, to corrupted only. Uniques and gems start at their own state. Items search their
+  click *Any Boots* to search only their exact base (hover it to see which). Click *Corrupted*
+  to go from any, to not corrupted, to corrupted only. Uniques and gems start at their own state. Items search their
   own rarity: click *Rarity* to pick another, any non-unique, or any rarity. Click *Sellers* to
   switch between the listings your settings search (instant buyout by default) and any seller's,
   for when too few listings show.
-- **Mod tiers.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game) and each mod
-  shows its tier and possible roll range, such as "T2 · 50–59", with top-tier rolls highlighted.
-  Optionally, the filter minimum is the bottom of the roll's tier instead of the tolerance
-  (see [Configuration](configuration.md#trade)).
+- **Mod tiers and kinds.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game)
+  and the end of each mod's line shows its tier, such as "T2", with top tiers highlighted; hover
+  the row for the possible roll range ("50–59"). A mod with no tier that isn't an ordinary
+  explicit one shows its kind there instead: *Implicit*, *Rune*, *Fractured*, *Crafted*,
+  *Enchant* or *Desecrated*. Optionally, the filter minimum is the bottom of the roll's tier
+  instead of the tolerance (see [Configuration](configuration.md#trade)).
 - **Sockets and influences.** PoE 1 links and sockets (5- and 6-links are searched by default),
   Shaper, Elder and Conqueror influences, fractured, synthesised, Searing Exarch, Eater of Worlds
   and veiled items. PoE 2 rune sockets, with the socketed runes as their own mods.
@@ -117,10 +123,10 @@ image server, as currency icons do.
 
 ### Suggested price
 
-Above the listings, Looting Glass suggests what to list your item at, such as *List at about
-4 exalted, from 5 listings*. *Copy price note* copies it as `~price 4 exalted`, ready
-for a premium stash tab or the item's note. Currency, divination cards and gems get none: they
-sell in stacks or by level, and poe.ninja and the bulk exchange price them already.
+Above the listings, beside the item's links (poedb or the wiki, and the trade site), Looting Glass
+suggests what to list your item at, such as *List at about 4 exalted*. Currency,
+divination cards and gems get none: they sell in stacks or by level, and poe.ninja and the bulk
+exchange price them already.
 
 The suggestion comes from the listings the price check already fetched, with no extra requests
 to the trade site. Only the currency rates are fetched, from GGG's public Currency Exchange
@@ -140,7 +146,7 @@ history, at most once an hour:
   without a rate is left out.
 - **Rounded** to two significant figures: 12.4 becomes 12, and 1,234 becomes 1,200.
 - **Too few to say.** With fewer than three listings to compare, it says so instead of
-  guessing, and says *from the past week* when stale listings were left out.
+  guessing, and says *too few recent listings* when stale listings were left out.
 
 ## Manual check
 
