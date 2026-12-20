@@ -27,7 +27,7 @@ ColumnLayout {
     // Save gives a new one its id), line and keys, and add(), remove(index) and
     // setLine(index, line): `ChatCommands` (src/chat_commands_model.rs).
     required property var commands
-    // The windows a click on the tray icon can open, [{ value, text }]: `tray_click::choices`.
+    // The windows a click on the tray icon can open, [{ id, label }]: `tray_click::choices`.
     required property var trayClicks
     // `platform::DesktopInfo`: { missing: [...], summary }, or null.
     property var desktop: null
@@ -47,7 +47,7 @@ ColumnLayout {
     property var folded: ({})
 
     function load(cfg) {
-        trayClick.currentIndex = Math.max(0, trayClick.indexOfValue(cfg.tray.click))
+        trayClick.currentIndex = trayClick.indexOfValue(cfg.tray.click)
     }
 
     function store(cfg) {
@@ -68,8 +68,8 @@ ColumnLayout {
             id: trayClick
             objectName: "trayClick"
             model: page.trayClicks
-            textRole: "text"
-            valueRole: "value"
+            textRole: "label"
+            valueRole: "id"
         }
     }
     PartHeading { text: "Keyboard shortcuts"; Layout.topMargin: 16 }
