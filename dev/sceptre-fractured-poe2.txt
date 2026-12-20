@@ -1,0 +1,32 @@
+Item Class: Sceptres
+Rarity: Rare
+Gloom Weaver
+Rattling Sceptre
+--------
+Quality: +20% (augmented)
+Spirit: 141 (augmented)
+--------
+Requires: Level 26
+--------
+Sockets: S
+--------
+Item Level: 35
+--------
+Allies in your Presence deal 40% increased Damage (rune)
+--------
+Grants Skill: Level 9 Skeletal Warrior Minion
+--------
+{ Fractured Prefix Modifier "Azure" (Tier: 9) — Mana }
++33(25-34) to maximum Mana
+{ Fractured Prefix Modifier "Overseer's" (Tier: 2) — Minion, Gem }
++3 to Level of all Minion Skills
+{ Prefix Modifier "Marquess'" (Tier: 5) }
+41(39-44)% increased Spirit
+{ Fractured Suffix Modifier "of the Lion" (Tier: 5) — Attribute }
++19(17-20) to Strength
+{ Fractured Suffix Modifier "of the Student" (Tier: 7) — Attribute }
++12(9-12) to Intelligence
+{ Fractured Suffix Modifier "of Mastery" (Tier: 2) — Attack, Speed }
+Allies in your Presence have 13(11-13)% increased Attack Speed
+--------
+Fractured Item

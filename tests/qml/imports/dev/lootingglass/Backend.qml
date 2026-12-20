@@ -40,7 +40,6 @@ QtObject {
     property string itemPane: ""
     property string tradeUrl: ""
     property string suggestion: ""
-    property string priceNote: ""
     property string infoUrl: ""
     property string infoLabel: "poedb"
     property string gameLabel: "PoE 1 · Standard"

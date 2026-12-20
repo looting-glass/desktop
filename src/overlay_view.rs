@@ -56,7 +56,6 @@ pub struct OverlayView {
     pub open_listing: Option<usize>,
     pub trade_url: String,
     pub suggestion: String,
-    pub price_note: String,
 }
 
 /// The spec's single values, which the overlay reads as JSON; its filters are rows of the
@@ -120,14 +119,12 @@ impl OverlayView {
         self.open_listing = None;
         self.trade_url.clear();
         self.suggestion.clear();
-        self.price_note.clear();
     }
 
     /// A search starts. The suggestion was for the filters before.
     pub fn start_search(&mut self) {
         self.state = OverlayState::Loading;
         self.suggestion.clear();
-        self.price_note.clear();
     }
 
     /// The search found `total` listings, the first of them `listings`, on the trade site at
@@ -266,8 +263,7 @@ mod tests {
         view.ninja = "12 chaos".into();
         view.exchange = Some(exchange());
         view.found(vec![listing()], 40, "https://www.pathofexile.com/trade/search/Standard/abc".into());
-        view.suggestion = "11 chaos".into();
-        view.price_note = "from 3 listings".into();
+        view.suggestion = "List at about 11 chaos".into();
         view
     }
 
@@ -303,7 +299,6 @@ mod tests {
                 listings: Vec::new(),
                 trade_url: String::new(),
                 suggestion: String::new(),
-                price_note: String::new(),
                 ..item
             }
         );
@@ -313,7 +308,7 @@ mod tests {
     fn a_search_drops_the_suggestion_for_the_filters_before() {
         let mut view = checked();
         view.start_search();
-        assert_eq!(view, OverlayView { state: OverlayState::Loading, suggestion: String::new(), price_note: String::new(), ..checked() });
+        assert_eq!(view, OverlayView { state: OverlayState::Loading, suggestion: String::new(), ..checked() });
     }
 
     #[test]

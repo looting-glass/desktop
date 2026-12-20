@@ -62,14 +62,30 @@ pub struct Filter {
     pub enabled: bool,
     pub min: Option<f64>,
     pub max: Option<f64>,
-    /// Mod tier and possible roll range ("50–59"), shown next to stat filters from advanced
-    /// item text (Ctrl+Alt+C).
+    /// Mod tier and possible roll range ("50–59") from advanced item text (Ctrl+Alt+C): the
+    /// row's tag shows the tier, its tooltip both.
     pub tier: Option<u32>,
     pub range: Option<String>,
     /// Your item's roll on a stat filter's mod, as the mod writes it ("38", "3, 7"); `None` for
     /// other filters and for a mod searched by its text.
     pub roll: Option<String>,
+    /// How the filter compares a listed item's value, which says which bounds its row offers.
+    pub comparison: Comparison,
 }
+
+/// How a filter compares a listed item's value with its bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Comparison {
+    /// A minimum only, for a property more of which is never worse: armour, links, quality.
+    AtLeast,
+    /// A minimum and a maximum, for a mod's roll or an exact value such as a map's tier.
+    Range,
+    /// Only whether the item has it: an influence, a flag, a mod with no number.
+    Presence,
+}
+
+// The names the overlay's filter rows read (`FilterRole::Comparison`).
+named_enum!(Comparison, "comparison", { AtLeast => "atLeast", Range => "range", Presence => "presence" });
 
 /// The corrupted state a search asks for. Serialized as its [name](Self::name), which the
 /// overlay shows as is ("Corrupted: any").
@@ -410,6 +426,28 @@ pub(crate) mod tests {
             .iter()
             .find(|f| f.label.contains(label_part))
             .unwrap_or_else(|| panic!("no filter with {label_part:?} in {:?}", spec.filters))
+    }
+
+    #[test]
+    fn properties_search_at_least_mods_a_range_and_yes_no_filters_neither() {
+        use Comparison::*;
+        let armour = spec_for(include_str!("../../dev/sixlink.txt"), Game::Poe1);
+        let of = |label: &str| filter(&armour, label).comparison;
+        for property in ["Quality: 20%", "Armour: 1043", "Links: 6", "Sockets: 6", "Item Level: 86"] {
+            assert_eq!(of(property), AtLeast, "{property}");
+        }
+        assert_eq!(of("+12% to all Elemental Resistances"), Range, "an implicit");
+        assert_eq!(of("+102 to maximum Life"), Range, "an explicit");
+        assert_eq!(of("total maximum Life"), Range, "a total");
+
+        let ring = spec_for(include_str!("../../dev/influenced.txt"), Game::Poe1);
+        for yes_no in ["Hunter influence", "Fractured item", "Has a veiled mod"] {
+            assert_eq!(filter(&ring, yes_no).comparison, Presence, "{yes_no}");
+        }
+
+        let map = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
+        assert_eq!(filter(&map, "Map Tier: 12").comparison, Range, "a map's tier is searched exactly, which a range can widen");
+        assert_eq!(filter(&map, "Area contains a Mirage").comparison, Presence, "a mod with no number");
     }
 
     #[test]
