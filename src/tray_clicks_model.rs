@@ -60,6 +60,8 @@ pub struct TrayClicksRust {
 list_model!(qobject::TrayClicks, rows: TrayClick, roles: TrayClickRole);
 
 impl cxx_qt::Initialize for qobject::TrayClicks {
+    // Filled here, not queued like the other models: the windows are a constant, so there's no
+    // shared state whose lock QML could be holding while it makes the model.
     fn initialize(self: Pin<&mut Self>) {
         self.replace_rows(TrayClick::ALL.to_vec());
     }
