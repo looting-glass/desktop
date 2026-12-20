@@ -34,7 +34,7 @@ forum name to the requests Looting Glass sends.
 ```toml
 [trade]
 status = "securable"     # "securable" (instant buyout), "available" (instant buyout and in person) or "any"
-stat_tolerance = 20      # % below and above your roll used as the filter min and max
+stat_tolerance = 20      # % below and above your roll used as the filter min and max; the overlay's Widen doubles it
 min_from_tier = false    # with Ctrl+Alt+C item text: min = bottom of the mod's tier range (max still uses the tolerance)
 max_results = 20         # listings shown
 ```

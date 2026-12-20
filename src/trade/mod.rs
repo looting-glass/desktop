@@ -1,10 +1,12 @@
 //! Official trade API client (pathofexile.com/api/trade for PoE 1, /api/trade2 for PoE 2).
 
+mod bounds;
 mod default_search;
 mod filter_id;
 mod game_data;
 mod listed_item;
 mod rarity_search;
+mod spread;
 mod stat_match;
 
 use default_search::{default_search, resolve_base};
@@ -13,6 +15,7 @@ use game_data::GameData;
 pub use filter_id::{FilterId, ItemFilter};
 pub use listed_item::{AffixRank, ListedItem, ListedMod, Property, Sockets};
 pub use rarity_search::RaritySearch;
+pub use spread::{Spread, widened_tolerance};
 
 use crate::config::{Config, Game, ListingStatus, urlencode};
 use crate::http;
@@ -71,6 +74,8 @@ pub struct Filter {
     pub roll: Option<String>,
     /// How the filter compares a listed item's value, which says which bounds its row offers.
     pub comparison: Comparison,
+    /// What its bounds are spread around, for Widen; `None` for a filter Widen leaves as it is.
+    pub spread: Option<Spread>,
 }
 
 /// How a filter compares a listed item's value with its bounds.
@@ -148,6 +153,10 @@ pub struct Spec {
     /// divination cards and gems: they sell in stacks or by level, and poe.ninja and the bulk
     /// exchange price them already.
     pub suggest_price: bool,
+    /// The player's stat tolerance (percent) the filters were spread at, which Widen doubles.
+    pub stat_tolerance: u32,
+    /// Widen is on: the filters are spread at twice `stat_tolerance`.
+    pub widened: bool,
 }
 
 pub(crate) async fn send(req: reqwest::RequestBuilder) -> Result<Value> {
@@ -426,6 +435,29 @@ pub(crate) mod tests {
             .iter()
             .find(|f| f.label.contains(label_part))
             .unwrap_or_else(|| panic!("no filter with {label_part:?} in {:?}", spec.filters))
+    }
+
+    #[test]
+    fn widen_spreads_rolls_and_measured_properties_but_not_counts_or_a_maps_tier() {
+        let spreads = |spec: &Spec, label: &str| filter(spec, label).spread.is_some();
+        let armour = spec_for(include_str!("../../dev/sixlink.txt"), Game::Poe1);
+        assert!(!armour.widened, "each check starts narrow");
+        for spread in ["Armour: 1043", "+102 to maximum Life", "total maximum Life"] {
+            assert!(spreads(&armour, spread), "{spread}");
+        }
+        for fixed in ["Quality: 20%", "Links: 6", "Sockets: 6", "Item Level: 86"] {
+            assert!(!spreads(&armour, fixed), "{fixed}");
+        }
+        let axe = spec_for(include_str!("../../dev/axe.txt"), Game::Poe1);
+        for spread in ["Physical DPS", "Elemental DPS", "Total DPS", "Attacks per Second", "Critical Chance"] {
+            assert!(spreads(&axe, spread), "{spread}");
+        }
+        let map = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
+        assert!(!spreads(&map, "Map Tier: 12"), "a map's tier is what it is");
+        let waystone = spec_for(include_str!("../../dev/waystone-poe2.txt"), Game::Poe2);
+        assert!(!spreads(&waystone, "Waystone Tier"));
+        let ring = spec_for(include_str!("../../dev/influenced.txt"), Game::Poe1);
+        assert!(!spreads(&ring, "Hunter influence"), "a yes/no filter");
     }
 
     #[test]

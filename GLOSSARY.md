@@ -54,6 +54,11 @@ mods. A listed mod matches a mod filter that searches its stat, and the item pan
 The value your own item's mod rolled, which its mod filter searches around; the item pane shows it
 beside a listed mod that matches the filter ("yours 52").
 
+**Widen**:
+The overlay's edit that spreads every roll's and measured property's bounds at twice the
+player's stat tolerance, for when a search finds too few listings; bounds the player typed stay.
+_Avoid_: broaden
+
 **Search**:
 One request to the trade site for a spec, and the listings it returns.
 

@@ -2,12 +2,12 @@ import QtQuick
 import QtTest
 import "../../qml"
 
-// Settings → Trade: loads and stores its part of the config.
+// Settings → Trade: loads and stores its part of the config, and says how far Widen spreads.
 Item {
     width: 600
     height: 300
 
-    TradePage { id: page; anchors.fill: parent }
+    TradePage { id: page; anchors.fill: parent; appTheme: TestTheme {} }
 
     TestCase {
         name: "TradePage"
@@ -19,6 +19,14 @@ Item {
             const cfg = { trade: {}, contact: "" }
             page.store(cfg)
             compare(cfg, saved)
+        }
+
+        function test_the_widen_note_follows_the_tolerance() {
+            page.load({ trade: { status: "securable", stat_tolerance: 15, min_from_tier: false, max_results: 8 }, contact: "" })
+            const note = findChild(page, "widenNote")
+            compare(note.text, "Widen, beside Search in the overlay, doubles it when too few listings show: 15% becomes 30%.")
+            findChild(page, "statTolerance").value = 20
+            verify(note.text.endsWith("20% becomes 40%."), note.text)
         }
 
         function test_each_status_is_offered_by_its_name() {

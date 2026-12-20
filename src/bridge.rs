@@ -126,6 +126,8 @@ pub mod qobject {
         #[qinvokable]
         fn toggle_base(self: Pin<&mut Backend>);
         #[qinvokable]
+        fn toggle_widened(self: Pin<&mut Backend>);
+        #[qinvokable]
         fn step_corrupted_search(self: Pin<&mut Backend>);
         /// A rarity by its name ("non-unique").
         #[qinvokable]
@@ -611,6 +613,10 @@ impl qobject::Backend {
 
     fn toggle_base(self: Pin<&mut Self>) {
         overlay::edit(self, EditedSpec::toggle_base);
+    }
+
+    fn toggle_widened(self: Pin<&mut Self>) {
+        overlay::edit(self, EditedSpec::toggle_widened);
     }
 
     fn step_corrupted_search(self: Pin<&mut Self>) {

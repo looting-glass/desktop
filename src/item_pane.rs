@@ -307,6 +307,7 @@ mod tests {
             range: None,
             roll: Some("52".into()),
             comparison: Comparison::Range,
+            spread: None,
         }
     }
 

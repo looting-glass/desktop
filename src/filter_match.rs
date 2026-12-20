@@ -58,6 +58,7 @@ mod tests {
             range: None,
             roll: (!roll.is_empty()).then(|| roll.into()),
             comparison: Comparison::Range,
+            spread: None,
         }
     }
 

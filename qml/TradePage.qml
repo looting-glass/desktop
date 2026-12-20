@@ -10,6 +10,8 @@ FormPage {
     // In the Settings sidebar.
     readonly property string title: "Trade"
     readonly property url navIcon: "image://bundled/qml/icons/nav-trade.svg"
+    // The window's AppTheme, for the note's colour.
+    required property var appTheme
 
     function load(cfg) {
         status.currentIndex = Math.max(0, ListingStatus.names.indexOf(cfg.trade.status))
@@ -37,12 +39,22 @@ FormPage {
     FormLabel { text: "Stat tolerance (%):" }
     SpinBox {
         id: tolerance
+        objectName: "statTolerance"
         from: 0; to: 50
     }
     Item { implicitWidth: 1 }
     LgCheckBox {
         id: minFromTier
         text: "Use the bottom of the mod's tier instead (Ctrl+Alt+C)"
+    }
+    Item { implicitWidth: 1 }
+    Label {
+        objectName: "widenNote"
+        text: "Widen, beside Search in the overlay, doubles it when too few listings show: "
+              + tolerance.value + "% becomes " + tolerance.value * 2 + "%."
+        color: page.appTheme.secondaryText
+        wrapMode: Text.Wrap
+        Layout.preferredWidth: page.fieldWidth
     }
     FormLabel { text: "Listings shown:" }
     SpinBox {

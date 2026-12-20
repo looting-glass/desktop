@@ -10,7 +10,7 @@ use crate::filter_row::FilterRow;
 use crate::item_pane::{ItemPane, PaneMod, mod_lines};
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
-use crate::trade::{CorruptedSearch, Filter, Listing, RaritySearch, Spec};
+use crate::trade::{CorruptedSearch, Filter, Listing, RaritySearch, Spec, widened_tolerance};
 use serde::Serialize;
 
 /// Which part of a check the overlay is showing.
@@ -71,6 +71,13 @@ struct SpecValues<'a> {
     search_corrupted: CorruptedSearch,
     search_rarity: Option<RaritySearch>,
     status: ListingStatus,
+    stat_tolerance: u32,
+    /// The tolerance Widen spreads at.
+    widened_tolerance: u32,
+    widened: bool,
+    /// Widen has something to spread: off for an item with only yes/no filters and counts, and
+    /// at a tolerance of 0, which twice is still 0.
+    can_widen: bool,
 }
 
 impl<'a> From<&'a Spec> for SpecValues<'a> {
@@ -85,6 +92,10 @@ impl<'a> From<&'a Spec> for SpecValues<'a> {
             search_corrupted: spec.search_corrupted,
             search_rarity: spec.search_rarity,
             status: spec.status,
+            stat_tolerance: spec.stat_tolerance,
+            widened_tolerance: widened_tolerance(spec.stat_tolerance),
+            widened: spec.widened,
+            can_widen: spec.stat_tolerance > 0 && spec.filters.iter().any(|filter| filter.spread.is_some()),
         }
     }
 }
@@ -232,6 +243,8 @@ mod tests {
             item_level: Some(81),
             filters: Vec::new(),
             suggest_price: true,
+            stat_tolerance: 20,
+            widened: false,
         }
     }
 
@@ -398,6 +411,15 @@ mod tests {
     }
 
     #[test]
+    fn widen_is_offered_when_it_has_something_to_spread() {
+        let can_widen = |spec: &Spec| serde_json::to_value(SpecValues::from(spec)).unwrap()["can_widen"].clone();
+        let boots = crate::trade::tests::spec_for(include_str!("../dev/boots.txt"), Game::Poe1);
+        assert_eq!(can_widen(&boots), true);
+        assert_eq!(can_widen(&Spec { stat_tolerance: 0, ..boots }), false, "twice 0% is still 0%");
+        assert_eq!(can_widen(&spec()), false, "no filters");
+    }
+
+    #[test]
     fn the_overlay_reads_each_value_as_its_json() {
         let mut view = checked();
         view.map_info = Some(MapCheck::new(&parse(include_str!("../dev/map.txt")).unwrap(), &MapMarks::default(), None));
@@ -409,7 +431,7 @@ mod tests {
         );
         assert_eq!(
             json.spec,
-            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","status":"securable"}"#,
+            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","status":"securable","stat_tolerance":20,"widened_tolerance":40,"widened":false,"can_widen":false}"#,
             "the filters are the SearchFilters model's rows"
         );
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);

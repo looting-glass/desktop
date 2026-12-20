@@ -125,6 +125,7 @@ QtObject {
     function setBound(index, bound, value) { recordEdit(["setBound", index, bound, value]) }
     function clearBound(index, bound) { recordEdit(["clearBound", index, bound]) }
     function toggleBase() { recordEdit(["toggleBase"]) }
+    function toggleWidened() { recordEdit(["toggleWidened"]) }
     function stepCorruptedSearch() { recordEdit(["stepCorruptedSearch"]) }
     function chooseRarity(rarity) { recordEdit(["chooseRarity", rarity]) }
     function toggleSellers() { recordEdit(["toggleSellers"]) }

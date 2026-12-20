@@ -340,6 +340,8 @@ ApplicationWindow {
                     infoLabel: Backend.infoLabel
                     infoUrl: Backend.infoUrl
                     tradeUrl: Backend.tradeUrl
+                    spec: win.hasSpec ? win.spec : null
+                    onWidenToggled: Backend.toggleWidened()
                     // A press while a search runs is sent once that one is done.
                     onSearchClicked: {
                         if (win.canSearch()) Backend.search()

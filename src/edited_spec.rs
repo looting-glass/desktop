@@ -113,6 +113,17 @@ impl EditedSpec {
         self.edit(|spec| spec.use_base = !spec.use_base);
     }
 
+    /// Spread the filters at twice the player's tolerance, for when too few listings show, and back
+    /// again. Bounds the player typed stay as they typed them.
+    pub fn toggle_widened(&mut self) {
+        self.edit(|spec| {
+            spec.widened = !spec.widened;
+            let respread = if spec.widened { Filter::widen } else { Filter::narrow };
+            let tolerance = spec.stat_tolerance;
+            spec.filters.iter_mut().for_each(|filter| respread(filter, tolerance));
+        });
+    }
+
     /// Search the next corrupted state: any, no, yes, and round again.
     pub fn step_corrupted_search(&mut self) {
         self.edit(|spec| spec.search_corrupted = spec.search_corrupted.next());
@@ -157,9 +168,10 @@ impl EditedSpec {
 mod tests {
     use super::*;
     use crate::config::Game;
-    use crate::trade::{Comparison, CorruptedSearch, FilterId};
+    use crate::trade::{Comparison, CorruptedSearch, FilterId, Spread};
 
-    fn filter(stat: &str, label: &str, enabled: bool, min: f64, max: f64) -> Filter {
+    /// A mod's filter spread around `roll` at 10%, as the check's settings below have it.
+    fn filter(stat: &str, label: &str, enabled: bool, roll: f64, min: f64, max: f64) -> Filter {
         Filter {
             id: FilterId::Stat(stat.into()),
             label: label.into(),
@@ -171,6 +183,7 @@ mod tests {
             range: None,
             roll: None,
             comparison: Comparison::Range,
+            spread: Some(Spread::Roll { value: roll, tier_min: None }),
         }
     }
 
@@ -190,10 +203,12 @@ mod tests {
             class: "Boots".into(),
             item_level: Some(84),
             filters: vec![
-                filter("explicit.stat_3299347043", "+52 to maximum Life", true, 46.0, 58.0),
-                filter("explicit.stat_4220027924", "+31% to Cold Resistance", false, 27.0, 35.0),
+                filter("explicit.stat_3299347043", "+52 to maximum Life", true, 52.0, 46.0, 58.0),
+                filter("explicit.stat_4220027924", "+31% to Cold Resistance", false, 31.0, 27.0, 35.0),
             ],
             suggest_price: true,
+            stat_tolerance: 10,
+            widened: false,
         }
     }
 
@@ -208,6 +223,27 @@ mod tests {
         spec.toggle_filter(1);
         assert!(spec.spec().filters[1].enabled);
         assert!(spec.edited());
+    }
+
+    #[test]
+    fn widen_spreads_every_filter_further_and_back_whether_it_is_on_or_not() {
+        let mut spec = edited();
+        spec.toggle_widened();
+        let bounds = |spec: &EditedSpec| spec.spec().filters.iter().map(|f| (f.enabled, f.min, f.max)).collect::<Vec<_>>();
+        assert!(spec.spec().widened);
+        assert_eq!(bounds(&spec), [(true, Some(41.0), Some(63.0)), (false, Some(24.0), Some(38.0))], "20% either side");
+        assert!(spec.edited(), "an edit like any other: Search sends it");
+        spec.toggle_widened();
+        assert_eq!(spec.spec(), &checked(ListingStatus::Securable), "back to the bounds it started with");
+    }
+
+    #[test]
+    fn widen_keeps_a_bound_the_player_typed() {
+        let mut spec = edited();
+        spec.set_bound(0, Bound::Min, 50.0);
+        spec.toggle_widened();
+        let life = &spec.spec().filters[0];
+        assert_eq!((life.min, life.max), (Some(50.0), Some(63.0)));
     }
 
     #[test]

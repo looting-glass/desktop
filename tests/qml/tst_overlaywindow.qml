@@ -20,6 +20,7 @@ Item {
         readonly property string spec: JSON.stringify({
             class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
             search_corrupted: "any", status: "securable", item_level: 82, corrupted: false,
+            stat_tolerance: 20, widened_tolerance: 40, widened: false, can_widen: true,
         })
         readonly property var lifeFilter: ({
             label: "+52 total maximum Life", tag: "", tooltip: "+52 total maximum Life", enabled: true,
@@ -150,6 +151,13 @@ Item {
             const row = filterRow()
             mouseClick(row, 40, row.height / 2)
             compare(Backend.specEdits, [["toggleFilter", 0]])
+        }
+
+        function test_widen_goes_to_backend_without_searching() {
+            showResult()
+            mouseClick(findChild(overlay, "widenOption"))
+            compare(Backend.specEdits, [["toggleWidened"]])
+            compare(Backend.searches, 0)
         }
 
         function test_search_pressed_during_a_search_goes_out_once_it_is_done() {
