@@ -28,13 +28,14 @@ Item {
         edits: edits
         shortcuts: ShortcutRows
         commands: ChatCommands
-        // `tray_click::choices`, with a window Rust might add, so the box shows Rust's list.
-        trayClicks: [
-            { id: "currency", label: "Currency" },
-            { id: "manual-check", label: "Manual check" },
-            { id: "settings", label: "Settings" },
-            { id: "map-check", label: "Map check" },
-        ]
+        // A list like the TrayClicks model's, with a window Rust might add, so the box shows the list
+        // it's given.
+        trayClicks: ListModel {
+            ListElement { name: "currency"; title: "Currency" }
+            ListElement { name: "manual-check"; title: "Manual check" }
+            ListElement { name: "settings"; title: "Settings" }
+            ListElement { name: "map-check"; title: "Map check" }
+        }
     }
 
     TestCase {
