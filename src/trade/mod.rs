@@ -89,8 +89,23 @@ pub enum Comparison {
     Presence,
 }
 
-// The names the overlay's filter rows read (`FilterRole::Comparison`).
-named_enum!(Comparison, "comparison", { AtLeast => "atLeast", Range => "range", Presence => "presence" });
+impl Comparison {
+    /// The row offers a minimum: everything but a yes/no filter.
+    pub fn has_min(self) -> bool {
+        match self {
+            Comparison::AtLeast | Comparison::Range => true,
+            Comparison::Presence => false,
+        }
+    }
+
+    /// The row offers a maximum: a range only.
+    pub fn has_max(self) -> bool {
+        match self {
+            Comparison::Range => true,
+            Comparison::AtLeast | Comparison::Presence => false,
+        }
+    }
+}
 
 /// The corrupted state a search asks for. Serialized as its [name](Self::name), which the
 /// overlay shows as is ("Corrupted: any").
@@ -458,6 +473,14 @@ pub(crate) mod tests {
         assert!(!spreads(&waystone, "Waystone Tier"));
         let ring = spec_for(include_str!("../../dev/influenced.txt"), Game::Poe1);
         assert!(!spreads(&ring, "Hunter influence"), "a yes/no filter");
+    }
+
+    #[test]
+    fn each_comparison_offers_the_bounds_it_searches() {
+        let offers = |c: Comparison| (c.has_min(), c.has_max());
+        assert_eq!(offers(Comparison::AtLeast), (true, false));
+        assert_eq!(offers(Comparison::Range), (true, true));
+        assert_eq!(offers(Comparison::Presence), (false, false));
     }
 
     #[test]

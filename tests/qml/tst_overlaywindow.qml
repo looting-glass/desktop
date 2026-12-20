@@ -24,7 +24,7 @@ Item {
         })
         readonly property var lifeFilter: ({
             label: "+52 total maximum Life", tag: "", tooltip: "+52 total maximum Life", enabled: true,
-            comparison: "range", min: "41", max: "63", tier: 0, section: "Totals (pseudo stats)",
+            hasMin: true, hasMax: true, min: "41", max: "63", tier: 0, section: "Totals (pseudo stats)",
             firstInSection: true, sectionDetail: "1 of 1",
         })
 
