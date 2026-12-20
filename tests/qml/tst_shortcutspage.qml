@@ -28,14 +28,7 @@ Item {
         edits: edits
         shortcuts: ShortcutRows
         commands: ChatCommands
-        // A list like the TrayClicks model's, with a window Rust might add, so the box shows the list
-        // it's given.
-        trayClicks: ListModel {
-            ListElement { name: "currency"; title: "Currency" }
-            ListElement { name: "manual-check"; title: "Manual check" }
-            ListElement { name: "settings"; title: "Settings" }
-            ListElement { name: "map-check"; title: "Map check" }
-        }
+        trayClicks: TrayClicks
     }
 
     TestCase {
@@ -51,6 +44,11 @@ Item {
             ShortcutRows.error = ""
             ChatCommands.clear()
             ChatCommands.append({ id: "chat-1", line: "/afk", keys: "F7" })
+            // TrayClick's windows, and one Rust might add, so the box shows the model's list.
+            TrayClicks.clear()
+            for (const [name, title] of [["currency", "Currency"], ["manual-check", "Manual check"],
+                                         ["settings", "Settings"], ["map-check", "Map check"]])
+                TrayClicks.append({ name, title })
             edits.mode = "record"
             edits.discardRecorded()
             page.folded = {}
