@@ -30,10 +30,11 @@ QT_QPA_PLATFORM=offscreen target/qmltests/qmltests
 The tests run without the app, so `tests/qml/imports` stands in for its `dev.lootingglass` module:
 a `Backend` with only the properties the tested components read.
 
-The release automation's scripts have their own tests:
+The release automation's scripts and the dev tools in `dev/` have their own tests:
 
 ```bash
 python3 -m unittest discover --start-directory .github/scripts
+python3 -m unittest discover --start-directory dev
 ```
 
 The "Supported desktops" table in [Desktops](desktops.md) is rendered from the desktops listed in
