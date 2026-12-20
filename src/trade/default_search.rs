@@ -2,9 +2,11 @@
 //! from the item, the trade site's data for its game and the player's trade settings. No I/O:
 //! `prepare` loads the data and calls `default_search`.
 
+use super::bounds::Bounds;
 use super::game_data::GameData;
+use super::spread::Spread;
 use super::stat_match::{StatMatch, mod_stats};
-use super::{Comparison, CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
+use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
 use crate::config::{Config, Game, TradeConfig};
 use crate::item::{CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
@@ -14,8 +16,8 @@ use std::borrow::Cow;
 pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
     let game = cfg.game;
     let mut filters = [
-        property_filters(item),
-        weapon_filters(item),
+        property_filters(item, cfg.trade.stat_tolerance),
+        weapon_filters(item, cfg.trade.stat_tolerance),
         level_filters(item),
         quality_filter(item).into_iter().collect(),
         socket_filters(item, game),
@@ -32,7 +34,8 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         stats.iter_mut().filter(|s| total.covers(&s.of)).for_each(|s| s.filter.enabled = false);
     }
     filters.extend(totals.iter().map(|t| {
-        filter(FilterId::from(t.pseudo.id), t.label(), "pseudo", replaces_its_mods(item, t), span(t.value, cfg.trade.stat_tolerance))
+        let roll = Spread::Roll { value: t.value, tier_min: None };
+        spread_filter(FilterId::from(t.pseudo.id), t.label(), "pseudo", replaces_its_mods(item, t), roll, cfg.trade.stat_tolerance)
     }));
     filters.extend(stats.into_iter().map(|s| s.filter));
 
@@ -62,16 +65,23 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         item_level: item.item_level,
         filters,
         suggest_price: !matches!(item.rarity, Rarity::Currency | Rarity::DivinationCard | Rarity::Gem),
+        stat_tolerance: cfg.trade.stat_tolerance,
+        widened: false,
     }
 }
 
 fn filter(id: FilterId, label: String, tag: &str, enabled: bool, bounds: Bounds) -> Filter {
     let Bounds { min, max, comparison } = bounds;
-    Filter { id, label, tag: tag.into(), enabled, min, max, tier: None, range: None, roll: None, comparison }
+    Filter { id, label, tag: tag.into(), enabled, min, max, tier: None, range: None, roll: None, comparison, spread: None }
+}
+
+/// A filter whose bounds are spread around the item's value, which Widen spreads further.
+fn spread_filter(id: FilterId, label: String, tag: &str, enabled: bool, spread: Spread, tolerance: u32) -> Filter {
+    Filter { spread: Some(spread), ..filter(id, label, tag, enabled, spread.bounds(tolerance)) }
 }
 
 /// The item's defences and block. Armour, evasion and energy shield are searched at 20% quality.
-fn property_filters(item: &Item) -> Vec<Filter> {
+fn property_filters(item: &Item, tolerance: u32) -> Vec<Filter> {
     item.props
         .iter()
         .map(|&(key, value)| {
@@ -82,54 +92,34 @@ fn property_filters(item: &Item) -> Vec<Filter> {
                 "es" => at_q20(item, value, local_increase(item, "Energy Shield")),
                 _ => value,
             };
-            filter(ItemFilter::Property.id(key), q20_label(name, value, at_20), "property", false, Bounds::at_least(at_20))
+            let label = q20_label(name, value, at_20);
+            spread_filter(ItemFilter::Property.id(key), label, "property", false, Spread::Measure(at_20), tolerance)
         })
         .collect()
 }
 
 /// A weapon's damage per second, physical at 20% quality, and its speed and critical chance.
-fn weapon_filters(item: &Item) -> Vec<Filter> {
+fn weapon_filters(item: &Item, tolerance: u32) -> Vec<Filter> {
     let Some(w) = item.weapon.as_ref().filter(|w| w.aps > 0.0) else { return Vec::new() };
     let pdps_raw = (w.phys * w.aps).round();
     let pdps = (at_q20(item, w.phys, local_increase(item, "Physical Damage")) * w.aps).round();
     let edps = (w.ele * w.aps).round();
     let cdps = (w.chaos * w.aps).round();
     let dps = pdps + edps + cdps;
+    let measure = |key, label, enabled, value| {
+        spread_filter(ItemFilter::Property.id(key), label, "weapon", enabled, Spread::Measure(value), tolerance)
+    };
     let mut filters = Vec::new();
     if w.phys > 0.0 {
-        filters.push(filter(
-            ItemFilter::Property.id("pdps"),
-            q20_label("Physical DPS", pdps_raw, pdps),
-            "weapon",
-            true,
-            Bounds::at_least(pdps),
-        ));
+        filters.push(measure("pdps", q20_label("Physical DPS", pdps_raw, pdps), true, pdps));
     }
     if w.ele > 0.0 {
-        filters.push(filter(
-            ItemFilter::Property.id("edps"),
-            format!("Elemental DPS: {edps}"),
-            "weapon",
-            edps > pdps,
-            Bounds::at_least(edps),
-        ));
+        filters.push(measure("edps", format!("Elemental DPS: {edps}"), edps > pdps, edps));
     }
-    filters.push(filter(ItemFilter::Property.id("dps"), format!("Total DPS: {dps}"), "weapon", false, Bounds::at_least(dps)));
-    filters.push(filter(
-        ItemFilter::Property.id("aps"),
-        format!("Attacks per Second: {:.2}", w.aps),
-        "weapon",
-        false,
-        Bounds::at_least(w.aps),
-    ));
+    filters.push(measure("dps", format!("Total DPS: {dps}"), false, dps));
+    filters.push(measure("aps", format!("Attacks per Second: {:.2}", w.aps), false, w.aps));
     if w.crit > 0.0 {
-        filters.push(filter(
-            ItemFilter::Property.id("crit"),
-            format!("Critical Chance: {:.2}%", w.crit),
-            "weapon",
-            false,
-            Bounds::at_least(w.crit),
-        ));
+        filters.push(measure("crit", format!("Critical Chance: {:.2}%", w.crit), false, w.crit));
     }
     filters
 }
@@ -264,14 +254,15 @@ fn stat_filter(item: &Item, m: &Mod, found: &StatMatch, trade: &TradeConfig) -> 
     // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
     let tier_min = (trade.min_from_tier && !found.by_text && ranges.len() == values.len() && !ranges.is_empty())
         .then(|| average(&mut ranges.iter().map(|r| r.0), ranges.len()).floor());
-    let rolled = if values.is_empty() || found.by_text {
-        Bounds::ANY
-    } else {
-        span(average(&mut values.iter().copied(), values.len()), trade.stat_tolerance)
-    };
-    let bounds = Bounds { min: tier_min.or(rolled.min), ..rolled };
     let important = IMPORTANT.iter().any(|k| m.template.contains(k));
-    let mut stat = filter(FilterId::from(id.as_str()), m.text.clone(), m.kind.name(), important, bounds);
+    let (id, label, kind) = (FilterId::from(id.as_str()), m.text.clone(), m.kind.name());
+    // A mod with no number, or searched by its text, has no roll to spread.
+    let mut stat = if values.is_empty() || found.by_text {
+        filter(id, label, kind, important, Bounds::ANY)
+    } else {
+        let roll = Spread::Roll { value: average(&mut values.iter().copied(), values.len()), tier_min };
+        spread_filter(id, label, kind, important, roll, trade.stat_tolerance)
+    };
     stat.tier = m.tier;
     // The range and roll as the item writes them, next to its text; min and max are the stat's.
     stat.range = (!m.ranges.is_empty()).then(|| ranges_text(&m.ranges));
@@ -405,52 +396,6 @@ fn category(class: &str) -> Option<&'static str> {
     })
 }
 
-/// The range a filter searches, either end open, and how its row compares: which of the two
-/// bounds it offers to edit, whatever they start at.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Bounds {
-    min: Option<f64>,
-    max: Option<f64>,
-    comparison: Comparison,
-}
-
-impl Bounds {
-    /// Open at both ends: a yes/no filter.
-    const ANY: Bounds = Bounds { min: None, max: None, comparison: Comparison::Presence };
-
-    fn at_least(min: f64) -> Bounds {
-        Bounds { min: Some(min), max: None, comparison: Comparison::AtLeast }
-    }
-
-    fn exactly(value: f64) -> Bounds {
-        Bounds::between(Some(value), Some(value))
-    }
-
-    /// A minimum and a maximum to edit, either of which may start open.
-    fn between(min: Option<f64>, max: Option<f64>) -> Bounds {
-        Bounds { min, max, comparison: Comparison::Range }
-    }
-}
-
-/// The range a stat filter searches around a rolled `value`: `tolerance` percent either side,
-/// widened to whole numbers (74 at 10% is 66–82), and never across zero. A negative value, a
-/// "reduced" mod counted against its "increased" stat, is spanned the same way below zero (-74
-/// is -82 to -66). Open for zero, which has nothing to bound yet, though its row still offers both.
-fn span(value: f64, tolerance: u32) -> Bounds {
-    if value < 0.0 {
-        let mirrored = span(-value, tolerance);
-        return Bounds::between(mirrored.max.map(|max| -max), mirrored.min.map(|min| -min));
-    }
-    if value == 0.0 {
-        return Bounds::between(None, None);
-    }
-    // Divided last, so whole percentages of whole rolls come out exact: 50 * 1.1 is
-    // 55.000000000000007 and would round up to 56.
-    let percent = |p: f64| value * p / 100.0;
-    let t = tolerance as f64;
-    Bounds::between(Some(percent(100.0 - t).floor().max(0.0)), Some(percent(100.0 + t).ceil()))
-}
-
 /// The item's base type: magic item names carry affixes ("Sapphire Ring of the Whale"), so they
 /// are matched against the trade site's base list.
 pub(super) fn resolve_base(item: &Item, d: &GameData) -> Option<String> {
@@ -488,20 +433,6 @@ const FLAG_LABELS: &[(&str, &str)] = &[
 mod tests {
     use super::*;
     use crate::config::ListingStatus;
-
-    #[test]
-    fn span_is_the_roll_give_or_take_the_tolerance_in_whole_numbers() {
-        assert_eq!(span(74.0, 10), Bounds::between(Some(66.0), Some(82.0)));
-        assert_eq!(span(5.0, 10), Bounds::between(Some(4.0), Some(6.0)), "small rolls still get a span");
-        assert_eq!(span(50.0, 10), Bounds::between(Some(45.0), Some(55.0)), "exact products stay exact");
-        assert_eq!(span(100.0, 10), Bounds::between(Some(90.0), Some(110.0)));
-        assert_eq!(span(90.0, 30), Bounds::between(Some(63.0), Some(117.0)));
-        assert_eq!(span(52.0, 0), Bounds::between(Some(52.0), Some(52.0)), "no tolerance: the exact roll");
-        assert_eq!(span(0.0, 10), Bounds::between(None, None), "a roll of 0: nothing to bound yet, but still a roll");
-        assert_eq!(span(-12.0, 10), Bounds::between(Some(-14.0), Some(-10.0)), "a reduced roll, below zero");
-        assert_eq!(span(-10.0, 150), Bounds::between(Some(-25.0), Some(0.0)), "stops at zero from below too");
-        assert_eq!(span(10.0, 150), Bounds::between(Some(0.0), Some(25.0)), "a tolerance over 100% stops at zero");
-    }
 
     #[test]
     fn both_games_search_instant_buyouts_unless_settings_say_otherwise() {

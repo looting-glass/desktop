@@ -242,7 +242,11 @@ AppWindow {
                         id: gamePage
                         leagues: Json.parse(Backend.leagues, {}, "leagues")
                     }
-                    TradePage { id: tradePage }
+                    TradePage {
+                        id: tradePage
+                        appTheme: theme
+                        widenedTolerance: Backend.widenedTolerance(tradePage.statTolerance)
+                    }
                     AppearancePage {
                         id: appearancePage
                         appTheme: theme

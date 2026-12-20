@@ -126,6 +126,11 @@ pub mod qobject {
         #[qinvokable]
         fn toggle_base(self: Pin<&mut Backend>);
         #[qinvokable]
+        fn toggle_widened(self: Pin<&mut Backend>);
+        /// How far Widen spreads at the stat tolerance `tolerance`, for Settings → Trade.
+        #[qinvokable]
+        fn widened_tolerance(self: &Backend, tolerance: i32) -> i32;
+        #[qinvokable]
         fn step_corrupted_search(self: Pin<&mut Backend>);
         /// A rarity by its name ("non-unique").
         #[qinvokable]
@@ -611,6 +616,16 @@ impl qobject::Backend {
 
     fn toggle_base(self: Pin<&mut Self>) {
         overlay::edit(self, EditedSpec::toggle_base);
+    }
+
+    fn toggle_widened(self: Pin<&mut Self>) {
+        overlay::edit(self, EditedSpec::toggle_widened);
+    }
+
+    fn widened_tolerance(&self, tolerance: i32) -> i32 {
+        // The Settings box stays within 0–50, so neither conversion loses anything.
+        let widened = crate::trade::widened_tolerance(u32::try_from(tolerance).unwrap_or(0));
+        i32::try_from(widened).unwrap_or(i32::MAX)
     }
 
     fn step_corrupted_search(self: Pin<&mut Self>) {

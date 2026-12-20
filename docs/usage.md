@@ -46,6 +46,14 @@ The price check searches once with these defaults. Changing filters doesn't sear
 itself: set everything you want, then press **Search**, which lights up while the listings are
 for older filters. That keeps a round of edits to one request.
 
+When a search finds too few listings, click **Widen** beside Search: every mod and total is spread
+at twice your tolerance (40% either side of your roll by default), and armour, damage and the other
+measured properties search that far below your item's value. Counts and levels (item level, gem
+level, quality, sockets, links, a map's tier) stay as they are, and so does any min or max you
+typed. With *Use the bottom of the mod's tier* on, a mod's min goes to whichever is lower, the
+bottom of its tier or the wider range. Like any edit it waits for Search; click Widen again to go
+back.
+
 - **Totals.** Resistances, life, mana, energy shield and attributes are also searched as the
   trade site's pseudo totals (for example total elemental resistance), so items with the same
   value split differently still match. The single mods stay listed for an exact search. Filters
