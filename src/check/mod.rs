@@ -291,8 +291,8 @@ async fn run_search(item: Ticket, spec: trade::Spec) {
             // After the listings are on screen: the exchange rates can take a moment once an hour.
             if spec.suggest_price {
                 let suggestion = suggest_price(&asking, &spec, &cfg, now).await;
-                let (text, note) = (suggestion.text(), suggestion.price_note().unwrap_or_default());
-                update_if(ticket, |view| (view.suggestion, view.price_note) = (text, note));
+                let text = suggestion.text();
+                update_if(ticket, |view| view.suggestion = text);
             }
         }
         Err(e) => {

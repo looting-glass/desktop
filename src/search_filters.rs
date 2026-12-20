@@ -15,6 +15,8 @@ pub mod qobject {
         type QModelIndex = cxx_qt_lib::QModelIndex;
         include!("cxx-qt-lib/qvariant.h");
         type QVariant = cxx_qt_lib::QVariant;
+        include!("cxx-qt-lib/qstringlist.h");
+        type QStringList = cxx_qt_lib::QStringList;
     }
 
     #[auto_cxx_name]
@@ -27,6 +29,8 @@ pub mod qobject {
         #[qproperty(i32, count)]
         /// How many of them are on.
         #[qproperty(i32, enabled_count)]
+        /// The tags the rows show, each once, which the tag column is as wide as.
+        #[qproperty(QStringList, tags)]
         type SearchFilters = super::SearchFiltersRust;
 
         #[cxx_override]
@@ -62,17 +66,20 @@ pub mod qobject {
     impl cxx_qt::Initialize for SearchFilters {}
 }
 
+use crate::bridge::q;
 use crate::filter_role::FilterRole;
-use crate::filter_row::{FilterRow, enabled_count};
+use crate::filter_row::{FilterRow, enabled_count, shown_tags};
 use crate::list_model::{ModelThread, list_model, qt_count};
 use cxx_qt::Threading;
 use std::pin::Pin;
 
-/// The model's state: the filters' rows, their number for QML's `count` and how many are on.
+/// The model's state: the filters' rows, their number for QML's `count`, how many are on and
+/// the tags they show.
 #[derive(Default)]
 pub struct SearchFiltersRust {
     count: i32,
     enabled_count: i32,
+    tags: cxx_qt_lib::QStringList,
     rows: Vec<FilterRow>,
 }
 
@@ -91,11 +98,13 @@ pub fn update(rows: Vec<FilterRow>) {
 }
 
 impl qobject::SearchFilters {
-    /// Show `rows` with `apply`, and how many of them are on.
+    /// Show `rows` with `apply`, how many of them are on and the tags they show.
     fn show(mut self: Pin<&mut Self>, rows: Vec<FilterRow>, apply: fn(Pin<&mut Self>, Vec<FilterRow>)) {
         let enabled = qt_count(enabled_count(&rows));
+        let tags = shown_tags(&rows).into_iter().map(q).collect();
         apply(self.as_mut(), rows);
-        self.set_enabled_count(enabled);
+        self.as_mut().set_enabled_count(enabled);
+        self.set_tags(tags);
     }
 }
 

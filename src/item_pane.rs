@@ -154,6 +154,7 @@ mod tests {
     use super::*;
     use crate::config::Game;
     use crate::mock::fetched_items;
+    use crate::trade::Comparison;
     use serde_json::json;
 
     /// The recorded item named `name` from a search in `game`.
@@ -305,6 +306,7 @@ mod tests {
             tier: None,
             range: None,
             roll: Some("52".into()),
+            comparison: Comparison::Range,
         }
     }
 

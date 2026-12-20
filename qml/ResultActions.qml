@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Under the filters: what the check is doing, Search, the price to list at, and the buttons that
-// copy the price note or open the item's pages. They stay on screen from one check to the next:
-// hiding and showing their buttons would repaint them with a new palette (see ResultButton).
+// Under the filters: what the check is doing and Search, then the price to list at beside the
+// buttons that open the item's pages. They stay on screen from one check to the next: hiding and
+// showing their buttons would repaint them with a new palette (see ResultButton).
 ColumnLayout {
     id: actions
     // The window's AppTheme, for the icon set and the faded colours.
@@ -15,9 +15,8 @@ ColumnLayout {
     property bool busy
     // The filters were edited since the listings on screen were found.
     property bool filtersChanged
-    // What to list the item at (`suggest.rs`), and the note that lists it there.
+    // What to list the item at (`suggest.rs`), or why there's no price.
     property string suggestion
-    property string priceNote
     // The item's info page (poedb or the wiki) and its trade search.
     property string infoLabel
     property string infoUrl
@@ -52,18 +51,20 @@ ColumnLayout {
             onClicked: actions.searchClicked()
         }
     }
-    // Kept in the layout while empty, so the buttons below don't move when it arrives.
-    Label {
-        text: actions.suggestion
-        font.bold: actions.priceNote !== ""
-        color: actions.priceNote !== "" ? actions.palette.windowText : actions.appTheme.secondaryText
-        wrapMode: Text.Wrap
-        Layout.fillWidth: true
-    }
+    // The suggestion takes the room the links leave, so it costs the listings no line of its own,
+    // and is cut short where it doesn't fit, whole in its tooltip.
     RowLayout {
         Layout.fillWidth: true
-        CopyButton { appTheme: actions.appTheme; label: "Copy price note"; copied: actions.priceNote }
-        Item { Layout.fillWidth: true }
+        Label {
+            objectName: "suggestion"
+            text: actions.suggestion
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+            ToolTip.visible: truncated && suggestionHover.hovered
+            ToolTip.delay: 500
+            ToolTip.text: text
+            HoverHandler { id: suggestionHover }
+        }
         LinkButton { appTheme: actions.appTheme; label: actions.infoLabel; url: actions.infoUrl }
         LinkButton { objectName: "tradeButton"; appTheme: actions.appTheme; label: "Trade"; url: actions.tradeUrl }
     }

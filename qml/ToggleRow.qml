@@ -10,6 +10,8 @@ Item {
     required property color bar
     // What screen readers announce, as they would a checkbox's text.
     property string label
+    // The pointer is over the row or one of its controls, for a tooltip.
+    readonly property alias hovered: hover.hovered
     signal toggled()
 
     // Whether one of the row's controls has the keyboard focus. Not the row itself: it takes the

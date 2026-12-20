@@ -41,8 +41,9 @@ options (listing status, corrupted state, rarity).
 _Avoid_: query (that is the trade API's request body), search params
 
 **Filter**:
-One criterion of a spec, which the player turns on or off and bounds with a min and a max: a
-property, a pseudo stat or a mod.
+One criterion of a spec, which the player turns on or off: a property, a pseudo stat or a mod.
+Its comparison says what the player can bound: a min and a max for a mod's roll, a min only for
+a property such as armour, and neither for a yes/no filter such as an influence.
 _Avoid_: stat row, condition
 
 **Mod filter**:
@@ -101,9 +102,6 @@ has none, since its listings can be bought with their sellers away.
 **Suggested price**:
 The price to list the item at, the middle of the cheapest listings that aren't stale.
 _Avoid_: estimate, valuation
-
-**Price note**:
-The suggested price as a stash tab note: `~price 4 exalted`.
 
 **Bulk exchange**:
 The trade site's exchange for stackable items, and the cheapest offers it shows for one.
