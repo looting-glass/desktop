@@ -27,6 +27,8 @@ ColumnLayout {
     // Save gives a new one its id), line and keys, and add(), remove(index) and
     // setLine(index, line): `ChatCommands` (src/chat_commands_model.rs).
     required property var commands
+    // The windows a click on the tray icon can open, [{ value, text }]: `tray_click::choices`.
+    required property var trayClicks
     // `platform::DesktopInfo`: { missing: [...], summary }, or null.
     property var desktop: null
     // Why the last change to the shortcuts failed, or empty.
@@ -65,12 +67,7 @@ ColumnLayout {
         ComboBox {
             id: trayClick
             objectName: "trayClick"
-            // `TrayClick`'s names, which are the shortcuts' that open the same windows.
-            model: [
-                { value: "currency", text: "Currency" },
-                { value: "manual-check", text: "Manual check" },
-                { value: "settings", text: "Settings" },
-            ]
+            model: page.trayClicks
             textRole: "text"
             valueRole: "value"
         }

@@ -156,6 +156,11 @@ QtObject {
         id: id, label: label,
         swatches: id === "system" || id === "custom" ? null : { light: previewLook.swatches, dark: previewLook.swatches },
     }))
+    // As `tray_click::choices`.
+    function trayClicks() {
+        return JSON.stringify([{ value: "currency", text: "Currency" }, { value: "manual-check", text: "Manual check" },
+                               { value: "settings", text: "Settings" }])
+    }
     function themePreview(appearanceJson) {
         return JSON.stringify({ looks: { light: previewLook, dark: previewLook }, error: null,
                                 needsRestart: false, choices: themeChoices })
