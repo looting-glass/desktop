@@ -15,7 +15,7 @@ ColumnLayout {
     required property var spec
     // Off while there's no spec, so no binding reads into a null one.
     required property bool hasSpec
-    // The spec's filters, a list model with the roles label, tag, tooltip, enabled, comparison,
+    // The spec's filters, a list model with the roles label, tag, tooltip, enabled, hasMin, hasMax,
     // min and max (the fields' text), tier (0 for none), section, firstInSection and sectionDetail
     // (the section's "2 of 6" on the row that opens it), and `tags`, the tags its rows show:
     // `SearchFilters` (src/search_filters.rs) in the overlay.
