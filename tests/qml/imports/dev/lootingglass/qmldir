@@ -9,3 +9,4 @@ singleton PaneMods 1.0 PaneMods.qml
 singleton PinnedTrades 1.0 PinnedTrades.qml
 singleton SearchFilters 1.0 SearchFilters.qml
 singleton ShortcutRows 1.0 ShortcutRows.qml
+singleton TrayClicks 1.0 TrayClicks.qml

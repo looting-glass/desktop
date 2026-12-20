@@ -25,6 +25,9 @@ Item {
         function init() {
             failOnWarning(Warnings.unexpected)
             Backend.savedConfigs = []
+            TrayClicks.clear()
+            for (const [name, title] of [["currency", "Currency"], ["manual-check", "Manual check"], ["settings", "Settings"]])
+                TrayClicks.append({ name, title })
             settings.show()
             waitForRendering(settings.contentItem)
         }

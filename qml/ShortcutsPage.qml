@@ -27,7 +27,8 @@ ColumnLayout {
     // Save gives a new one its id), line and keys, and add(), remove(index) and
     // setLine(index, line): `ChatCommands` (src/chat_commands_model.rs).
     required property var commands
-    // The windows a click on the tray icon can open, [{ id, label }]: `tray_click::choices`.
+    // The windows a click on the tray icon can open, a list model with the roles name (as the config
+    // writes it) and title: `TrayClicks` (src/tray_clicks_model.rs).
     required property var trayClicks
     // `platform::DesktopInfo`: { missing: [...], summary }, or null.
     property var desktop: null
@@ -68,8 +69,8 @@ ColumnLayout {
             id: trayClick
             objectName: "trayClick"
             model: page.trayClicks
-            textRole: "label"
-            valueRole: "id"
+            textRole: "title"
+            valueRole: "name"
         }
     }
     PartHeading { text: "Keyboard shortcuts"; Layout.topMargin: 16 }
