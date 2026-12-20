@@ -28,13 +28,7 @@ Item {
         edits: edits
         shortcuts: ShortcutRows
         commands: ChatCommands
-        // `tray_click::choices`, with a window Rust might add, so the box shows Rust's list.
-        trayClicks: [
-            { id: "currency", label: "Currency" },
-            { id: "manual-check", label: "Manual check" },
-            { id: "settings", label: "Settings" },
-            { id: "map-check", label: "Map check" },
-        ]
+        trayClicks: TrayClicks
     }
 
     TestCase {
@@ -50,6 +44,11 @@ Item {
             ShortcutRows.error = ""
             ChatCommands.clear()
             ChatCommands.append({ id: "chat-1", line: "/afk", keys: "F7" })
+            // TrayClick's windows, and one Rust might add, so the box shows the model's list.
+            TrayClicks.clear()
+            for (const [name, title] of [["currency", "Currency"], ["manual-check", "Manual check"],
+                                         ["settings", "Settings"], ["map-check", "Map check"]])
+                TrayClicks.append({ name, title })
             edits.mode = "record"
             edits.discardRecorded()
             page.folded = {}
