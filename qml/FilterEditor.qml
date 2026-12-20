@@ -47,9 +47,10 @@ ColumnLayout {
 
     // The rows' tag column, as wide as the widest tag they show (in bold, as a top tier is), or
     // none when they show none.
+    readonly property real tagPointSize: TextScale.points(8)
     FontMetrics {
         id: tagMetrics
-        font.pointSize: TextScale.points(8)
+        font.pointSize: editor.tagPointSize
         font.bold: true
     }
     readonly property real tagWidth: Math.ceil(Math.max(0, ...Array.from(filters.tags, tag => tagMetrics.advanceWidth(tag))))
@@ -160,7 +161,7 @@ ColumnLayout {
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
                 tagWidth: editor.tagWidth
-                tagPointSize: tagMetrics.font.pointSize
+                tagPointSize: editor.tagPointSize
                 onToggled: editor.filterToggled(group.index)
                 onBoundEdited: (bound, value) => {
                     if (value === null) editor.boundCleared(group.index, bound)

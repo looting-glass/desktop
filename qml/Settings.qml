@@ -245,7 +245,7 @@ AppWindow {
                     TradePage {
                         id: tradePage
                         appTheme: theme
-                        widenedTolerance: Backend.widenedTolerance(statTolerance)
+                        widenedTolerance: Backend.widenedTolerance(tradePage.statTolerance)
                     }
                     AppearancePage {
                         id: appearancePage
