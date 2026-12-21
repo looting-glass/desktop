@@ -1,4 +1,5 @@
-//! Focus the game through Hyprland's focus dispatcher, then read back the window it focused.
+//! Focus the game through Hyprland's focus dispatcher, then read back the window it focused. A
+//! game that has the focus already is left alone, since the dispatcher warps the cursor.
 
 use crate::platform::GameWindow;
 use crate::platform::linux::hyprland::{GameAction, dispatch};
@@ -98,6 +99,12 @@ mod tests {
             Ok(())
         }));
         assert_eq!(focused, Some(game()));
+    }
+
+    #[test]
+    fn focus_that_leaves_another_window_in_front_finds_no_game() {
+        let focused = run(focus_game_with(|| async { None }, || async { Ok(()) }));
+        assert_eq!(focused, None);
     }
 
     #[test]

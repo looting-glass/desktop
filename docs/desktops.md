@@ -62,7 +62,7 @@ XWayland:
 | Make the game copy the hovered item | KDE: XDG **RemoteDesktop** portal, keyboard only (you approve it once). Hyprland: its `send_shortcut` dispatcher, through `hyprctl`. Sway, Umbriel: a Wayland **virtual keyboard** |
 | Read the clipboard without focus | Wayland **data-control** protocol |
 | Overlay above a fullscreen game | **wlr-layer-shell**, through KDE's LayerShellQt |
-| Give focus back to the game, and see which game it is | KDE: a one-shot KWin script, which reports the window back over D-Bus. Hyprland: its focus dispatcher and `hyprctl activewindow`, through `hyprctl`. Sway: `swaymsg focus` after finding the window in `swaymsg -t get_tree`. Umbriel: `umbriel msg window-focus` after `umbriel windows` |
+| Give focus back to the game, and see which game it is | KDE: a one-shot KWin script, which reports the window back over D-Bus. Hyprland: `hyprctl activewindow`, and its focus dispatcher only when the game isn't in front already, since the dispatcher moves the mouse cursor to the window's centre. Sway: `swaymsg focus` after finding the window in `swaymsg -t get_tree`. Umbriel: `umbriel msg window-focus` after `umbriel windows` |
 | Tray icon | StatusNotifierItem |
 
 On Hyprland, Sway and Umbriel no permission dialog appears: copying and refocusing go through the
