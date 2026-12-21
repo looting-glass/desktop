@@ -8,8 +8,10 @@ use crate::platform::{Desktop, Platform};
 use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
+use tokio::runtime::Runtime;
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinError, JoinHandle};
+use tokio::time::error::Elapsed;
 
 /// How long quitting waits for the desktop to lift the pause.
 const LIFT_WAIT: Duration = Duration::from_secs(2);
@@ -39,11 +41,20 @@ pub fn lift() {
     };
     // Closing the channel makes the owner lift the pause and end.
     drop(wanted);
-    match crate::rt().block_on(tokio::time::timeout(LIFT_WAIT, task)) {
+    match wait_for_owner(crate::rt(), task) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => log::error!("the shortcut pause's task failed: {e}"),
         Err(_) => log::warn!("the desktop didn't answer in {LIFT_WAIT:?}; its global shortcuts may still be paused"),
     }
+}
+
+/// Wait on `runtime`, at most `LIFT_WAIT`, for the owner's `task` to end. Called from a thread
+/// outside the runtime, as quitting is.
+fn wait_for_owner(runtime: &Runtime, task: JoinHandle<()>) -> Result<Result<(), JoinError>, Elapsed> {
+    // Made inside the future: a timeout starts its timer when it's made, and that timer belongs to
+    // the runtime, which this thread is only in while `block_on` runs. Made as `block_on`'s
+    // argument, it panics with "there is no reactor running".
+    runtime.block_on(async { tokio::time::timeout(LIFT_WAIT, task).await })
 }
 
 /// The change to send the desktop, if any: from the pause we last asked for (`sent`) to the one the
@@ -151,5 +162,21 @@ mod tests {
     #[test]
     fn quitting_without_a_pause_sends_nothing() {
         assert!(calls(async |_| {}).is_empty());
+    }
+
+    /// The test thread is outside `runtime`, as the Qt thread is when the app quits, and the
+    /// runtime is multi-threaded like the app's (`main::rt`).
+    #[test]
+    fn quitting_waits_for_the_owner_from_outside_the_runtime() {
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_time().build().unwrap();
+        let owner = runtime.spawn(after(10));
+        assert!(matches!(wait_for_owner(&runtime, owner), Ok(Ok(()))));
+    }
+
+    #[test]
+    fn quitting_gives_up_on_a_desktop_that_doesnt_answer() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().start_paused(true).build().unwrap();
+        let owner = runtime.spawn(std::future::pending());
+        assert!(matches!(wait_for_owner(&runtime, owner), Err(Elapsed { .. })));
     }
 }
