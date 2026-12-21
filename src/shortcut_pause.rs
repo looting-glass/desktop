@@ -164,7 +164,8 @@ mod tests {
         assert!(calls(async |_| {}).is_empty());
     }
 
-    /// The test thread is outside `runtime`, as the Qt thread is when the app quits.
+    /// The test thread is outside `runtime`, as the Qt thread is when the app quits, and the
+    /// runtime is multi-threaded like the app's (`main::rt`).
     #[test]
     fn quitting_waits_for_the_owner_from_outside_the_runtime() {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_time().build().unwrap();
@@ -173,9 +174,9 @@ mod tests {
     }
 
     #[test]
-    fn quitting_waits_no_longer_than_lift_wait_for_a_desktop_that_doesnt_answer() {
+    fn quitting_gives_up_on_a_desktop_that_doesnt_answer() {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_time().start_paused(true).build().unwrap();
         let owner = runtime.spawn(std::future::pending());
-        assert!(wait_for_owner(&runtime, owner).is_err());
+        assert!(matches!(wait_for_owner(&runtime, owner), Err(Elapsed { .. })));
     }
 }
