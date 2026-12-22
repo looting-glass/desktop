@@ -6,6 +6,7 @@ use super::bounds::Bounds;
 use super::game_data::GameData;
 use super::spread::Spread;
 use super::stat_match::{StatMatch, mod_stats};
+use super::stat_scope::stat_for;
 use super::{Filter, FilterId, ItemFilter, RaritySearch, Spec, StateSearch};
 use crate::config::{Config, Game, TradeConfig};
 use crate::item::{CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
@@ -251,16 +252,16 @@ fn stat_filters<'a>(item: &'a Item, game: Game, data: &GameData, trade: &TradeCo
 
 /// The filter for the item's mod `m`, the stats `found` for it, around its roll.
 fn stat_filter(item: &Item, m: &Mod, found: &StatMatch, trade: &TradeConfig) -> Filter {
-    let id = &found.ids.iter().find(|(_, local)| *local == item.has_local_props).unwrap_or(&found.ids[0]).0;
+    let id = stat_for(found.ids, item);
     let sign = found.sign();
-    let values: Vec<f64> = m.values.iter().map(|v| v * sign).collect();
+    let values: Vec<f64> = found.rolls.iter().map(|v| v * sign).collect();
     let ranges: Vec<(f64, f64)> = m.ranges.iter().map(|&(low, high)| roll_range(low * sign, high * sign)).collect();
     let average = |values: &mut dyn Iterator<Item = f64>, n: usize| values.sum::<f64>() / n as f64;
     // With "minimum from tier", a ranged roll's minimum is the bottom of its tier's range.
     let tier_min = (trade.min_from_tier && !found.by_text && ranges.len() == values.len() && !ranges.is_empty())
         .then(|| average(&mut ranges.iter().map(|r| r.0), ranges.len()).floor());
     let important = IMPORTANT.iter().any(|k| m.template.contains(k));
-    let (id, label, kind) = (FilterId::from(id.as_str()), m.text.clone(), m.kind.name());
+    let (id, label, kind) = (FilterId::from(id), m.text.clone(), m.kind.name());
     // A mod with no number, or searched by its text, has no roll to spread.
     let mut stat = if values.is_empty() || found.by_text {
         filter(id, label, kind, important, Bounds::ANY)
@@ -272,7 +273,7 @@ fn stat_filter(item: &Item, m: &Mod, found: &StatMatch, trade: &TradeConfig) -> 
     // The range and roll as the item writes them, next to its text; min and max are the stat's.
     stat.range = (!m.ranges.is_empty()).then(|| ranges_text(&m.ranges));
     if !found.by_text {
-        stat.roll = Some(values_text(&m.values));
+        stat.roll = Some(values_text(&found.rolls));
     }
     stat
 }

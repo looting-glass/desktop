@@ -1,17 +1,28 @@
 //! Which trade stat an item's mod is. The trade site lists most stats as the game writes them, but
 //! PoE 2's list words some differently: "# to maximum Mana" for "+13 to maximum Mana", only
 //! "#% increased Pack Size" for "19% reduced Pack Size", "an additional wave" for "5 additional
-//! waves", and a tablet's two implicit lines as one stat.
+//! waves", and a tablet's two implicit lines as one stat. Both games' lists keep the numbers of a
+//! stat that never roll: "#% chance to gain Onslaught for 4 seconds on Kill".
 
 use super::game_data::GameData;
+use super::stat_scope::StatScope;
 use crate::config::Game;
-use crate::item::Mod;
+use crate::item::{Mod, NUMBER};
+use regex::Regex;
 use std::borrow::Cow;
+use std::sync::LazyLock;
+
+/// A number in a trade stat's text, or the `#` of one that rolls.
+static STAT_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("#|{NUMBER}")).unwrap());
 
 /// The trade stats a mod is, and how its numbers read against them.
 pub(super) struct StatMatch<'d> {
-    /// The stat ids, with whether each is the local one.
-    pub ids: &'d [(String, bool)],
+    /// The stat ids, with which items each is for.
+    pub ids: &'d [(String, StatScope)],
+    /// The mod's numbers that the stat rolls, as the item writes them: the 7 of "Projectiles deal
+    /// 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with
+    /// distance travelled to reach 7% after 7 metres".
+    pub rolls: Vec<f64>,
     /// Matched by the mod's full text, numbers included, as option stats are listed ("Added Small
     /// Passive Skills grant: 12% increased Fire Damage"): there's no roll left to compare.
     pub by_text: bool,
@@ -65,7 +76,7 @@ struct Wording {
 
 /// A way to find a group's stats by text in the trade data: [`GameData::stats`] or
 /// [`GameData::stats_for_any_count`].
-type StatLookup<'d> = fn(&'d GameData, &str, &str) -> Option<&'d [(String, bool)]>;
+type StatLookup<'d> = fn(&'d GameData, &str, &str) -> Option<&'d [(String, StatScope)]>;
 
 impl Wording {
     fn of(game: Game) -> Self {
@@ -82,13 +93,22 @@ impl Wording {
         let group = m.kind.name();
         let spellings = self.spellings(&m.template);
         let find_in = |lookup: StatLookup<'d>| {
-            spellings
-                .iter()
-                .find_map(|(text, negated)| Some(StatMatch { ids: lookup(data, group, text)?, by_text: false, negated: *negated }))
+            spellings.iter().find_map(|(text, negated)| {
+                Some(StatMatch { ids: lookup(data, group, text)?, rolls: m.values.clone(), by_text: false, negated: *negated })
+            })
+        };
+        let with_numbers_of_its_own = || {
+            spellings.iter().find_map(|(text, negated)| {
+                data.texts_with_numbers(group, text).iter().find_map(|listed| {
+                    let rolls = rolls(listed, &m.values)?;
+                    Some(StatMatch { ids: data.stats(group, listed)?, rolls, by_text: false, negated: *negated })
+                })
+            })
         };
         find_in(GameData::stats)
             .or_else(|| self.written_for_one.then(|| find_in(GameData::stats_for_any_count)).flatten())
-            .or_else(|| Some(StatMatch { ids: data.stats(group, &m.text)?, by_text: true, negated: false }))
+            .or_else(with_numbers_of_its_own)
+            .or_else(|| Some(StatMatch { ids: data.stats(group, &m.text)?, rolls: Vec::new(), by_text: true, negated: false }))
     }
 
     /// The texts the trade site may list `template` under, most exact first, each with whether the
@@ -102,5 +122,46 @@ impl Wording {
         // Each text once, where a rewording changed nothing.
         spellings.dedup_by(|later, earlier| later.0 == earlier.0);
         spellings
+    }
+}
+
+/// The numbers of a mod, `values`, that roll in the stat `listed`, if its other numbers are the
+/// stat's own: "15% chance to gain Onslaught for 4 seconds on Kill" rolls 15 in "#% chance to gain
+/// Onslaught for 4 seconds on Kill", and isn't the stat for 3 seconds.
+fn rolls(listed: &str, values: &[f64]) -> Option<Vec<f64>> {
+    let numbers: Vec<&str> = STAT_NUMBER.find_iter(listed).map(|n| n.as_str()).collect();
+    if numbers.len() != values.len() {
+        return None;
+    }
+    let mut rolls = Vec::new();
+    for (number, &value) in numbers.iter().zip(values) {
+        if *number == "#" {
+            rolls.push(value);
+        } else if number.parse::<f64>().ok()? != value {
+            return None;
+        }
+    }
+    Some(rolls)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_numbers_a_stat_has_as_hashes_roll() {
+        let onslaught = "#% chance to gain Onslaught for 4 seconds on Kill";
+        assert_eq!(rolls(onslaught, &[15.0, 4.0]), Some(vec![15.0]));
+        let far_shot = "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres";
+        assert_eq!(rolls(far_shot, &[0.0, 3.5, 7.0, 7.0]), Some(vec![7.0]));
+        assert_eq!(rolls("Adds # to # Lightning Damage to Attacks per 20 Intelligence", &[1.0, 5.0, 20.0]), Some(vec![1.0, 5.0]));
+    }
+
+    #[test]
+    fn a_mod_with_other_numbers_than_the_stats_own_isnt_that_stat() {
+        let onslaught = "#% chance to gain Onslaught for 4 seconds on Kill";
+        assert_eq!(rolls(onslaught, &[15.0, 3.0]), None);
+        assert_eq!(rolls(onslaught, &[15.0]), None, "too few numbers");
+        assert_eq!(rolls(onslaught, &[15.0, 4.0, 1.0]), None, "too many numbers");
     }
 }

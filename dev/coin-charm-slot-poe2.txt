@@ -1,0 +1,12 @@
+Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Intricate Sigils
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "" (Tier: 2) }
+15(15-20)% increased Blind Effect
+{ Suffix Modifier "- Intricate Sigils" (Tier: 1) — Charm }
++1 Charm Slot
+--------
+Corrupted
