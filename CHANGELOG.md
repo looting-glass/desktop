@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased
+## [0.13.2](https://github.com/looting-glass/desktop/compare/v0.13.1...v0.13.2) (2026-12-22)
 
 ### Upgrading
 
 * Searches now leave unidentified listings out, unless the item you check is unidentified. Click *Identified* in the overlay until it says *any* to include them.
+
+### Features
+
+* **overlay:** search for identified or unidentified items, beside Corrupted ([#282](https://github.com/looting-glass/desktop/pull/282))
+
+### Bug Fixes
+
+* **kde:** lift the shortcut pause on quit instead of panicking ([#279](https://github.com/looting-glass/desktop/pull/279))
+* **hyprland:** keep the cursor in place when the game already has the focus ([#280](https://github.com/looting-glass/desktop/pull/280))
 
 ## [0.13.1](https://github.com/looting-glass/desktop/compare/v0.13.0...v0.13.1) (2026-12-20)
 
