@@ -321,6 +321,7 @@ ApplicationWindow {
                     onBoundCleared: (index, bound) => Backend.clearBound(index, bound)
                     onBaseToggled: Backend.toggleBase()
                     onCorruptedSearchClicked: Backend.stepCorruptedSearch()
+                    onIdentifiedSearchClicked: Backend.stepIdentifiedSearch()
                     onRarityChosen: rarity => Backend.chooseRarity(rarity)
                     onSellersClicked: Backend.toggleSellers()
                 }

@@ -15,7 +15,7 @@ Item {
 
     readonly property var sampleSpec: ({
         class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
-        search_corrupted: "any", search_rarity: "rare", status: "securable",
+        search_corrupted: "any", search_rarity: "rare", search_identified: "yes", status: "securable",
     })
     // The rows SearchFilters gives for the sample's filters.
     readonly property var sampleRows: [
@@ -61,6 +61,7 @@ Item {
     SignalSpy { id: boundCleared; target: editor; signalName: "boundCleared" }
     SignalSpy { id: baseToggled; target: editor; signalName: "baseToggled" }
     SignalSpy { id: corrupted; target: editor; signalName: "corruptedSearchClicked" }
+    SignalSpy { id: identified; target: editor; signalName: "identifiedSearchClicked" }
     SignalSpy { id: sellers; target: editor; signalName: "sellersClicked" }
     SignalSpy { id: rarityChosen; target: editor; signalName: "rarityChosen" }
 
@@ -96,7 +97,7 @@ Item {
             editor.expanded = true
             editor.collapsed = {}
             applyBounds.enabled = false
-            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, sellers, rarityChosen]) spy.clear()
+            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, identified, sellers, rarityChosen]) spy.clear()
             waitForRendering(editor)
         }
 
@@ -276,7 +277,7 @@ Item {
         function test_options_too_long_for_the_editor_are_cut_short() {
             root.editorWidth = 150
             show(withSpec(spec => spec.status = "available"), sampleRows)
-            for (const name of ["baseOption", "corruptedOption", "rarityOption", "sellersOption"]) {
+            for (const name of ["baseOption", "corruptedOption", "identifiedOption", "rarityOption", "sellersOption"]) {
                 const option = findChild(editor, name)
                 tryVerify(() => option.mapToItem(editor, option.width, 0).x <= editor.width, 1000, name)
             }
@@ -289,6 +290,30 @@ Item {
             compare(corrupted.count, 1)
             editSpec(spec => spec.search_corrupted = "no")
             compare(option.text, "Corrupted: no")
+        }
+
+        function test_identified_sits_right_after_corrupted() {
+            const options = findChild(editor, "corruptedOption").parent.children.filter(option => option.visible)
+            compare(options.map(option => option.objectName).slice(0, 2), ["corruptedOption", "identifiedOption"])
+        }
+
+        function test_identified_shows_the_state_searched_and_asks_for_the_next() {
+            const option = findChild(editor, "identifiedOption")
+            compare(option.text, "Identified: yes")
+            verify(option.on, "identified items only narrows the search")
+            mouseClick(option)
+            compare(identified.count, 1)
+            compare(corrupted.count, 0)
+            editSpec(spec => spec.search_identified = "any")
+            compare(option.text, "Identified: any")
+            verify(!option.on, "any narrows nothing")
+        }
+
+        function test_items_never_unidentified_have_no_identified_option() {
+            show(withSpec(spec => delete spec.search_identified), sampleRows)
+            verify(!findChild(editor, "identifiedOption").visible, "absent")
+            show(withSpec(spec => spec.search_identified = null), sampleRows)
+            verify(!findChild(editor, "identifiedOption").visible, "null")
         }
 
         function test_rarity_lists_the_rarities_and_asks_for_the_one_picked() {

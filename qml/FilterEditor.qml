@@ -28,8 +28,10 @@ ColumnLayout {
     signal boundSet(int index, string bound, real value)
     signal boundCleared(int index, string bound)
     signal baseToggled()
-    // Each moves on to the next option: corrupted any, no or yes; sellers any and back.
+    // Each moves on to the next option: corrupted any, no or yes; identified yes, any or no;
+    // sellers any and back.
     signal corruptedSearchClicked()
+    signal identifiedSearchClicked()
     signal sellersClicked()
     // A rarity picked from the list, by its name (`RaritySearch` in Rust).
     signal rarityChosen(string rarity)
@@ -84,18 +86,28 @@ ColumnLayout {
             id: optionFlow
             Layout.fillWidth: true
             spacing: 6
-            SearchOption {
+            StateOption {
                 objectName: "corruptedOption"
                 width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                mark: SearchOption.Mark.Cycle
-                // Any, no or yes: each click moves on to the next.
-                readonly property string searched: editor.hasSpec ? editor.spec.search_corrupted : "any"
-                on: searched !== "any"
-                text: "Corrupted: " + searched
+                title: "Corrupted"
+                searched: editor.hasSpec ? editor.spec.search_corrupted : "any"
                 onToggled: editor.corruptedSearchClicked()
+            }
+            StateOption {
+                objectName: "identifiedOption"
+                width: Math.min(implicitWidth, optionFlow.width)
+                accent: editor.palette.highlight
+                bar: editor.appTheme.selectionBar
+                faintText: editor.appTheme.faintText
+                // Currency, gems and divination cards are never unidentified: their spec leaves the
+                // value out, which `!= null` catches as it would a null.
+                visible: editor.hasSpec && editor.spec.search_identified != null
+                title: "Identified"
+                searched: visible ? editor.spec.search_identified : "any"
+                onToggled: editor.identifiedSearchClicked()
             }
             SearchChoice {
                 objectName: "rarityOption"

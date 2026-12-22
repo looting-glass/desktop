@@ -60,10 +60,14 @@ back.
   are grouped into foldable Properties, Totals and Mods sections.
 - **Base type, corruption and rarity.** Rares search their whole item class (any boots, say);
   click *Any Boots* to search only their exact base (hover it to see which). Click *Corrupted*
-  to go from any, to not corrupted, to corrupted only. Uniques and gems start at their own state. Items search their
-  own rarity: click *Rarity* to pick another, any non-unique, or any rarity. Click *Sellers* to
-  switch between the listings your settings search (instant buyout by default) and any seller's,
-  for when too few listings show.
+  to go from any, to not corrupted, to corrupted only. Uniques and gems start at their own state.
+  Unidentified listings are left out, since their rolls are still a gamble, and an unidentified
+  item searches unidentified ones only. Click *Identified* to go round identified only, either,
+  and unidentified only. Currency, gems and divination cards are never unidentified and don't
+  show it.
+  Items search their own rarity: click *Rarity* to pick another, any non-unique, or any rarity.
+  Click *Sellers* to switch between the listings your settings search (instant buyout by default)
+  and any seller's, for when too few listings show.
 - **Mod tiers and kinds.** Copy the item with advanced item text (**Ctrl+Alt+C** in the game)
   and the end of each mod's line shows its tier, such as "T2", with top tiers highlighted; hover
   the row for the possible roll range ("50–59"). A mod with no tier that isn't an ordinary

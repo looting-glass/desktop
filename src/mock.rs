@@ -237,12 +237,14 @@ pub fn fetched_items(game: Game) -> &'static [Value] {
     }
 }
 
-/// The item of the `i`th listing. None of the recorded items is corrupted, so the fifth stands in
-/// for one.
+/// The item of the `i`th listing. None of the recorded items is corrupted or unidentified, so the
+/// fifth stands in for a corrupted one and the sixth for an unidentified one.
 fn listed_item(items: &[Value], i: usize) -> Value {
     let mut item = items[i % items.len()].clone();
-    if i == 4 {
-        item["corrupted"] = json!(true);
+    match i {
+        4 => item["corrupted"] = json!(true),
+        5 => item["identified"] = json!(false),
+        _ => {}
     }
     item
 }
