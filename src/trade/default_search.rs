@@ -464,7 +464,7 @@ mod tests {
     fn identified_items_are_searched_unless_the_item_is_unidentified() {
         for (identified, unidentified, game) in [
             (include_str!("../../dev/ring.txt"), include_str!("../../dev/ring-unidentified.txt"), Game::Poe1),
-            (include_str!("../../dev/ring-poe2.txt"), include_str!("../../dev/ring-unidentified-poe2.txt"), Game::Poe2),
+            (include_str!("../../dev/ring-poe2.txt"), include_str!("../../dev/mace-unidentified-poe2.txt"), Game::Poe2),
         ] {
             assert_eq!(unidentified_search(identified, game), Some(StateSearch::No), "{game:?}");
             assert_eq!(unidentified_search(unidentified, game), Some(StateSearch::Yes), "{game:?}");

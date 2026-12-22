@@ -1,0 +1,16 @@
+Item Class: One Hand Maces
+Rarity: Rare
+Spiked Club
+--------
+Physical Damage: 15-25
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.40
+--------
+Requires: 31 Strength
+--------
+Item Level: 21
+--------
+{ Implicit Modifier — Attack }
+25% increased Melee Strike Range with this weapon
+--------
+Unidentified
