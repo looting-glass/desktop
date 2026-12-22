@@ -72,10 +72,21 @@ const STATS: &[(Option<&str>, &str)] = &[
         None,
         "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres",
     ),
+    // A PoE 1 flask suffix (`dev/flask-immunity.txt`), one stat over two lines.
+    (
+        Some("182714578"),
+        "Grants Immunity to Bleeding for # seconds if used while Bleeding\nGrants Immunity to Corrupted Blood for # seconds if used while affected by Corrupted Blood",
+    ),
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
-const OPTION_STATS: &[(&str, &str, &str)] =
-    &[("enchant", "enchant.stat_3948993189|13", "Added Small Passive Skills grant: 12% increased Fire Damage")];
+const OPTION_STATS: &[(&str, &str, &str)] = &[
+    ("enchant", "enchant.stat_3948993189|13", "Added Small Passive Skills grant: 12% increased Fire Damage"),
+    (
+        "enchant",
+        "enchant.stat_3948993189|33",
+        "Added Small Passive Skills grant: 12% increased Trap Damage\nAdded Small Passive Skills grant: 12% increased Mine Damage",
+    ),
+];
 /// The trade API's "pseudo" group: ids and texts as the real `/data/stats` lists them. Both games
 /// share most of them; only PoE 2 has the all-attributes total.
 const PSEUDO: &[(&str, &str)] = &[

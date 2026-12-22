@@ -86,8 +86,9 @@ impl Wording {
     fn of(game: Game) -> Self {
         match game {
             // Seen in PoE 2's list only. PoE 1's keeps the leading "+", so dropping it there could
-            // match a different stat.
-            Game::Poe1 => Wording { lines_per_stat: 1, drops_plus: false, negative_as_positive: false, written_for_one: false },
+            // match a different stat. PoE 1's longest stats, of a few uniques, run to 8 lines; the
+            // common ones are two: a large cluster jewel's type, a flask's immunity suffix.
+            Game::Poe1 => Wording { lines_per_stat: 8, drops_plus: false, negative_as_positive: false, written_for_one: false },
             Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, negative_as_positive: true, written_for_one: true },
         }
     }
@@ -168,5 +169,21 @@ mod tests {
         assert_eq!(rolls_in(onslaught, &[15.0, 3.0]), None);
         assert_eq!(rolls_in(onslaught, &[15.0]), None, "too few numbers");
         assert_eq!(rolls_in(onslaught, &[15.0, 4.0, 1.0]), None, "too many numbers");
+    }
+
+    #[test]
+    fn lines_that_are_one_stat_together_match_it_before_their_own_stats() {
+        // PoE 1 lists this map mod's two lines as one stat and each as a stat of its own.
+        let action = "Monsters' Action Speed cannot be modified to below Base Value";
+        let movement = "Monsters' Movement Speed cannot be modified to below Base Value";
+        let stats = serde_json::json!({ "result": [{ "id": "explicit", "entries": [
+            { "id": "explicit.stat_action", "text": action },
+            { "id": "explicit.stat_movement", "text": movement },
+            { "id": "explicit.stat_both", "text": format!("{action}\n{movement}") },
+        ]}]});
+        let data = GameData::from_replies(stats, serde_json::json!({ "result": [] }));
+        let map = crate::item::parse(&format!("Item Class: Maps\nRarity: Magic\nX Map\n--------\n{action}\n{movement}\n")).unwrap();
+        let matched: Vec<_> = mod_stats(&map.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();
+        assert_eq!(matched, ["explicit.stat_both"]);
     }
 }

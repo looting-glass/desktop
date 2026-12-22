@@ -961,6 +961,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_large_cluster_jewels_type_is_one_stat_over_two_lines() {
+        let s = spec_for(include_str!("../../dev/cluster-trap-mine.txt"), Game::Poe1);
+        let kind = filter(&s, "12% increased Trap Damage\nAdded Small Passive Skills grant: 12% increased Mine Damage");
+        assert_eq!((kind.id.to_string().as_str(), kind.enabled), ("enchant.stat_3948993189|33", true));
+    }
+
+    #[test]
+    fn a_flasks_immunity_suffix_is_one_stat_over_two_lines() {
+        let s = spec_for(include_str!("../../dev/flask-immunity.txt"), Game::Poe1);
+        let immunity = filter(&s, "Grants Immunity to Bleeding for 8 seconds");
+        assert_eq!((immunity.id.to_string().as_str(), immunity.roll.as_deref()), ("explicit.stat_182714578", Some("8, 8")));
+    }
+
+    #[test]
     fn poe2_rune_sockets() {
         let s = spec_for(include_str!("../../dev/runes-poe2.txt"), Game::Poe2);
         let rs = by_id(&s, "prop:rune_sockets");
