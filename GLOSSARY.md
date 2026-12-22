@@ -37,7 +37,7 @@ back.
 
 **Spec**:
 Everything a search asks for: the game and league, the base or the item class, the filters and the
-options (listing status, corrupted state, rarity).
+options (listing status, corrupted and unidentified state, rarity).
 _Avoid_: query (that is the trade API's request body), search params
 
 **Filter**:

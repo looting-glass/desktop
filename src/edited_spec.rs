@@ -4,7 +4,7 @@
 
 use crate::config::ListingStatus;
 use crate::named_enum::named_enum;
-use crate::trade::{Filter, RaritySearch, Spec};
+use crate::trade::{Filter, RaritySearch, Spec, StateSearch};
 
 /// A filter's min or max.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,6 +129,12 @@ impl EditedSpec {
         self.edit(|spec| spec.search_corrupted = spec.search_corrupted.next());
     }
 
+    /// Search the next unidentified state: no, yes, any, and round again from where the check
+    /// started. Only items that can be unidentified offer it.
+    pub fn step_unidentified_search(&mut self) {
+        self.edit(|spec| spec.search_unidentified = spec.search_unidentified.map(StateSearch::next));
+    }
+
     /// Search `rarity`, picked from the overlay's list; only items with a rarity offer one.
     pub fn choose_rarity(&mut self, rarity: RaritySearch) {
         self.edit(|spec| spec.search_rarity = Some(rarity));
@@ -168,7 +174,7 @@ impl EditedSpec {
 mod tests {
     use super::*;
     use crate::config::Game;
-    use crate::trade::{Comparison, CorruptedSearch, FilterId, Spread};
+    use crate::trade::{Comparison, FilterId, Spread};
 
     /// A mod's filter spread around `roll` at 10%, as the check's settings below have it.
     fn filter(stat: &str, label: &str, enabled: bool, roll: f64, min: f64, max: f64) -> Filter {
@@ -198,8 +204,9 @@ mod tests {
             use_base: false,
             category: Some("armour.boots".into()),
             corrupted: false,
-            search_corrupted: CorruptedSearch::Any,
-            search_rarity: None,
+            search_corrupted: StateSearch::Any,
+            search_rarity: Some(RaritySearch::Rare),
+            search_unidentified: Some(StateSearch::No),
             class: "Boots".into(),
             item_level: Some(84),
             filters: vec![
@@ -305,7 +312,15 @@ mod tests {
     fn the_corrupted_search_steps_to_the_next_state() {
         let mut spec = edited();
         spec.step_corrupted_search();
-        assert_eq!(spec.spec().search_corrupted, CorruptedSearch::No);
+        assert_eq!(spec.spec().search_corrupted, StateSearch::No);
+        assert!(spec.edited());
+    }
+
+    #[test]
+    fn the_unidentified_search_steps_to_the_next_state() {
+        let mut spec = edited();
+        spec.step_unidentified_search();
+        assert_eq!(spec.spec().search_unidentified, Some(StateSearch::Yes));
         assert!(spec.edited());
     }
 

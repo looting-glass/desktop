@@ -8,6 +8,7 @@ mod listed_item;
 mod rarity_search;
 mod spread;
 mod stat_match;
+mod state_search;
 
 use default_search::{default_search, resolve_base};
 use game_data::GameData;
@@ -16,16 +17,16 @@ pub use filter_id::{FilterId, ItemFilter};
 pub use listed_item::{AffixRank, ListedItem, ListedMod, Property, Sockets};
 pub use rarity_search::RaritySearch;
 pub use spread::{Spread, widened_tolerance};
+pub use state_search::StateSearch;
 
 use crate::config::{Config, Game, ListingStatus, urlencode};
 use crate::http;
 use crate::item::Item;
-use crate::named_enum::named_enum;
 use crate::ratelimit;
 use crate::suggest::Asking;
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::sync::OnceCell;
@@ -107,43 +108,6 @@ impl Comparison {
     }
 }
 
-/// The corrupted state a search asks for. Serialized as its [name](Self::name), which the
-/// overlay shows as is ("Corrupted: any").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(into = "&'static str")]
-pub enum CorruptedSearch {
-    Any,
-    No,
-    Yes,
-}
-
-named_enum!(CorruptedSearch, "corrupted search", { Any => "any", No => "no", Yes => "yes" });
-
-impl CorruptedSearch {
-    /// Only items in the same state as `corrupted`.
-    pub fn matching(corrupted: bool) -> Self {
-        if corrupted { Self::Yes } else { Self::No }
-    }
-
-    /// The one a click on the overlay's option moves to: any → no → yes → any.
-    pub fn next(self) -> Self {
-        match self {
-            Self::Any => Self::No,
-            Self::No => Self::Yes,
-            Self::Yes => Self::Any,
-        }
-    }
-
-    /// The trade API's `corrupted` option, or `None` to leave the filter out.
-    fn option(self) -> Option<&'static str> {
-        match self {
-            Self::Any => None,
-            Self::No => Some("false"),
-            Self::Yes => Some("true"),
-        }
-    }
-}
-
 /// Everything needed to (re)run a search.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spec {
@@ -158,9 +122,11 @@ pub struct Spec {
     pub category: Option<String>,
     /// Whether the item itself is corrupted.
     pub corrupted: bool,
-    pub search_corrupted: CorruptedSearch,
+    pub search_corrupted: StateSearch,
     /// `None` for items sold by name, which have no rarity to search.
     pub search_rarity: Option<RaritySearch>,
+    /// `None` for items that are never unidentified, the same ones that have no rarity.
+    pub search_unidentified: Option<StateSearch>,
     pub class: String,
     pub item_level: Option<u32>,
     pub filters: Vec<Filter>,
@@ -343,8 +309,12 @@ fn build_query(spec: &Spec) -> Value {
     if let Some(rarity) = spec.search_rarity.and_then(RaritySearch::option) {
         put("type_filters", "rarity", json!({ "option": rarity }));
     }
-    if let Some(corrupted) = spec.search_corrupted.option() {
-        put("misc_filters", "corrupted", json!({ "option": corrupted }));
+    if let Some(corrupted) = spec.search_corrupted.required() {
+        put("misc_filters", "corrupted", json!({ "option": corrupted.to_string() }));
+    }
+    // The trade site asks whether an item is identified; the overlay, as the game, whether it isn't.
+    if let Some(unidentified) = spec.search_unidentified.and_then(StateSearch::required) {
+        put("misc_filters", "identified", json!({ "option": (!unidentified).to_string() }));
     }
     let mut stats = Vec::new();
     for f in spec.filters.iter().filter(|f| f.enabled) {
@@ -564,18 +534,65 @@ pub(crate) mod tests {
     #[test]
     fn corrupted_is_searched_as_any_no_or_yes() {
         let unique = spec_for(include_str!("../../dev/unique.txt"), Game::Poe1);
-        assert_eq!(unique.search_corrupted, CorruptedSearch::No, "a clean unique: clean ones only");
+        assert_eq!(unique.search_corrupted, StateSearch::No, "a clean unique: clean ones only");
         let corrupted = include_str!("../../dev/unique.txt").trim_end().to_string() + "\n--------\nCorrupted\n";
-        assert_eq!(spec_for(&corrupted, Game::Poe1).search_corrupted, CorruptedSearch::Yes, "a corrupted unique: corrupted ones only");
-        let mut rare = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
-        assert_eq!(rare.search_corrupted, CorruptedSearch::Any, "rares: either");
+        assert_eq!(spec_for(&corrupted, Game::Poe1).search_corrupted, StateSearch::Yes, "a corrupted unique: corrupted ones only");
+        let rare = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
+        assert_eq!(rare.search_corrupted, StateSearch::Any, "rares: either");
+    }
 
-        let option = |s: &Spec| build_query(s)["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"].clone();
-        for (searched, sent) in
-            [(CorruptedSearch::Any, Value::Null), (CorruptedSearch::No, json!("false")), (CorruptedSearch::Yes, json!("true"))]
-        {
-            rare.search_corrupted = searched;
-            assert_eq!(option(&rare), sent, "{searched:?}");
+    /// The `misc_filters` option the search for `spec` sends as `key`, null for none.
+    fn misc_option(spec: &Spec, key: &str) -> Value {
+        build_query(spec)["query"]["filters"]["misc_filters"]["filters"][key]["option"].clone()
+    }
+
+    #[test]
+    fn corrupted_is_sent_as_a_misc_filter_in_both_games() {
+        for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
+            let mut spec = spec_for(sample, game);
+            for (searched, sent) in [(StateSearch::Any, Value::Null), (StateSearch::No, json!("false")), (StateSearch::Yes, json!("true"))]
+            {
+                spec.search_corrupted = searched;
+                assert_eq!(misc_option(&spec, "corrupted"), sent, "{game:?} {searched:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn identified_items_are_searched_unless_the_item_is_unidentified() {
+        for (identified, unidentified, game) in [
+            (include_str!("../../dev/ring.txt"), include_str!("../../dev/ring-unidentified.txt"), Game::Poe1),
+            (include_str!("../../dev/ring-poe2.txt"), include_str!("../../dev/ring-unidentified-poe2.txt"), Game::Poe2),
+        ] {
+            assert_eq!(spec_for(identified, game).search_unidentified, Some(StateSearch::No), "{game:?}");
+            assert_eq!(spec_for(unidentified, game).search_unidentified, Some(StateSearch::Yes), "{game:?}");
+        }
+        let unique = spec_for(include_str!("../../dev/unique.txt"), Game::Poe1);
+        assert_eq!(unique.search_unidentified, Some(StateSearch::No), "not just rares");
+        let map = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
+        assert_eq!(map.search_unidentified, Some(StateSearch::No), "maps too");
+    }
+
+    #[test]
+    fn items_that_are_never_unidentified_have_no_unidentified_search() {
+        for (sample, game) in [(include_str!("../../dev/divine.txt"), Game::Poe1), (include_str!("../../dev/chaos-poe2.txt"), Game::Poe2)] {
+            let spec = spec_for(sample, game);
+            assert_eq!(spec.search_unidentified, None, "{sample}");
+            assert!(misc_option(&spec, "identified").is_null(), "{sample}");
+        }
+    }
+
+    #[test]
+    fn unidentified_is_sent_as_the_trade_sites_identified_option_in_both_games() {
+        for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
+            let mut spec = spec_for(sample, game);
+            // Flipped: the trade site asks whether an item is identified.
+            for (searched, sent) in [(StateSearch::Any, Value::Null), (StateSearch::No, json!("true")), (StateSearch::Yes, json!("false"))]
+            {
+                spec.search_unidentified = Some(searched);
+                assert_eq!(misc_option(&spec, "identified"), sent, "{game:?} {searched:?}");
+                assert_eq!(misc_option(&spec, "corrupted"), Value::Null, "{game:?}: corrupted stays any");
+            }
         }
     }
 
@@ -606,18 +623,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn corrupted_search_cycles_through_all_three_and_goes_by_its_label() {
-        use CorruptedSearch::*;
-        assert_eq!([Any.next(), No.next(), Yes.next()], [No, Yes, Any]);
-        for (searched, label) in [(Any, "\"any\""), (No, "\"no\""), (Yes, "\"yes\"")] {
-            assert_eq!(serde_json::to_string(&searched).unwrap(), label);
-            assert_eq!(searched.name().parse::<CorruptedSearch>().unwrap(), searched);
-        }
-        assert!("maybe".parse::<CorruptedSearch>().is_err());
-        assert!("Any".parse::<CorruptedSearch>().is_err(), "names are lowercase");
-    }
-
-    #[test]
     fn maps_and_waystones_search_their_category_by_tier() {
         for (sample, game, cat, label, tier) in [
             (include_str!("../../dev/map.txt"), Game::Poe1, "map", "Map Tier: 12", 12.0),
@@ -636,8 +641,8 @@ pub(crate) mod tests {
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
-    /// filter), a min cleared, the exact base, clean items only, any rarity but unique and any
-    /// seller.
+    /// filter), a min cleared, the exact base, clean and unidentified items only, any rarity but
+    /// unique and any seller.
     fn edited_in_the_overlay(spec: Spec) -> Spec {
         let index = |label_part| spec.filters.iter().position(|f| f.label.contains(label_part)).unwrap();
         let (cold, evasion, speed) = (index("Cold Resistance"), index("Evasion Rating"), index("Movement Speed"));
@@ -647,6 +652,7 @@ pub(crate) mod tests {
         edited.clear_bound(speed, Bound::Min);
         edited.toggle_base();
         edited.step_corrupted_search();
+        edited.step_unidentified_search();
         edited.choose_rarity(RaritySearch::NonUnique);
         edited.toggle_sellers();
         edited.searched()
@@ -663,7 +669,7 @@ pub(crate) mod tests {
                     "type": "Slink Boots",
                     "filters": {
                         "armour_filters": { "filters": { "ev": { "min": 312, "max": 400 } } },
-                        "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+                        "misc_filters": { "filters": { "corrupted": { "option": "false" }, "identified": { "option": "false" } } },
                         "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
                     },
                     "stats": [{ "type": "and", "filters": [
@@ -686,7 +692,7 @@ pub(crate) mod tests {
                     "type": "Dragonscale Boots",
                     "filters": {
                         "equipment_filters": { "filters": { "ev": { "min": 372, "max": 400 } } },
-                        "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
+                        "misc_filters": { "filters": { "corrupted": { "option": "false" }, "identified": { "option": "false" } } },
                         "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
                     },
                     "stats": [{ "type": "and", "filters": [

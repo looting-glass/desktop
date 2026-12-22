@@ -10,7 +10,7 @@ use crate::filter_row::FilterRow;
 use crate::item_pane::{ItemPane, PaneMod, mod_lines};
 use crate::mapcheck::MapCheck;
 use crate::named_enum::named_enum;
-use crate::trade::{CorruptedSearch, Filter, Listing, RaritySearch, Spec, widened_tolerance};
+use crate::trade::{Filter, Listing, RaritySearch, Spec, StateSearch, widened_tolerance};
 use serde::Serialize;
 
 /// Which part of a check the overlay is showing.
@@ -68,8 +68,9 @@ struct SpecValues<'a> {
     category: Option<&'a str>,
     item_level: Option<u32>,
     corrupted: bool,
-    search_corrupted: CorruptedSearch,
+    search_corrupted: StateSearch,
     search_rarity: Option<RaritySearch>,
+    search_unidentified: Option<StateSearch>,
     status: ListingStatus,
     stat_tolerance: u32,
     /// The tolerance Widen spreads at.
@@ -91,6 +92,7 @@ impl<'a> From<&'a Spec> for SpecValues<'a> {
             corrupted: spec.corrupted,
             search_corrupted: spec.search_corrupted,
             search_rarity: spec.search_rarity,
+            search_unidentified: spec.search_unidentified,
             status: spec.status,
             stat_tolerance: spec.stat_tolerance,
             widened_tolerance: widened_tolerance(spec.stat_tolerance),
@@ -225,7 +227,7 @@ mod tests {
     use super::*;
     use crate::config::{Game, ListingStatus, MapMarks};
     use crate::item::parse;
-    use crate::trade::{CorruptedSearch, RaritySearch};
+    use crate::trade::{RaritySearch, StateSearch};
 
     fn spec() -> Spec {
         Spec {
@@ -237,8 +239,9 @@ mod tests {
             use_base: false,
             category: Some("map".into()),
             corrupted: false,
-            search_corrupted: CorruptedSearch::Any,
+            search_corrupted: StateSearch::Any,
             search_rarity: Some(RaritySearch::Rare),
+            search_unidentified: Some(StateSearch::No),
             class: "Maps".into(),
             item_level: Some(81),
             filters: Vec::new(),
@@ -431,10 +434,17 @@ mod tests {
         );
         assert_eq!(
             json.spec,
-            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","status":"securable","stat_tolerance":20,"widened_tolerance":40,"widened":false,"can_widen":false}"#,
+            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","search_unidentified":"no","status":"securable","stat_tolerance":20,"widened_tolerance":40,"widened":false,"can_widen":false}"#,
             "the filters are the SearchFilters model's rows"
         );
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
+    }
+
+    #[test]
+    fn items_that_are_never_unidentified_show_no_unidentified_option() {
+        let currency = Spec { search_rarity: None, search_unidentified: None, ..spec() };
+        let values = serde_json::to_value(SpecValues::from(&currency)).unwrap();
+        assert_eq!(values["search_unidentified"], serde_json::Value::Null);
     }
 
     fn with_listings(count: usize) -> OverlayView {

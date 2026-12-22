@@ -6,7 +6,7 @@ use super::bounds::Bounds;
 use super::game_data::GameData;
 use super::spread::Spread;
 use super::stat_match::{StatMatch, mod_stats};
-use super::{CorruptedSearch, Filter, FilterId, ItemFilter, RaritySearch, Spec};
+use super::{Filter, FilterId, ItemFilter, RaritySearch, Spec, StateSearch};
 use crate::config::{Config, Game, TradeConfig};
 use crate::item::{CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
@@ -40,6 +40,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
     filters.extend(stats.into_iter().map(|s| s.filter));
 
     let category = item_category(item);
+    let search_rarity = RaritySearch::of(item.rarity);
     Spec {
         game,
         league: cfg.league().to_string(),
@@ -56,11 +57,15 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         // A corrupted unique or gem is priced apart from a clean one; for anything else it
         // rarely matters, so either is searched until you pick one.
         search_corrupted: if matches!(item.rarity, Rarity::Unique | Rarity::Gem) {
-            CorruptedSearch::matching(item.corrupted)
+            StateSearch::matching(item.corrupted)
         } else {
-            CorruptedSearch::Any
+            StateSearch::Any
         },
-        search_rarity: RaritySearch::of(item.rarity),
+        search_rarity,
+        // An unidentified item is priced apart from an identified one, its rolls still a gamble:
+        // search the ones in the same state. Currency, gems and divination cards, which have no
+        // rarity to search, are never unidentified.
+        search_unidentified: search_rarity.map(|_| StateSearch::matching(item.unidentified)),
         class: item.class.clone(),
         item_level: item.item_level,
         filters,

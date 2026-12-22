@@ -15,7 +15,7 @@ Item {
 
     readonly property var sampleSpec: ({
         class: "Boots", base: "Slink Boots", category: "armour.boots", use_base: false,
-        search_corrupted: "any", search_rarity: "rare", status: "securable",
+        search_corrupted: "any", search_rarity: "rare", search_unidentified: "no", status: "securable",
     })
     // The rows SearchFilters gives for the sample's filters.
     readonly property var sampleRows: [
@@ -61,6 +61,7 @@ Item {
     SignalSpy { id: boundCleared; target: editor; signalName: "boundCleared" }
     SignalSpy { id: baseToggled; target: editor; signalName: "baseToggled" }
     SignalSpy { id: corrupted; target: editor; signalName: "corruptedSearchClicked" }
+    SignalSpy { id: unidentified; target: editor; signalName: "unidentifiedSearchClicked" }
     SignalSpy { id: sellers; target: editor; signalName: "sellersClicked" }
     SignalSpy { id: rarityChosen; target: editor; signalName: "rarityChosen" }
 
@@ -96,7 +97,7 @@ Item {
             editor.expanded = true
             editor.collapsed = {}
             applyBounds.enabled = false
-            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, sellers, rarityChosen]) spy.clear()
+            for (const spy of [filterToggled, boundSet, boundCleared, baseToggled, corrupted, unidentified, sellers, rarityChosen]) spy.clear()
             waitForRendering(editor)
         }
 
@@ -276,7 +277,7 @@ Item {
         function test_options_too_long_for_the_editor_are_cut_short() {
             root.editorWidth = 150
             show(withSpec(spec => spec.status = "available"), sampleRows)
-            for (const name of ["baseOption", "corruptedOption", "rarityOption", "sellersOption"]) {
+            for (const name of ["baseOption", "corruptedOption", "unidentifiedOption", "rarityOption", "sellersOption"]) {
                 const option = findChild(editor, name)
                 tryVerify(() => option.mapToItem(editor, option.width, 0).x <= editor.width, 1000, name)
             }
@@ -289,6 +290,30 @@ Item {
             compare(corrupted.count, 1)
             editSpec(spec => spec.search_corrupted = "no")
             compare(option.text, "Corrupted: no")
+        }
+
+        function test_unidentified_sits_right_after_corrupted() {
+            const options = findChild(editor, "corruptedOption").parent.children.filter(option => option.visible)
+            compare(options.map(option => option.objectName).slice(0, 2), ["corruptedOption", "unidentifiedOption"])
+        }
+
+        function test_unidentified_shows_the_state_searched_and_asks_for_the_next() {
+            const option = findChild(editor, "unidentifiedOption")
+            compare(option.text, "Unidentified: no")
+            verify(option.on, "identified items only narrows the search")
+            mouseClick(option)
+            compare(unidentified.count, 1)
+            compare(corrupted.count, 0)
+            editSpec(spec => spec.search_unidentified = "any")
+            compare(option.text, "Unidentified: any")
+            verify(!option.on, "any narrows nothing")
+        }
+
+        function test_items_never_unidentified_have_no_unidentified_option() {
+            show(withSpec(spec => delete spec.search_unidentified), sampleRows)
+            verify(!findChild(editor, "unidentifiedOption").visible, "absent")
+            show(withSpec(spec => spec.search_unidentified = null), sampleRows)
+            verify(!findChild(editor, "unidentifiedOption").visible, "null")
         }
 
         function test_rarity_lists_the_rarities_and_asks_for_the_one_picked() {
