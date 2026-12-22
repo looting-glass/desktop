@@ -127,7 +127,10 @@ const BASES: &[&str] = &[
     "Expert Hexer's Robe",
     "Prospero's Coin",
     "Urn Relic",
+    "Bladefall",
 ];
+/// (type, name, discriminator) of items listed under another's type, like transfigured gems.
+const LISTED_AS: &[(&str, &str, &str)] = &[("Bladefall", "Bladefall of Trarthus", "alt_z")];
 /// (amount, currency) for the fake listings, cheapest first.
 const PRICES: &[(f64, &str)] = &[
     (1.0, "chaos"),
@@ -189,7 +192,8 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
         return Some(json!({ "result": groups }));
     }
     if path.ends_with("/data/items") {
-        let entries: Vec<Value> = BASES.iter().map(|b| json!({ "type": b })).collect();
+        let mut entries: Vec<Value> = BASES.iter().map(|b| json!({ "type": b })).collect();
+        entries.extend(LISTED_AS.iter().map(|(kind, text, disc)| json!({ "type": kind, "text": text, "disc": disc })));
         return Some(json!({ "result": [{ "label": "Mock", "entries": entries }] }));
     }
     if path.ends_with("/data/static") {

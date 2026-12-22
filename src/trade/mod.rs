@@ -4,6 +4,7 @@ mod bounds;
 mod default_search;
 mod filter_id;
 mod game_data;
+mod item_type;
 mod listed_item;
 mod rarity_search;
 mod spread;
@@ -15,6 +16,7 @@ use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
+pub use item_type::ItemType;
 pub use listed_item::{AffixRank, ListedItem, ListedMod, Property, Sockets};
 pub use rarity_search::RaritySearch;
 pub use spread::{Spread, widened_tolerance};
@@ -117,7 +119,7 @@ pub struct Spec {
     /// Which sellers' listings to search.
     pub status: ListingStatus,
     pub name: Option<String>,
-    pub base: Option<String>,
+    pub base: Option<ItemType>,
     pub use_base: bool,
     /// Trade category for the item class (e.g. "armour.boots"); searched when `use_base` is off.
     pub category: Option<String>,
@@ -291,7 +293,7 @@ fn build_query(spec: &Spec) -> Value {
         q["name"] = json!(n);
     }
     if let (true, Some(b)) = (spec.use_base, &spec.base) {
-        q["type"] = json!(b);
+        q["type"] = b.query();
     }
     let category = spec.category.as_ref().filter(|_| !spec.use_base);
 
@@ -628,7 +630,7 @@ pub(crate) mod tests {
             (include_str!("../../dev/waystone-magic-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
         ] {
             let s = spec_for(sample, game);
-            assert_eq!((s.base.as_deref(), s.use_base), (None, false), "{label}: the base names only the tier");
+            assert_eq!((&s.base, s.use_base), (&None, false), "{label}: the base names only the tier");
             let t = filter(&s, label);
             assert_eq!((t.enabled, t.min, t.max), (true, Some(tier), Some(tier)));
             let q = build_query(&s);
@@ -897,6 +899,17 @@ pub(crate) mod tests {
         assert_eq!(block(base_type(&magic, &cfg(Game::Poe1))).as_deref(), Some("Slink Boots"));
         let rare = parse(include_str!("../../dev/boots.txt")).unwrap();
         assert_eq!(block(base_type(&rare, &cfg(Game::Poe1))).as_deref(), Some("Slink Boots"));
+    }
+
+    #[test]
+    fn a_transfigured_gem_is_searched_as_its_gems_type_and_discriminator() {
+        // The trade site lists "Bladefall of Trarthus" as a kind of "Bladefall": there's no type
+        // of that name to search.
+        let s = spec_for(include_str!("../../dev/gem-transfigured.txt"), Game::Poe1);
+        assert_eq!(s.base.as_ref().map(|base| base.text.as_str()), Some("Bladefall of Trarthus"), "named as the game names it");
+        assert_eq!(build_query(&s)["query"]["type"], json!({ "option": "Bladefall", "discriminator": "alt_z" }));
+        let plain = parse("Item Class: Skill Gems\nRarity: Gem\nBladefall\n--------\nLevel: 20 (Max)\n").unwrap();
+        assert_eq!(build_query(&block(prepare(&plain, &cfg(Game::Poe1))).unwrap())["query"]["type"], "Bladefall");
     }
 
     fn by_id<'a>(s: &'a Spec, id: &str) -> &'a Filter {

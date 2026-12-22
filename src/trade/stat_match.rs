@@ -183,7 +183,8 @@ mod tests {
         ]}]});
         let data = GameData::from_replies(stats, serde_json::json!({ "result": [] }));
         let map = crate::item::parse(&format!("Item Class: Maps\nRarity: Magic\nX Map\n--------\n{action}\n{movement}\n")).unwrap();
-        let matched: Vec<_> = mod_stats(&map.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();
+        let matched: Vec<_> =
+            mod_stats(&map.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();
         assert_eq!(matched, ["explicit.stat_both"]);
     }
 }

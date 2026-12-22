@@ -49,7 +49,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         status: cfg.trade.status,
         name: (item.rarity == Rarity::Unique).then(|| item.name.clone()).flatten(),
         // A map's base is only its tier, which the map tier filter covers.
-        base: if item.map.is_some() { None } else { resolve_base(item, data) },
+        base: if item.map.is_some() { None } else { resolve_base(item, data).map(|base| data.item_type(&base)) },
         // Rares are about their mods, not the exact base: search the whole category by
         // default (like Awakened PoE Trade); exact base stays one click away. Maps always
         // search their category.
