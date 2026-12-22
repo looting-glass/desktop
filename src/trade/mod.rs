@@ -559,30 +559,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn identified_items_are_searched_unless_the_item_is_unidentified() {
-        for (identified, unidentified, game) in [
-            (include_str!("../../dev/ring.txt"), include_str!("../../dev/ring-unidentified.txt"), Game::Poe1),
-            (include_str!("../../dev/ring-poe2.txt"), include_str!("../../dev/ring-unidentified-poe2.txt"), Game::Poe2),
-        ] {
-            assert_eq!(spec_for(identified, game).search_unidentified, Some(StateSearch::No), "{game:?}");
-            assert_eq!(spec_for(unidentified, game).search_unidentified, Some(StateSearch::Yes), "{game:?}");
-        }
-        let unique = spec_for(include_str!("../../dev/unique.txt"), Game::Poe1);
-        assert_eq!(unique.search_unidentified, Some(StateSearch::No), "not just rares");
-        let map = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
-        assert_eq!(map.search_unidentified, Some(StateSearch::No), "maps too");
-    }
-
-    #[test]
-    fn items_that_are_never_unidentified_have_no_unidentified_search() {
-        for (sample, game) in [(include_str!("../../dev/divine.txt"), Game::Poe1), (include_str!("../../dev/chaos-poe2.txt"), Game::Poe2)] {
-            let spec = spec_for(sample, game);
-            assert_eq!(spec.search_unidentified, None, "{sample}");
-            assert!(misc_option(&spec, "identified").is_null(), "{sample}");
-        }
-    }
-
-    #[test]
     fn unidentified_is_sent_as_the_trade_sites_identified_option_in_both_games() {
         for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
             let mut spec = spec_for(sample, game);

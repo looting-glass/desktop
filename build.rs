@@ -13,6 +13,7 @@ fn main() {
         "qml/MapCheckView.qml",
         "qml/SearchOption.qml",
         "qml/SearchChoice.qml",
+        "qml/StateOption.qml",
         "qml/FilterEditor.qml",
         "qml/ResultActions.qml",
         "qml/ListingsTable.qml",

@@ -86,32 +86,27 @@ ColumnLayout {
             id: optionFlow
             Layout.fillWidth: true
             spacing: 6
-            SearchOption {
+            StateOption {
                 objectName: "corruptedOption"
                 width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                mark: SearchOption.Mark.Cycle
-                // Any, no or yes: each click moves on to the next.
-                readonly property string searched: editor.hasSpec ? editor.spec.search_corrupted : "any"
-                on: searched !== "any"
-                text: "Corrupted: " + searched
+                title: "Corrupted"
+                searched: editor.hasSpec ? editor.spec.search_corrupted : "any"
                 onToggled: editor.corruptedSearchClicked()
             }
-            SearchOption {
+            StateOption {
                 objectName: "unidentifiedOption"
                 width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
-                mark: SearchOption.Mark.Cycle
-                // Currency, gems and divination cards are never unidentified.
+                // Currency, gems and divination cards are never unidentified: their spec leaves the
+                // value out, which `!= null` catches as it would a null.
                 visible: editor.hasSpec && editor.spec.search_unidentified != null
-                // No, yes or any: each click moves on to the next.
-                readonly property string searched: visible ? editor.spec.search_unidentified : "any"
-                on: searched !== "any"
-                text: "Unidentified: " + searched
+                title: "Unidentified"
+                searched: visible ? editor.spec.search_unidentified : "any"
                 onToggled: editor.unidentifiedSearchClicked()
             }
             SearchChoice {

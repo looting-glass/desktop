@@ -6,7 +6,7 @@ one. Each entry: the idiom, then the smell it replaces.
 ## Types say what's allowed
 
 - **Make wrong states unrepresentable.** An enum for a closed set of cases
-  (`CorruptedSearch`, `OverlayState`, `Game`), a struct for values that travel together, a newtype
+  (`StateSearch`, `OverlayState`, `Game`), a struct for values that travel together, a newtype
   for an id that mustn't mix with another (`market::latest::Ticket`). Smell: a `String` or `bool`
   standing in for a domain concept ("poe1"/"poe2", `is_error: bool` next to `message`), two
   `Option`s that are only valid together, a boolean parameter that switches behaviour.

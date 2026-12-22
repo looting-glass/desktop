@@ -70,6 +70,8 @@ struct SpecValues<'a> {
     corrupted: bool,
     search_corrupted: StateSearch,
     search_rarity: Option<RaritySearch>,
+    /// Left out for items that are never unidentified, which show no Unidentified option.
+    #[serde(skip_serializing_if = "Option::is_none")]
     search_unidentified: Option<StateSearch>,
     status: ListingStatus,
     stat_tolerance: u32,
@@ -444,7 +446,7 @@ mod tests {
     fn items_that_are_never_unidentified_show_no_unidentified_option() {
         let currency = Spec { search_rarity: None, search_unidentified: None, ..spec() };
         let values = serde_json::to_value(SpecValues::from(&currency)).unwrap();
-        assert_eq!(values["search_unidentified"], serde_json::Value::Null);
+        assert_eq!(values.get("search_unidentified"), None);
     }
 
     fn with_listings(count: usize) -> OverlayView {

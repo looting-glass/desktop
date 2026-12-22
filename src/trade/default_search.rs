@@ -454,6 +454,50 @@ mod tests {
         }
     }
 
+    /// The unidentified search the check of `sample`, an item text, starts with in `game`.
+    fn unidentified_search(sample: &str, game: Game) -> Option<StateSearch> {
+        let data = GameData::from_replies(serde_json::json!({ "result": [] }), serde_json::json!([]));
+        default_search(&crate::item::parse(sample).unwrap(), &data, &Config { game, ..Config::default() }).search_unidentified
+    }
+
+    #[test]
+    fn identified_items_are_searched_unless_the_item_is_unidentified() {
+        for (identified, unidentified, game) in [
+            (include_str!("../../dev/ring.txt"), include_str!("../../dev/ring-unidentified.txt"), Game::Poe1),
+            (include_str!("../../dev/ring-poe2.txt"), include_str!("../../dev/ring-unidentified-poe2.txt"), Game::Poe2),
+        ] {
+            assert_eq!(unidentified_search(identified, game), Some(StateSearch::No), "{game:?}");
+            assert_eq!(unidentified_search(unidentified, game), Some(StateSearch::Yes), "{game:?}");
+        }
+    }
+
+    #[test]
+    fn gear_maps_and_uniques_offer_the_unidentified_search() {
+        for (sample, game) in [
+            (include_str!("../../dev/boots.txt"), Game::Poe1),
+            (include_str!("../../dev/unique.txt"), Game::Poe1),
+            (include_str!("../../dev/cluster.txt"), Game::Poe1),
+            (include_str!("../../dev/map.txt"), Game::Poe1),
+            (include_str!("../../dev/waystone-rare-poe2.txt"), Game::Poe2),
+        ] {
+            assert_eq!(unidentified_search(sample, game), Some(StateSearch::No), "{sample}");
+        }
+    }
+
+    #[test]
+    fn currency_gems_and_divination_cards_are_never_unidentified() {
+        let gem = "Item Class: Skill Gems\nRarity: Gem\nVaal Grace\n--------\nLevel: 20 (Max)\n";
+        let card = "Item Class: Divination Cards\nRarity: Divination Card\nThe Doctor\n--------\nStack Size: 1/8\n";
+        for (sample, game) in [
+            (include_str!("../../dev/divine.txt"), Game::Poe1),
+            (include_str!("../../dev/chaos-poe2.txt"), Game::Poe2),
+            (gem, Game::Poe1),
+            (card, Game::Poe1),
+        ] {
+            assert_eq!(unidentified_search(sample, game), None, "{sample}");
+        }
+    }
+
     #[test]
     fn category_table() {
         assert_eq!(category("Quarterstaves"), Some("weapon.warstaff"));
