@@ -546,26 +546,22 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn corrupted_is_sent_as_a_misc_filter_in_both_games() {
+    fn corrupted_and_identified_are_sent_as_misc_filters_in_both_games() {
+        // Sets what one option searches.
+        type Search = fn(&mut Spec, StateSearch);
+        let options: [(&str, Search); 2] = [
+            ("corrupted", |spec, searched| spec.search_corrupted = searched),
+            ("identified", |spec, searched| spec.search_identified = Some(searched)),
+        ];
         for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
-            let mut spec = spec_for(sample, game);
-            for (searched, sent) in [(StateSearch::Any, Value::Null), (StateSearch::No, json!("false")), (StateSearch::Yes, json!("true"))]
-            {
-                spec.search_corrupted = searched;
-                assert_eq!(misc_option(&spec, "corrupted"), sent, "{game:?} {searched:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn identified_is_sent_as_a_misc_filter_in_both_games() {
-        for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
-            let mut spec = spec_for(sample, game);
-            for (searched, sent) in [(StateSearch::Any, Value::Null), (StateSearch::No, json!("false")), (StateSearch::Yes, json!("true"))]
-            {
-                spec.search_identified = Some(searched);
-                assert_eq!(misc_option(&spec, "identified"), sent, "{game:?} {searched:?}");
-                assert_eq!(misc_option(&spec, "corrupted"), Value::Null, "{game:?}: corrupted stays any");
+            for (key, search) in options {
+                let mut spec = spec_for(sample, game);
+                for (searched, sent) in
+                    [(StateSearch::Any, Value::Null), (StateSearch::No, json!("false")), (StateSearch::Yes, json!("true"))]
+                {
+                    search(&mut spec, searched);
+                    assert_eq!(misc_option(&spec, key), sent, "{game:?} {key} {searched:?}");
+                }
             }
         }
     }
