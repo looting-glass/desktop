@@ -133,7 +133,7 @@ pub mod qobject {
         #[qinvokable]
         fn step_corrupted_search(self: Pin<&mut Backend>);
         #[qinvokable]
-        fn step_unidentified_search(self: Pin<&mut Backend>);
+        fn step_identified_search(self: Pin<&mut Backend>);
         /// A rarity by its name ("non-unique").
         #[qinvokable]
         fn choose_rarity(self: Pin<&mut Backend>, rarity: &QString);
@@ -634,8 +634,8 @@ impl qobject::Backend {
         overlay::edit(self, EditedSpec::step_corrupted_search);
     }
 
-    fn step_unidentified_search(self: Pin<&mut Self>) {
-        overlay::edit(self, EditedSpec::step_unidentified_search);
+    fn step_identified_search(self: Pin<&mut Self>) {
+        overlay::edit(self, EditedSpec::step_identified_search);
     }
 
     fn choose_rarity(self: Pin<&mut Self>, rarity: &QString) {

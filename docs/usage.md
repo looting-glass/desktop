@@ -62,9 +62,9 @@ back.
   click *Any Boots* to search only their exact base (hover it to see which). Click *Corrupted*
   to go from any, to not corrupted, to corrupted only. Uniques and gems start at their own state.
   Unidentified listings are left out, since their rolls are still a gamble, and an unidentified
-  item searches unidentified ones only. Click *Unidentified* to go round identified only,
-  unidentified only and either. Currency, gems and divination cards are never unidentified and
-  don't show it.
+  item searches unidentified ones only. Click *Identified* to go round identified only, either,
+  and unidentified only. Currency, gems and divination cards are never unidentified and don't
+  show it.
   Items search their own rarity: click *Rarity* to pick another, any non-unique, or any rarity.
   Click *Sellers* to switch between the listings your settings search (instant buyout by default)
   and any seller's, for when too few listings show.

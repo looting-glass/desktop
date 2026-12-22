@@ -129,10 +129,10 @@ impl EditedSpec {
         self.edit(|spec| spec.search_corrupted = spec.search_corrupted.next());
     }
 
-    /// Search the next unidentified state: no, yes, any, and round again from where the check
+    /// Search the next identified state: yes, any, no, and round again from where the check
     /// started. Only items that can be unidentified offer it.
-    pub fn step_unidentified_search(&mut self) {
-        self.edit(|spec| spec.search_unidentified = spec.search_unidentified.map(StateSearch::next));
+    pub fn step_identified_search(&mut self) {
+        self.edit(|spec| spec.search_identified = spec.search_identified.map(StateSearch::next));
     }
 
     /// Search `rarity`, picked from the overlay's list; only items with a rarity offer one.
@@ -206,7 +206,7 @@ mod tests {
             corrupted: false,
             search_corrupted: StateSearch::Any,
             search_rarity: Some(RaritySearch::Rare),
-            search_unidentified: Some(StateSearch::No),
+            search_identified: Some(StateSearch::Yes),
             class: "Boots".into(),
             item_level: Some(84),
             filters: vec![
@@ -317,10 +317,10 @@ mod tests {
     }
 
     #[test]
-    fn the_unidentified_search_steps_to_the_next_state() {
+    fn the_identified_search_steps_to_the_next_state() {
         let mut spec = edited();
-        spec.step_unidentified_search();
-        assert_eq!(spec.spec().search_unidentified, Some(StateSearch::Yes));
+        spec.step_identified_search();
+        assert_eq!(spec.spec().search_identified, Some(StateSearch::Any));
         assert!(spec.edited());
     }
 

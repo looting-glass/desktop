@@ -28,10 +28,10 @@ ColumnLayout {
     signal boundSet(int index, string bound, real value)
     signal boundCleared(int index, string bound)
     signal baseToggled()
-    // Each moves on to the next option: corrupted any, no or yes; unidentified no, yes or any;
+    // Each moves on to the next option: corrupted any, no or yes; identified yes, any or no;
     // sellers any and back.
     signal corruptedSearchClicked()
-    signal unidentifiedSearchClicked()
+    signal identifiedSearchClicked()
     signal sellersClicked()
     // A rarity picked from the list, by its name (`RaritySearch` in Rust).
     signal rarityChosen(string rarity)
@@ -97,17 +97,17 @@ ColumnLayout {
                 onToggled: editor.corruptedSearchClicked()
             }
             StateOption {
-                objectName: "unidentifiedOption"
+                objectName: "identifiedOption"
                 width: Math.min(implicitWidth, optionFlow.width)
                 accent: editor.palette.highlight
                 bar: editor.appTheme.selectionBar
                 faintText: editor.appTheme.faintText
                 // Currency, gems and divination cards are never unidentified: their spec leaves the
                 // value out, which `!= null` catches as it would a null.
-                visible: editor.hasSpec && editor.spec.search_unidentified != null
-                title: "Unidentified"
-                searched: visible ? editor.spec.search_unidentified : "any"
-                onToggled: editor.unidentifiedSearchClicked()
+                visible: editor.hasSpec && editor.spec.search_identified != null
+                title: "Identified"
+                searched: visible ? editor.spec.search_identified : "any"
+                onToggled: editor.identifiedSearchClicked()
             }
             SearchChoice {
                 objectName: "rarityOption"

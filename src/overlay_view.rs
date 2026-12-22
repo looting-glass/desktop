@@ -70,9 +70,9 @@ struct SpecValues<'a> {
     corrupted: bool,
     search_corrupted: StateSearch,
     search_rarity: Option<RaritySearch>,
-    /// Left out for items that are never unidentified, which show no Unidentified option.
+    /// Left out for items that are never unidentified, which show no Identified option.
     #[serde(skip_serializing_if = "Option::is_none")]
-    search_unidentified: Option<StateSearch>,
+    search_identified: Option<StateSearch>,
     status: ListingStatus,
     stat_tolerance: u32,
     /// The tolerance Widen spreads at.
@@ -94,7 +94,7 @@ impl<'a> From<&'a Spec> for SpecValues<'a> {
             corrupted: spec.corrupted,
             search_corrupted: spec.search_corrupted,
             search_rarity: spec.search_rarity,
-            search_unidentified: spec.search_unidentified,
+            search_identified: spec.search_identified,
             status: spec.status,
             stat_tolerance: spec.stat_tolerance,
             widened_tolerance: widened_tolerance(spec.stat_tolerance),
@@ -243,7 +243,7 @@ mod tests {
             corrupted: false,
             search_corrupted: StateSearch::Any,
             search_rarity: Some(RaritySearch::Rare),
-            search_unidentified: Some(StateSearch::No),
+            search_identified: Some(StateSearch::Yes),
             class: "Maps".into(),
             item_level: Some(81),
             filters: Vec::new(),
@@ -436,17 +436,17 @@ mod tests {
         );
         assert_eq!(
             json.spec,
-            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","search_unidentified":"no","status":"securable","stat_tolerance":20,"widened_tolerance":40,"widened":false,"can_widen":false}"#,
+            r#"{"class":"Maps","base":"Strand Map","use_base":false,"category":"map","item_level":81,"corrupted":false,"search_corrupted":"any","search_rarity":"rare","search_identified":"yes","status":"securable","stat_tolerance":20,"widened_tolerance":40,"widened":false,"can_widen":false}"#,
             "the filters are the SearchFilters model's rows"
         );
         assert!(json.map_info.starts_with(r#"{"class":"Maps","#) && json.map_info.ends_with(r#""search":null}"#), "{}", json.map_info);
     }
 
     #[test]
-    fn items_that_are_never_unidentified_show_no_unidentified_option() {
-        let currency = Spec { search_rarity: None, search_unidentified: None, ..spec() };
+    fn items_that_are_never_unidentified_show_no_identified_option() {
+        let currency = Spec { search_rarity: None, search_identified: None, ..spec() };
         let values = serde_json::to_value(SpecValues::from(&currency)).unwrap();
-        assert_eq!(values.get("search_unidentified"), None);
+        assert_eq!(values.get("search_identified"), None);
     }
 
     fn with_listings(count: usize) -> OverlayView {

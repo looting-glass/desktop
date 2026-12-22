@@ -126,7 +126,7 @@ pub struct Spec {
     /// `None` for items sold by name, which have no rarity to search.
     pub search_rarity: Option<RaritySearch>,
     /// `None` for items that are never unidentified, the same ones that have no rarity.
-    pub search_unidentified: Option<StateSearch>,
+    pub search_identified: Option<StateSearch>,
     pub class: String,
     pub item_level: Option<u32>,
     pub filters: Vec<Filter>,
@@ -312,9 +312,8 @@ fn build_query(spec: &Spec) -> Value {
     if let Some(corrupted) = spec.search_corrupted.required() {
         put("misc_filters", "corrupted", json!({ "option": corrupted.to_string() }));
     }
-    // The trade site asks whether an item is identified; the overlay, as the game, whether it isn't.
-    if let Some(unidentified) = spec.search_unidentified.and_then(StateSearch::required) {
-        put("misc_filters", "identified", json!({ "option": (!unidentified).to_string() }));
+    if let Some(identified) = spec.search_identified.and_then(StateSearch::required) {
+        put("misc_filters", "identified", json!({ "option": identified.to_string() }));
     }
     let mut stats = Vec::new();
     for f in spec.filters.iter().filter(|f| f.enabled) {
@@ -559,13 +558,12 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn unidentified_is_sent_as_the_trade_sites_identified_option_in_both_games() {
+    fn identified_is_sent_as_a_misc_filter_in_both_games() {
         for (sample, game) in [(include_str!("../../dev/boots.txt"), Game::Poe1), (include_str!("../../dev/boots-poe2.txt"), Game::Poe2)] {
             let mut spec = spec_for(sample, game);
-            // Flipped: the trade site asks whether an item is identified.
-            for (searched, sent) in [(StateSearch::Any, Value::Null), (StateSearch::No, json!("true")), (StateSearch::Yes, json!("false"))]
+            for (searched, sent) in [(StateSearch::Any, Value::Null), (StateSearch::No, json!("false")), (StateSearch::Yes, json!("true"))]
             {
-                spec.search_unidentified = Some(searched);
+                spec.search_identified = Some(searched);
                 assert_eq!(misc_option(&spec, "identified"), sent, "{game:?} {searched:?}");
                 assert_eq!(misc_option(&spec, "corrupted"), Value::Null, "{game:?}: corrupted stays any");
             }
@@ -617,7 +615,7 @@ pub(crate) mod tests {
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
-    /// filter), a min cleared, the exact base, clean and unidentified items only, any rarity but
+    /// filter), a min cleared, the exact base, clean items only, identified or not, any rarity but
     /// unique and any seller.
     fn edited_in_the_overlay(spec: Spec) -> Spec {
         let index = |label_part| spec.filters.iter().position(|f| f.label.contains(label_part)).unwrap();
@@ -628,7 +626,7 @@ pub(crate) mod tests {
         edited.clear_bound(speed, Bound::Min);
         edited.toggle_base();
         edited.step_corrupted_search();
-        edited.step_unidentified_search();
+        edited.step_identified_search();
         edited.choose_rarity(RaritySearch::NonUnique);
         edited.toggle_sellers();
         edited.searched()
@@ -645,7 +643,7 @@ pub(crate) mod tests {
                     "type": "Slink Boots",
                     "filters": {
                         "armour_filters": { "filters": { "ev": { "min": 312, "max": 400 } } },
-                        "misc_filters": { "filters": { "corrupted": { "option": "false" }, "identified": { "option": "false" } } },
+                        "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
                         "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
                     },
                     "stats": [{ "type": "and", "filters": [
@@ -668,7 +666,7 @@ pub(crate) mod tests {
                     "type": "Dragonscale Boots",
                     "filters": {
                         "equipment_filters": { "filters": { "ev": { "min": 372, "max": 400 } } },
-                        "misc_filters": { "filters": { "corrupted": { "option": "false" }, "identified": { "option": "false" } } },
+                        "misc_filters": { "filters": { "corrupted": { "option": "false" } } },
                         "type_filters": { "filters": { "rarity": { "option": "nonunique" } } },
                     },
                     "stats": [{ "type": "and", "filters": [

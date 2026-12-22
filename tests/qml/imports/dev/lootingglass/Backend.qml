@@ -129,7 +129,7 @@ QtObject {
     // As `trade::widened_tolerance`.
     function widenedTolerance(tolerance) { return tolerance * 2 }
     function stepCorruptedSearch() { recordEdit(["stepCorruptedSearch"]) }
-    function stepUnidentifiedSearch() { recordEdit(["stepUnidentifiedSearch"]) }
+    function stepIdentifiedSearch() { recordEdit(["stepIdentifiedSearch"]) }
     function chooseRarity(rarity) { recordEdit(["chooseRarity", rarity]) }
     function toggleSellers() { recordEdit(["toggleSellers"]) }
     function clickListing(row) { listingClicks = listingClicks.concat([row]) }

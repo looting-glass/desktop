@@ -4,7 +4,7 @@
 
 ### Upgrading
 
-* Searches now leave unidentified listings out, unless the item you check is unidentified. Click *Unidentified* in the overlay until it says *any* to include them.
+* Searches now leave unidentified listings out, unless the item you check is unidentified. Click *Identified* in the overlay until it says *any* to include them.
 
 ## [0.13.1](https://github.com/looting-glass/desktop/compare/v0.13.0...v0.13.1) (2026-12-20)
 

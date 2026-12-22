@@ -65,7 +65,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         // An unidentified item is priced apart from an identified one, its rolls still a gamble:
         // search the ones in the same state. Currency, gems and divination cards, which have no
         // rarity to search, are never unidentified.
-        search_unidentified: search_rarity.map(|_| StateSearch::matching(item.unidentified)),
+        search_identified: search_rarity.map(|_| StateSearch::matching(!item.unidentified)),
         class: item.class.clone(),
         item_level: item.item_level,
         filters,
@@ -454,10 +454,10 @@ mod tests {
         }
     }
 
-    /// The unidentified search the check of `sample`, an item text, starts with in `game`.
-    fn unidentified_search(sample: &str, game: Game) -> Option<StateSearch> {
+    /// The identified search the check of `sample`, an item text, starts with in `game`.
+    fn identified_search(sample: &str, game: Game) -> Option<StateSearch> {
         let data = GameData::from_replies(serde_json::json!({ "result": [] }), serde_json::json!([]));
-        default_search(&crate::item::parse(sample).unwrap(), &data, &Config { game, ..Config::default() }).search_unidentified
+        default_search(&crate::item::parse(sample).unwrap(), &data, &Config { game, ..Config::default() }).search_identified
     }
 
     #[test]
@@ -466,13 +466,13 @@ mod tests {
             (include_str!("../../dev/ring.txt"), include_str!("../../dev/ring-unidentified.txt"), Game::Poe1),
             (include_str!("../../dev/ring-poe2.txt"), include_str!("../../dev/mace-unidentified-poe2.txt"), Game::Poe2),
         ] {
-            assert_eq!(unidentified_search(identified, game), Some(StateSearch::No), "{game:?}");
-            assert_eq!(unidentified_search(unidentified, game), Some(StateSearch::Yes), "{game:?}");
+            assert_eq!(identified_search(identified, game), Some(StateSearch::Yes), "{game:?}");
+            assert_eq!(identified_search(unidentified, game), Some(StateSearch::No), "{game:?}");
         }
     }
 
     #[test]
-    fn gear_maps_and_uniques_offer_the_unidentified_search() {
+    fn gear_maps_and_uniques_offer_the_identified_search() {
         for (sample, game) in [
             (include_str!("../../dev/boots.txt"), Game::Poe1),
             (include_str!("../../dev/unique.txt"), Game::Poe1),
@@ -480,7 +480,7 @@ mod tests {
             (include_str!("../../dev/map.txt"), Game::Poe1),
             (include_str!("../../dev/waystone-rare-poe2.txt"), Game::Poe2),
         ] {
-            assert_eq!(unidentified_search(sample, game), Some(StateSearch::No), "{sample}");
+            assert_eq!(identified_search(sample, game), Some(StateSearch::Yes), "{sample}");
         }
     }
 
@@ -494,7 +494,7 @@ mod tests {
             (gem, Game::Poe1),
             (card, Game::Poe1),
         ] {
-            assert_eq!(unidentified_search(sample, game), None, "{sample}");
+            assert_eq!(identified_search(sample, game), None, "{sample}");
         }
     }
 

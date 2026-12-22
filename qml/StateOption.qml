@@ -1,6 +1,6 @@
 import QtQuick
 
-// A whole-search option for a state an item can be in, such as Corrupted or Unidentified, which
+// A whole-search option for a state an item can be in, such as Corrupted or Identified, which
 // each click moves on to the next of any, no and yes (`StateSearch` in Rust). Any narrows nothing,
 // so it shows off.
 SearchOption {

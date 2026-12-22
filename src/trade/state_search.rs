@@ -1,11 +1,11 @@
-//! Whether a search asks for items in a state the item text marks, such as corrupted or
-//! unidentified, from an overlay option that cycles through any, no and yes.
+//! Whether a search asks for items in a state such as corrupted or identified, from an overlay
+//! option that cycles through any, no and yes.
 
 use crate::named_enum::named_enum;
 use serde::Serialize;
 
-/// Whether a search asks for items in a state such as "Corrupted" or "Unidentified". Serialized as
-/// its [name](Self::name), which the overlay shows as is ("Corrupted: any").
+/// Whether a search asks for items in a state such as corrupted or identified. Serialized as its
+/// [name](Self::name), which the overlay shows as is ("Corrupted: any").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(into = "&'static str")]
 pub enum StateSearch {
@@ -23,7 +23,7 @@ impl StateSearch {
     }
 
     /// The one a click on the overlay's option moves to: any → no → yes → any. An option that
-    /// starts at no goes round the same way: no → yes → any.
+    /// starts at yes goes round the same way: yes → any → no.
     pub fn next(self) -> Self {
         match self {
             Self::Any => Self::No,
@@ -59,8 +59,8 @@ mod tests {
     #[test]
     fn cycles_through_all_three_from_any_start() {
         assert_eq!(cycle_from(Any), [No, Yes, Any], "Corrupted, which starts at any");
-        assert_eq!(cycle_from(No), [Yes, Any, No], "Unidentified, which starts at no");
-        assert_eq!(cycle_from(Yes), [Any, No, Yes], "either, for a corrupted or unidentified item");
+        assert_eq!(cycle_from(No), [Yes, Any, No], "a clean unique's Corrupted, or an unidentified item's Identified");
+        assert_eq!(cycle_from(Yes), [Any, No, Yes], "Identified, or a corrupted unique's Corrupted");
     }
 
     #[test]
