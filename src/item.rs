@@ -168,6 +168,26 @@ pub struct Item {
 pub struct MapInfo {
     pub tier: Option<u32>,
     pub bonuses: Vec<(String, u32)>,
+    /// A PoE 1 map's blight, which sells it apart from a plain one of its tier.
+    pub blight: Option<Blight>,
+}
+
+/// How blighted a PoE 1 map is, as its name starts: "Blighted Tower Map", "Blight-ravaged Tower
+/// Map".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Blight {
+    Blighted,
+    Ravaged,
+}
+
+impl Blight {
+    /// The blight a map's base line names, and the map's base without it.
+    fn split(base: &str) -> (Option<Blight>, &str) {
+        [("Blighted ", Blight::Blighted), ("Blight-ravaged ", Blight::Ravaged)]
+            .into_iter()
+            .find_map(|(prefix, blight)| Some((Some(blight), base.strip_prefix(prefix)?)))
+            .unwrap_or((None, base))
+    }
 }
 
 /// Weapon damage lines, as average damage per hit.
@@ -347,6 +367,10 @@ pub fn parse(text: &str) -> Option<Item> {
         // "Map (Tier 12)" / "Waystone (Tier 15)": the base names only the tier.
         if let Some(t) = it.base.split("(Tier ").nth(1).and_then(leading_num) {
             it.map.get_or_insert_with(MapInfo::default).tier = Some(t);
+        }
+        if let (Some(blight), base) = Blight::split(&it.base) {
+            it.base = base.to_string();
+            it.map.get_or_insert_with(MapInfo::default).blight = Some(blight);
         }
     }
     let unlabelled = unlabelled_kind(&it.class);
@@ -687,6 +711,15 @@ mod tests {
         assert_eq!(fatigue.ranges, vec![(25.0, 30.0)], "a range listed high to low is put in order");
 
         assert!(!parse(RING).unwrap().is_map());
+    }
+
+    #[test]
+    fn a_blighted_maps_name_says_its_blight_and_its_base() {
+        let blighted = parse(include_str!("../dev/map-blighted.txt")).unwrap();
+        assert_eq!((blighted.base.as_str(), blighted.map.unwrap().blight), ("Tower Map", Some(Blight::Blighted)));
+        let ravaged = parse("Item Class: Maps\nRarity: Rare\nGrim Rest\nBlight-ravaged Tower Map\n--------\nMap Tier: 16\n").unwrap();
+        assert_eq!((ravaged.base.as_str(), ravaged.map.unwrap().blight), ("Tower Map", Some(Blight::Ravaged)));
+        assert_eq!(parse(include_str!("../dev/map.txt")).unwrap().map.unwrap().blight, None);
     }
 
     #[test]

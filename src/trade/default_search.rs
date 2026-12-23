@@ -9,7 +9,7 @@ use super::stat_match::{StatMatch, mod_stats};
 use super::stat_scope::stat_for;
 use super::{Filter, FilterId, ItemFilter, RaritySearch, Spec, StateSearch};
 use crate::config::{Config, Game, TradeConfig};
-use crate::item::{CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
+use crate::item::{Blight, CURRENCY_QUALITY, Exceptional, Item, Mod, ModKind, Rarity, ranges_text, roll_range, values_text};
 use crate::pseudo;
 use std::borrow::Cow;
 
@@ -25,6 +25,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         influence_filters(item, game, data),
         map_tier_filter(item).into_iter().collect(),
         waystone_bonus_filters(item, cfg.trade.stat_tolerance),
+        blight_filter(item).into_iter().collect(),
         flag_filters(item, game),
     ]
     .concat();
@@ -254,6 +255,15 @@ const WAYSTONE_BONUSES: &[WaystoneBonus] = &[
     WaystoneBonus { label: "Monster Effectiveness", key: "map_magic_monsters", starts_on: false },
     WaystoneBonus { label: "Waystone Drop Chance", key: "map_bonus", starts_on: false },
 ];
+
+/// A blighted map is priced apart from a plain one of its tier.
+fn blight_filter(item: &Item) -> Option<Filter> {
+    let (key, label) = match item.map.as_ref()?.blight? {
+        Blight::Blighted => ("map_blighted", "Blighted Map"),
+        Blight::Ravaged => ("map_uberblighted", "Blight-ravaged Map"),
+    };
+    Some(filter(ItemFilter::Map.id(key), label.into(), "property", true, Bounds::ANY))
+}
 
 /// The special-item flags the game's trade site can search; on unless the item is unique, or the
 /// flag is a veiled mod.

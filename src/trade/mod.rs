@@ -276,6 +276,14 @@ fn num(x: f64) -> Value {
     if x.fract() == 0.0 && x.abs() < 1e15 { json!(x as i64) } else { json!(x) }
 }
 
+/// A filter's part of its group in the query: yes for a yes/no filter, else its range.
+fn value(f: &Filter) -> Value {
+    match f.comparison {
+        Comparison::Presence => json!({ "option": "true" }),
+        Comparison::AtLeast | Comparison::Range => range(f),
+    }
+}
+
 fn range(f: &Filter) -> Value {
     let mut v = json!({});
     if let Some(m) = f.min {
@@ -332,9 +340,9 @@ fn build_query(spec: &Spec) -> Value {
                 let g = if k == "gem_level" { "misc_filters" } else { lvl_group };
                 put(g, k, range(f));
             }
-            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, range(f)),
+            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, value(f)),
             FilterId::Item(ItemFilter::Socket, k) => put("socket_filters", k, range(f)),
-            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, json!({ "option": "true" })),
+            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, value(f)),
             FilterId::StatOption { stat, option } => {
                 let option = option.parse::<i64>().map_or_else(|_| json!(option), |n| json!(n));
                 stats.push(json!({ "id": stat, "value": { "option": option } }));
@@ -673,6 +681,19 @@ pub(crate) mod tests {
         let map_filters: Vec<String> =
             s.filters.iter().filter(|f| matches!(f.id, FilterId::Item(ItemFilter::Map, _))).map(|f| f.id.to_string()).collect();
         assert_eq!(map_filters, ["map:map_tier"]);
+    }
+
+    #[test]
+    fn blighted_maps_search_their_blight() {
+        let blighted = spec_for(include_str!("../../dev/map-blighted.txt"), Game::Poe1);
+        assert!(by_id(&blighted, "map:map_blighted").enabled);
+        let q = build_query(&blighted);
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_blighted"], json!({ "option": "true" }));
+        let ravaged = parse("Item Class: Maps\nRarity: Rare\nGrim Rest\nBlight-ravaged Tower Map\n--------\nMap Tier: 16\n").unwrap();
+        let ravaged = block(prepare(&ravaged, &cfg(Game::Poe1))).unwrap();
+        assert_eq!(build_query(&ravaged)["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
+        let plain = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
+        assert!(!plain.filters.iter().any(|f| f.label.contains("Blight")));
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
