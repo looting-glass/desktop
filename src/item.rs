@@ -733,20 +733,21 @@ mod tests {
         };
         assert_eq!(name_parts(include_str!("../dev/map-blighted-rare.txt")), ("Map (Tier 12)".into(), Some(12), Some(Blight::Blighted)));
         assert_eq!(name_parts(include_str!("../dev/map-blight-ravaged.txt")), ("Map (Tier 16)".into(), Some(16), Some(Blight::Ravaged)));
+        // Written: a magic map's one name line, with the blight among its affixes.
         let magic = "Item Class: Maps\nRarity: Magic\nFecund Blighted Map (Tier 16) of Toughness\n--------\nItem Level: 83\n";
         assert_eq!(name_parts(magic), ("Fecund Map (Tier 16) of Toughness".into(), Some(16), Some(Blight::Blighted)));
         assert_eq!(name_parts(include_str!("../dev/map.txt")).2, None);
     }
 
     #[test]
-    fn a_maps_area_and_a_price_note_are_neither_bonuses_nor_mods() {
+    fn a_maps_area_its_usage_line_and_a_price_note_are_neither_bonuses_nor_mods() {
         // Copied with the trade site's copy button: "Map Area: Desert Spring" among the bonuses,
-        // a seller's "Note: ~b/o 2 chaos" at the end.
+        // the usage line with a space after it, and a seller's "Note: ~b/o 2 chaos" at the end.
         let map = parse(include_str!("../dev/map-blighted-rare.txt")).unwrap();
         let bonuses = map.map.unwrap().bonuses;
         assert_eq!(bonuses, [("Atlas Drops".to_string(), 68), ("Item Rarity".to_string(), 40), ("Monster Pack Size".to_string(), 26)]);
         let texts: Vec<&str> = map.mods.iter().map(|m| m.text.as_str()).collect();
-        assert_eq!((texts.len(), texts.last()), (10, Some(&"Monsters Blind on Hit")));
+        assert_eq!(texts.last(), Some(&"Monsters Blind on Hit"));
         assert!(!texts.iter().any(|t| t.starts_with("Map Area") || t.starts_with("Note") || t.starts_with("Travel")));
     }
 

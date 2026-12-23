@@ -52,8 +52,8 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Area contains a Mirage"),
     (None, "#% increased Magic Monsters"),
     (None, "Monsters reflect #% of Elemental Damage"),
-    // A blighted map's mods (`dev/map-blighted-rare.txt`), and its implicits, which a copy from
-    // the trade site doesn't mark.
+    // A blighted map's mods (`dev/map-blighted-rare.txt`). Its implicits, unmarked in that copy,
+    // have no explicit stat here or on the trade site.
     (Some("349586058"), "Area has patches of Chilled Ground"),
     (Some("1890519597"), "#% increased Monster Damage"),
     (Some("124877078"), "Unique Boss deals #% increased Damage"),

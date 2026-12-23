@@ -687,18 +687,18 @@ pub(crate) mod tests {
                 .collect()
         };
         let row = |id: &str, label: &str, min: f64, on: bool| (id.to_string(), label.to_string(), Some(min), on);
-        let s = spec_for(include_str!("../../dev/map-juiced.txt"), Game::Poe1);
+        let s = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
         assert_eq!(
             bonuses(&s),
             [
-                row("map:map_bonus", "Atlas Drops: +31%", 31.0, false),
-                row("map:map_iir", "Item Rarity: +38%", 38.0, true),
-                row("map:map_packsize", "Monster Pack Size: +24%", 24.0, false),
+                row("map:map_bonus", "Atlas Drops: +46%", 46.0, false),
+                row("map:map_iir", "Item Rarity: +28%", 28.0, true),
+                row("map:map_packsize", "Monster Pack Size: +18%", 18.0, false),
             ]
         );
-        assert_eq!(build_query(&s)["query"]["filters"]["map_filters"]["filters"]["map_iir"], json!({ "min": 38 }));
-        // Older maps, copied in the game's older form, still show their item quantity, and the
-        // trade site still filters on it.
+        assert_eq!(build_query(&s)["query"]["filters"]["map_filters"]["filters"]["map_iir"], json!({ "min": 28 }));
+        // Written, not copied: older maps, in the game's older copy form, still show their item
+        // quantity, and the trade site still filters on it.
         let older = "Item Class: Maps\nRarity: Rare\nGrim Reaches\nTower Map\n--------\nMap Tier: 16\nItem Quantity: +72% (augmented)\n--------\nItem Level: 83\n";
         assert_eq!(bonuses(&spec_for(older, Game::Poe1)), [row("map:map_iiq", "Item Quantity: +72%", 72.0, true)]);
     }
@@ -713,20 +713,25 @@ pub(crate) mod tests {
             (&map_filters["map_blighted"], &map_filters["map_tier"]),
             (&json!({ "option": "true" }), &json!({ "min": 12, "max": 12 }))
         );
-        let bonuses: Vec<(&str, Option<f64>)> =
-            ["map:map_bonus", "map:map_iir", "map:map_packsize"].map(|id| (id, by_id(&blighted, id).min)).to_vec();
-        assert_eq!(bonuses, [("map:map_bonus", Some(68.0)), ("map:map_iir", Some(40.0)), ("map:map_packsize", Some(26.0))]);
-        assert_eq!(filter(&blighted, "+40% Monster Elemental Resistances").id.to_string(), "explicit.stat_1054098949");
-        assert_eq!(filter(&blighted, "Unique Boss deals 25% increased Damage").id.to_string(), "explicit.stat_124877078");
-        // Its implicits, unmarked in the trade site's copy, find no explicit stat and are left out:
-        // the blight filter already says what they do.
-        assert!(!blighted.filters.iter().any(|f| f.label.contains("Fungal") || f.label.contains("Natural inhabitants")));
         let ravaged = spec_for(include_str!("../../dev/map-blight-ravaged.txt"), Game::Poe1);
         let q = build_query(&ravaged);
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"], json!({ "min": 16, "max": 16 }));
         let plain = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
         assert!(!plain.filters.iter().any(|f| f.label.contains("Blight")));
+    }
+
+    #[test]
+    fn a_blighted_maps_mods_are_searched_but_not_its_blight_implicits() {
+        let s = spec_for(include_str!("../../dev/map-blighted-rare.txt"), Game::Poe1);
+        assert_eq!(filter(&s, "+40% Monster Elemental Resistances").id.to_string(), "explicit.stat_1054098949");
+        assert_eq!(filter(&s, "Unique Boss deals 25% increased Damage").id.to_string(), "explicit.stat_124877078");
+        // The game's Ctrl+C marks implicits "(implicit)"; a copy from the trade site doesn't, so
+        // these are read as explicit mods. The trade site lists them only as implicit stats, so
+        // no explicit stat matches and they're left out, which costs nothing: the blight filter
+        // already says what they do.
+        let implicits = ["Area is infested with Fungal Growths", "Natural inhabitants of this area have been removed"];
+        assert!(!s.filters.iter().any(|f| implicits.iter().any(|line| f.label.contains(line))));
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
