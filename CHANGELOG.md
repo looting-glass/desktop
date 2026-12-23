@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.3](https://github.com/looting-glass/desktop/compare/v0.13.2...v0.13.3) (2026-12-23)
+
+### Bug Fixes
+
+* **trade:** search PoE 1 map bonuses, cluster jewel types, transfigured gems, relics and blighted maps ([#291](https://github.com/looting-glass/desktop/pull/291))
+* **trade:** search PoE 2 Spirit, waystone bonuses, granted skills, relic and "less" mods ([#290](https://github.com/looting-glass/desktop/pull/290))
+* **trade:** match stats with numbers of their own or a label after the text ([#289](https://github.com/looting-glass/desktop/pull/289))
+
 ## [0.13.2](https://github.com/looting-glass/desktop/compare/v0.13.1...v0.13.2) (2026-12-22)
 
 ### Upgrading
