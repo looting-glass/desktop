@@ -37,6 +37,10 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Allies in your Presence deal #% increased Damage"),
     (None, "Allies in your Presence have #% increased Attack Speed"),
     (None, "+# to Level of all Minion Skills"),
+    (None, "Grants Skill: Level # Skeletal Warrior Minion"),
+    // A PoE 2 relic's mods (`dev/relic-poe2.txt`).
+    (None, "#% increased Honour restored"),
+    (None, "#% increased maximum Honour"),
     (None, "+#% to Fire and Cold Resistances"),
     (None, "Adds # Passive Skills"),
     (None, "# Added Passive Skills are Jewel Sockets"),
@@ -48,6 +52,8 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Area contains a Mirage"),
     (None, "#% increased Magic Monsters"),
     (None, "Monsters reflect #% of Elemental Damage"),
+    // A PoE 2 waystone's "less" mod (`dev/waystone-poe2.txt`), listed only as "more".
+    (None, "Players have #% more Cooldown Recovery Rate"),
     // PoE 2 tablet mods (`dev/tablet-*.txt`), worded as the trade site lists them.
     (None, "Breaches in Map have #% increased Pack Size"),
     (None, "Delirium Fog in Map applies #% increased Deliriousness to Players"),
@@ -97,7 +103,7 @@ const PSEUDO_POE1: &[(&str, &str)] = &[
     ("pseudo_has_hunter_influence", "Has Hunter Influence"),
     ("pseudo_has_warlord_influence", "Has Warlord Influence"),
 ];
-const GROUPS: &[&str] = &["explicit", "implicit", "desecrated", "fractured", "crafted", "rune", "enchant"];
+const GROUPS: &[&str] = &["explicit", "implicit", "desecrated", "fractured", "crafted", "rune", "enchant", "skill", "sanctum"];
 const BASES: &[&str] = &[
     "Slink Boots",
     "Dragonscale Boots",
@@ -109,6 +115,7 @@ const BASES: &[&str] = &[
     "Large Cluster Jewel",
     "Expert Hexer's Robe",
     "Prospero's Coin",
+    "Urn Relic",
 ];
 /// (amount, currency) for the fake listings, cheapest first.
 const PRICES: &[(f64, &str)] = &[

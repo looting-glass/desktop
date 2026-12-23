@@ -1,8 +1,9 @@
 //! Which trade stat an item's mod is. The trade site lists most stats as the game writes them, but
 //! PoE 2's list words some differently: "# to maximum Mana" for "+13 to maximum Mana", only
-//! "#% increased Pack Size" for "19% reduced Pack Size", "an additional wave" for "5 additional
-//! waves", and a tablet's two implicit lines as one stat. Both games' lists keep the numbers of a
-//! stat that never roll: "#% chance to gain Onslaught for 4 seconds on Kill".
+//! "#% increased Pack Size" for "19% reduced Pack Size" and "#% more Cooldown Recovery Rate" for
+//! "28% less", "an additional wave" for "5 additional waves", and a tablet's two implicit lines
+//! as one stat. Both games' lists keep the numbers of a stat that never roll: "#% chance to gain
+//! Onslaught for 4 seconds on Kill".
 
 use super::game_data::GameData;
 use super::stat_scope::StatScope;
@@ -26,7 +27,7 @@ pub(super) struct StatMatch<'d> {
     /// Matched by the mod's full text, numbers included, as option stats are listed ("Added Small
     /// Passive Skills grant: 12% increased Fire Damage"): there's no roll left to compare.
     pub by_text: bool,
-    /// A "reduced" mod matched to its "increased" stat.
+    /// A "reduced" or "less" mod matched to its "increased" or "more" stat.
     negated: bool,
 }
 
@@ -68,11 +69,14 @@ struct Wording {
     lines_per_stat: usize,
     /// Stats are listed without their leading "+" ("# to maximum Mana").
     drops_plus: bool,
-    /// A "reduced" mod is listed only as its "increased" stat.
-    reduced_as_increased: bool,
+    /// A "reduced" or "less" mod is listed only as its "increased" or "more" stat.
+    negative_as_positive: bool,
     /// A counted stat is written for one ("an additional wave", "# use remaining").
     written_for_one: bool,
 }
+
+/// The words of a negative roll and of the stat it's listed under: 19% reduced is -19% increased.
+const NEGATIVE_AS_POSITIVE: [(&str, &str); 2] = [("#% reduced ", "#% increased "), ("#% less ", "#% more ")];
 
 /// A way to find a group's stats by text in the trade data: [`GameData::stats`] or
 /// [`GameData::stats_for_any_count`].
@@ -83,8 +87,8 @@ impl Wording {
         match game {
             // Seen in PoE 2's list only. PoE 1's keeps the leading "+", so dropping it there could
             // match a different stat.
-            Game::Poe1 => Wording { lines_per_stat: 1, drops_plus: false, reduced_as_increased: false, written_for_one: false },
-            Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, reduced_as_increased: true, written_for_one: true },
+            Game::Poe1 => Wording { lines_per_stat: 1, drops_plus: false, negative_as_positive: false, written_for_one: false },
+            Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, negative_as_positive: true, written_for_one: true },
         }
     }
 
@@ -116,10 +120,11 @@ impl Wording {
     fn spellings(&self, template: &str) -> Vec<(String, bool)> {
         let without_plus = if self.drops_plus { template.replace("+#", "#") } else { template.to_string() };
         let mut spellings = vec![(template.to_string(), false), (without_plus.clone(), false)];
-        if self.reduced_as_increased {
-            spellings.push((without_plus.replacen("#% reduced ", "#% increased ", 1), true));
+        if self.negative_as_positive {
+            let positive = NEGATIVE_AS_POSITIVE.iter().map(|(negative, positive)| without_plus.replacen(negative, positive, 1));
+            spellings.extend(positive.filter(|text| *text != without_plus).map(|text| (text, true)));
         }
-        // Each text once, where a rewording changed nothing.
+        // Each text once, where dropping the "+" changed nothing.
         spellings.dedup_by(|later, earlier| later.0 == earlier.0);
         spellings
     }
