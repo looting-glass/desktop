@@ -1,6 +1,6 @@
 pkgbase = lootingglass-bin
 	pkgdesc = Wayland-native price checker for Path of Exile 1 and 2
-	pkgver = 0.13.2
+	pkgver = 0.13.3
 	pkgrel = 1
 	url = https://github.com/looting-glass/desktop
 	arch = x86_64
@@ -21,7 +21,7 @@ pkgbase = lootingglass-bin
 	conflicts = lootingglass
 	options = !strip
 	options = !debug
-	source = https://github.com/looting-glass/desktop/releases/download/v0.13.2/lootingglass-0.13.2-x86_64.tar.gz
-	sha256sums = d7880efc24a0e57e1f833a2d0a7e0f84fcc34cf586ff0bbd0109484db958da60
+	source = https://github.com/looting-glass/desktop/releases/download/v0.13.3/lootingglass-0.13.3-x86_64.tar.gz
+	sha256sums = 6854c48a7b64ca5a36aca00b653b9297a822bc17ee4caaec9ad04dcb6bd5e809
 
 pkgname = lootingglass-bin
