@@ -73,8 +73,8 @@ back.
   the row for the possible roll range ("50–59"). A mod with no tier that isn't an ordinary
   explicit one shows its kind there instead: *Implicit*, *Rune*, *Fractured*, *Crafted*,
   *Enchant*, *Desecrated*, *Skill* (a PoE 2 weapon's "Grants Skill: Level 17 …") or *Sanctum* (a
-  relic's mods). Optionally, the filter minimum is the bottom of the roll's tier
-  instead of the tolerance (see [Configuration](configuration.md#trade)).
+  relic's mods). Optionally, the filter minimum is the bottom of the roll's tier instead of the
+  tolerance (see [Configuration](configuration.md#trade)).
 - **Sockets and influences.** PoE 1 links and sockets (5- and 6-links are searched by default),
   Shaper, Elder and Conqueror influences, fractured, synthesised, Searing Exarch, Eater of Worlds
   and veiled items. PoE 2 rune sockets, with the socketed runes as their own mods.
