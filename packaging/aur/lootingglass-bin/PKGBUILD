@@ -2,7 +2,7 @@
 
 pkgname=lootingglass-bin
 _pkgname=lootingglass
-pkgver=0.13.2
+pkgver=0.13.3
 pkgrel=1
 pkgdesc="Wayland-native price checker for Path of Exile 1 and 2"
 arch=('x86_64')
@@ -28,7 +28,7 @@ provides=("$_pkgname")
 conflicts=("$_pkgname")
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/$_pkgname-$pkgver-x86_64.tar.gz")
-sha256sums=('d7880efc24a0e57e1f833a2d0a7e0f84fcc34cf586ff0bbd0109484db958da60')
+sha256sums=('6854c48a7b64ca5a36aca00b653b9297a822bc17ee4caaec9ad04dcb6bd5e809')
 
 package() {
   cd "$_pkgname-$pkgver-x86_64"
