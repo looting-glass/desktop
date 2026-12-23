@@ -59,10 +59,14 @@ pub enum ModKind {
     Enchant,
     Implicit,
     Rune,
+    /// A skill the item grants at a level: "Grants Skill: Level 17 Skeletal Warrior Minion".
+    Skill,
     Fractured,
     Explicit,
     Desecrated,
     Crafted,
+    /// A relic's mod, for the Trial of the Sekhemas: "10% increased Honour restored".
+    Sanctum,
 }
 
 // Named as the trade API's `/data/stats` groups and a fetched mod's `domain`; `ALL` runs in the
@@ -71,10 +75,12 @@ named_enum!(ModKind, "mod kind", {
     Enchant => "enchant",
     Implicit => "implicit",
     Rune => "rune",
+    Skill => "skill",
     Fractured => "fractured",
     Explicit => "explicit",
     Desecrated => "desecrated",
     Crafted => "crafted",
+    Sanctum => "sanctum",
 });
 
 impl ModKind {
@@ -84,10 +90,12 @@ impl ModKind {
             ModKind::Enchant => "Enchant",
             ModKind::Implicit => "Implicit",
             ModKind::Rune => "Rune",
+            ModKind::Skill => "Skill",
             ModKind::Fractured => "Fractured",
             ModKind::Explicit => "Explicit",
             ModKind::Desecrated => "Desecrated",
             ModKind::Crafted => "Crafted",
+            ModKind::Sanctum => "Sanctum",
         }
     }
 }
@@ -138,7 +146,8 @@ pub struct Item {
     pub unidentified: bool,
     /// Item shows local defence/weapon properties, so local stat variants should be preferred.
     pub has_local_props: bool,
-    /// Defence properties as trade filter keys: ("ar"|"ev"|"es"|"ward"|"block", value).
+    /// Defences, block and Spirit as trade filter keys:
+    /// ("ar"|"ev"|"es"|"ward"|"block"|"spirit", value).
     pub props: Vec<(&'static str, f64)>,
     pub weapon: Option<Weapon>,
     pub mods: Vec<Mod>,
@@ -235,7 +244,8 @@ impl Item {
     }
 }
 
-const DEFENCES: &[(&str, &str)] = &[
+/// Properties by the start of their line, with their trade filter key.
+const PROPERTIES: &[(&str, &str)] = &[
     ("Armour: ", "ar"),
     ("Evasion Rating: ", "ev"),
     ("Evasion: ", "ev"),
@@ -243,6 +253,7 @@ const DEFENCES: &[(&str, &str)] = &[
     ("Ward: ", "ward"),
     ("Chance to Block: ", "block"),
     ("Block chance: ", "block"),
+    ("Spirit: ", "spirit"),
 ];
 
 const LOCAL_PROPS: &[&str] = &[
@@ -289,6 +300,12 @@ const SUFFIXES: &[(&str, ModKind)] = &[
     (" (desecrated)", ModKind::Desecrated),
 ];
 
+/// A skill an item grants: "Grants Skill: Level 17 Skeletal Warrior Minion".
+const GRANTED_SKILL: &str = "Grants Skill: ";
+
+/// The starts of mod lines written "<label>: <stat>", which would otherwise read as properties.
+const LABELLED_MODS: &[&str] = &["Added Small Passive Skills grant: ", GRANTED_SKILL];
+
 fn leading_num(s: &str) -> Option<u32> {
     let s: String = s.chars().filter(|c| *c != ',' && *c != '+').collect();
     NUM.find(&s)?.as_str().split('.').next()?.parse().ok()
@@ -333,6 +350,7 @@ pub fn parse(text: &str) -> Option<Item> {
             it.map.get_or_insert_with(MapInfo::default).tier = Some(t);
         }
     }
+    let unlabelled = unlabelled_kind(&it.class);
     for sec in &sections[1..] {
         let is_requirements = sec[0].starts_with("Requirements");
         // Advanced descriptions put the mod kind and tier in a `{ … }` header above its line(s);
@@ -391,17 +409,14 @@ pub fn parse(text: &str) -> Option<Item> {
                 } else if let Some(v) = line.strip_prefix("Critical Strike Chance: ").or(line.strip_prefix("Critical Hit Chance: ")) {
                     w.crit = first_float(v);
                 }
-                if let Some((p, key)) = DEFENCES.iter().find(|(p, _)| line.starts_with(p))
+                if let Some((p, key)) = PROPERTIES.iter().find(|(p, _)| line.starts_with(p))
                     && let Some(v) = leading_num(&line[p.len()..])
                 {
                     it.props.push((key, v as f64));
                 }
-            } else if (!line.contains(": ") || line.starts_with("Added Small Passive Skills grant: ")) && !is_requirements {
-                let mut m = parse_mod(line);
+            } else if (!line.contains(": ") || LABELLED_MODS.iter().any(|label| line.starts_with(label))) && !is_requirements {
+                let mut m = parse_mod(line, header.unwrap_or(unlabelled));
                 m.tier = header_tier;
-                if let (ModKind::Explicit, Some(k)) = (m.kind, header) {
-                    m.kind = k;
-                }
                 it.mods.push(m);
             }
         }
@@ -418,6 +433,12 @@ fn base_type(line: &str) -> &str {
         base = base.strip_prefix(prefix).unwrap_or(base);
     }
     base
+}
+
+/// The kind of an item's mod lines that nothing else names: explicit, but a relic's are the trade
+/// site's sanctum stats.
+fn unlabelled_kind(class: &str) -> ModKind {
+    if class == "Relics" { ModKind::Sanctum } else { ModKind::Explicit }
 }
 
 fn header_kind(header: &str) -> Option<ModKind> {
@@ -481,8 +502,10 @@ fn number_text(x: f64) -> String {
     if x.fract() == 0.0 { format!("{x:.0}") } else { format!("{x}") }
 }
 
-fn parse_mod(line: &str) -> Mod {
-    let mut kind = ModKind::Explicit;
+/// The mod on `line`, of the kind its suffix names, else a skill granted at a level, else
+/// `unlabelled`: what its advanced description header or its item says.
+fn parse_mod(line: &str, unlabelled: ModKind) -> Mod {
+    let mut kind = None;
     // Advanced descriptions flag some map mods: "Area has increased monster variety — Unscalable Value".
     let line = line.strip_suffix(" — Unscalable Value").unwrap_or(line);
     let clean = without_markup(line);
@@ -492,11 +515,15 @@ fn parse_mod(line: &str) -> Mod {
     let mut text = line;
     for (suf, k) in SUFFIXES {
         if let Some(t) = line.strip_suffix(suf) {
-            kind = *k;
+            kind = Some(*k);
             text = t;
             break;
         }
     }
+    // A skill granted without a level, such as a shield's "Grants Skill: Raise Shield", isn't a
+    // skill stat: the trade site lists only the levelled ones there.
+    let granted_at_a_level = text.strip_prefix(GRANTED_SKILL).is_some_and(|skill| skill.starts_with("Level "));
+    let kind = kind.unwrap_or(if granted_at_a_level { ModKind::Skill } else { unlabelled });
     Mod {
         kind,
         text: text.to_string(),
@@ -549,11 +576,13 @@ mod tests {
     fn parses_poe2_advanced_description() {
         let it = parse(include_str!("../dev/sceptre-poe2.txt")).unwrap();
         assert!(it.has_local_props, "Spirit: makes increased Spirit local");
+        assert_eq!(it.props, vec![("spirit", 144.0)]);
         let t: Vec<(&str, &str)> = it.mods.iter().map(|m| (m.kind.name(), m.template.as_str())).collect();
         assert_eq!(
             t,
             vec![
                 ("rune", "Minions in your Presence have Onslaught while you are on Low Runic Ward"),
+                ("skill", "Grants Skill: Level # Skeletal Warrior Minion"),
                 ("explicit", "Allies in your Presence deal #% increased Damage"),
                 ("explicit", "+# to maximum Mana"),
                 ("desecrated", "#% increased Spirit"),
@@ -562,11 +591,41 @@ mod tests {
                 ("explicit", "+# to Level of all Minion Skills"),
             ]
         );
-        assert_eq!(it.mods[1].values, vec![74.0]);
+        assert_eq!(it.mods[2].values, vec![74.0]);
         assert_eq!((it.mods[0].tier, it.mods[0].ranges.len()), (None, 0), "rune mods have no header");
-        assert_eq!((it.mods[1].tier, &it.mods[1].ranges), (Some(4), &vec![(65.0, 74.0)]));
-        assert_eq!((it.mods[2].tier, &it.mods[2].ranges), (Some(11), &vec![(10.0, 14.0)]));
-        assert_eq!((it.mods[6].tier, it.mods[6].ranges.len()), (Some(1), 0), "fixed value, no range");
+        assert_eq!((it.mods[2].tier, &it.mods[2].ranges), (Some(4), &vec![(65.0, 74.0)]));
+        assert_eq!((it.mods[3].tier, &it.mods[3].ranges), (Some(11), &vec![(10.0, 14.0)]));
+        assert_eq!((it.mods[7].tier, it.mods[7].ranges.len()), (Some(1), 0), "fixed value, no range");
+    }
+
+    #[test]
+    fn a_granted_skill_with_a_level_is_a_skill_mod() {
+        // The trade site lists "Grants Skill: Level # Skeletal Warrior Minion" among its skill
+        // stats. A shield's skill has no level on the item, and no such stat.
+        let sceptre = parse(include_str!("../dev/sceptre-poe2.txt")).unwrap();
+        let skill = &sceptre.mods[1];
+        assert_eq!(
+            (skill.kind, skill.text.as_str(), &skill.values),
+            (ModKind::Skill, "Grants Skill: Level 17 Skeletal Warrior Minion", &vec![17.0])
+        );
+        let shield = parse(include_str!("../dev/exceptional-poe2.txt")).unwrap();
+        let t: Vec<(ModKind, &str)> = shield.mods.iter().map(|m| (m.kind, m.text.as_str())).collect();
+        assert_eq!(t, [(ModKind::Explicit, "Grants Skill: Raise Shield")]);
+    }
+
+    #[test]
+    fn a_relics_mods_are_sanctum_mods() {
+        let relic = parse(include_str!("../dev/relic-poe2.txt")).unwrap();
+        let t: Vec<(ModKind, &str)> = relic.mods.iter().map(|m| (m.kind, m.template.as_str())).collect();
+        assert_eq!(
+            t,
+            [
+                (ModKind::Sanctum, "#% increased Honour restored"),
+                (ModKind::Sanctum, "#% increased maximum Honour"),
+                // Usage text reads as a mod line; it finds no stat, so it's left out of the search.
+                (ModKind::Sanctum, "Place this item on the Relic Altar at the start of the Trial of the Sekhemas"),
+            ]
+        );
     }
 
     #[test]
@@ -707,7 +766,7 @@ mod tests {
 
     #[test]
     fn strips_poe2_markup() {
-        let m = parse_mod("[Allies|Allies] in your [Presence] deal 74(70-80)% increased Damage");
+        let m = parse_mod("[Allies|Allies] in your [Presence] deal 74(70-80)% increased Damage", ModKind::Explicit);
         assert_eq!(m.template, "Allies in your Presence deal #% increased Damage");
         assert_eq!(m.values, vec![74.0]);
     }

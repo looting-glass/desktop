@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn each_tag_shows_once_in_the_list_of_tags_the_column_fits() {
         let sceptre = FilterRow::list(&spec_for(include_str!("../dev/sceptre-poe2.txt"), Game::Poe2).filters);
-        assert_eq!(shown_tags(&sceptre), ["T4", "T11", "T5", "T1"], "T4 and T1 twice");
+        assert_eq!(shown_tags(&sceptre), ["Skill", "T4", "T11", "T5", "T1"], "T4 and T1 twice");
         assert_eq!(shown_tags(&[]), [] as [&str; 0]);
     }
 

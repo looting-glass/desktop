@@ -12,8 +12,8 @@ pub enum Spread {
     /// A mod's or a total's roll, searched the player's tolerance either side; with "minimum from
     /// tier", from the bottom of the mod's tier instead.
     Roll { value: f64, tier_min: Option<f64> },
-    /// A measured property (a defence, a weapon's damage, speed or critical chance), searched at
-    /// least the item's own value.
+    /// A measured property (a defence, a weapon's damage, speed or critical chance, a waystone's
+    /// bonus), searched at least the item's own value.
     Measure(f64),
 }
 

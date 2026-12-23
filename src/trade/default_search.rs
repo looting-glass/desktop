@@ -24,6 +24,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         socket_filters(item, game),
         influence_filters(item, game, data),
         map_tier_filter(item).into_iter().collect(),
+        waystone_bonus_filters(item, cfg.trade.stat_tolerance),
         flag_filters(item, game),
     ]
     .concat();
@@ -86,7 +87,8 @@ fn spread_filter(id: FilterId, label: String, tag: &str, enabled: bool, spread: 
     Filter { spread: Some(spread), ..filter(id, label, tag, enabled, spread.bounds(tolerance)) }
 }
 
-/// The item's defences and block. Armour, evasion and energy shield are searched at 20% quality.
+/// The item's defences, block and Spirit. Armour, evasion and energy shield are searched at 20%
+/// quality.
 fn property_filters(item: &Item, tolerance: u32) -> Vec<Filter> {
     item.props
         .iter()
@@ -215,6 +217,46 @@ fn map_tier_filter(item: &Item) -> Option<Filter> {
     Some(filter(ItemFilter::Map.id("map_tier"), format!("{what} Tier: {tier}"), "property", true, Bounds::exactly(tier as f64)))
 }
 
+/// A waystone's area bonuses, as high as its own or higher. Item rarity and pack size, what a
+/// juiced waystone is bought for, start on.
+fn waystone_bonus_filters(item: &Item, tolerance: u32) -> Vec<Filter> {
+    let Some(map) = item.map.as_ref().filter(|_| item.is_waystone()) else { return Vec::new() };
+    map.bonuses
+        .iter()
+        .filter_map(|(label, value)| {
+            let bonus = WAYSTONE_BONUSES.iter().find(|bonus| bonus.label == label)?;
+            let value = *value as f64;
+            Some(spread_filter(
+                ItemFilter::Map.id(bonus.key),
+                format!("{label}: +{value}%"),
+                "property",
+                bonus.starts_on,
+                Spread::Measure(value),
+                tolerance,
+            ))
+        })
+        .collect()
+}
+
+/// A waystone bonus line the trade site filters on.
+struct WaystoneBonus {
+    /// As the waystone writes it: "Item Rarity" in "Item Rarity: +51%".
+    label: &'static str,
+    /// Its `map_filters` key.
+    key: &'static str,
+    /// Whether its filter starts on.
+    starts_on: bool,
+}
+
+const WAYSTONE_BONUSES: &[WaystoneBonus] = &[
+    WaystoneBonus { label: "Item Rarity", key: "map_iir", starts_on: true },
+    WaystoneBonus { label: "Pack Size", key: "map_packsize", starts_on: true },
+    WaystoneBonus { label: "Monster Rarity", key: "map_rare_monsters", starts_on: false },
+    // The trade site's "Monster Effectiveness" filter, under an older name.
+    WaystoneBonus { label: "Monster Effectiveness", key: "map_magic_monsters", starts_on: false },
+    WaystoneBonus { label: "Waystone Drop Chance", key: "map_bonus", starts_on: false },
+];
+
 /// The special-item flags the game's trade site can search; on unless the item is unique, or the
 /// flag is a veiled mod.
 fn flag_filters(item: &Item, game: Game) -> Vec<Filter> {
@@ -280,9 +322,11 @@ fn stat_filter(item: &Item, m: &Mod, found: &StatMatch, trade: &TradeConfig) -> 
 
 /// Which stat filters start on, beyond the important ones: all of them when there are few, and a
 /// cluster jewel's enchant (passive count and type) and notables, which it's priced by. None on
-/// a unique, which is searched by name; its stats are there to check rolls.
+/// a unique, which is searched by name; its stats are there to check rolls. Nor a weapon's
+/// granted skill, which comes with its base at a level its item level sets.
 fn enable_stats(stats: &mut [StatFilter], item: &Item) {
-    if stats.len() <= 3 {
+    let is_granted_skill = |s: &StatFilter| s.of.kind == ModKind::Skill;
+    if stats.iter().filter(|s| !is_granted_skill(s)).count() <= 3 {
         stats.iter_mut().for_each(|s| s.filter.enabled = true);
     }
     if item_category(item) == Some("jewel.cluster") {
@@ -292,8 +336,8 @@ fn enable_stats(stats: &mut [StatFilter], item: &Item) {
             }
         }
     }
-    if item.rarity == Rarity::Unique {
-        stats.iter_mut().for_each(|s| s.filter.enabled = false);
+    for s in stats.iter_mut().filter(|s| item.rarity == Rarity::Unique || is_granted_skill(s)) {
+        s.filter.enabled = false;
     }
 }
 
@@ -359,7 +403,7 @@ const IMPORTANT: &[&str] = &[
 ];
 
 const PROP_LABELS: &[(&str, &str)] =
-    &[("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Ward"), ("block", "Block")];
+    &[("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Ward"), ("block", "Block"), ("spirit", "Spirit")];
 
 /// Trade-site category for an "Item Class:" value (same ids on both trade sites; game-only
 /// classes simply never appear in the other game's item text).

@@ -1,0 +1,10 @@
+Item Class: Relics
+Rarity: Magic
+Restoring Urn Relic of the Fortress
+--------
+Item Level: 81
+--------
+10% increased Honour restored
+6% increased maximum Honour
+--------
+Place this item on the Relic Altar at the start of the Trial of the Sekhemas

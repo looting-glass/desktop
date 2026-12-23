@@ -72,15 +72,16 @@ back.
   and the end of each mod's line shows its tier, such as "T2", with top tiers highlighted; hover
   the row for the possible roll range ("50–59"). A mod with no tier that isn't an ordinary
   explicit one shows its kind there instead: *Implicit*, *Rune*, *Fractured*, *Crafted*,
-  *Enchant* or *Desecrated*. Optionally, the filter minimum is the bottom of the roll's tier
-  instead of the tolerance (see [Configuration](configuration.md#trade)).
+  *Enchant*, *Desecrated*, *Skill* (a PoE 2 weapon's "Grants Skill: Level 17 …") or *Sanctum* (a
+  relic's mods). Optionally, the filter minimum is the bottom of the roll's tier instead of the
+  tolerance (see [Configuration](configuration.md#trade)).
 - **Sockets and influences.** PoE 1 links and sockets (5- and 6-links are searched by default),
   Shaper, Elder and Conqueror influences, fractured, synthesised, Searing Exarch, Eater of Worlds
   and veiled items. PoE 2 rune sockets, with the socketed runes as their own mods.
 - **Cluster jewels** by passive count, enchant and notables. **Gems** by their level and quality.
 - **Defences and weapons.** Armour, evasion, energy shield and physical DPS are compared at 20%
   quality, the way the trade site does. Weapons get physical, elemental and total DPS, attack
-  speed and critical chance filters.
+  speed and critical chance filters. PoE 2 items with Spirit get a *Spirit* filter.
 - **Quality.** Gear, flasks and gems that show their quality get a *Quality* filter. It starts on
   for a gem, and for anything else only past 20%, which no currency adds: up to 20%, a listing with
   less quality may be the same item a few currencies later.
@@ -88,7 +89,9 @@ back.
   20% quality has the sockets, so its *Rune Sockets* filter starts on if it's a normal item, whose
   price they set, and off if it's magic or rare, which sells for its mods.
 - **Maps and waystones.** Maps (PoE 1) and waystones (PoE 2) are searched by their tier within
-  their category, with their mods as optional filters.
+  their category, with their mods as optional filters. A waystone's bonuses are filters too, at
+  least as high as its own: Item Rarity and Pack Size start on, Monster Rarity, Monster
+  Effectiveness and Waystone Drop Chance off.
 
 **Currency and other stackables** (fragments, essences, scarabs, divination cards, runes, omens,
 …) show their poe.ninja price with the 7-day trend and the value of the whole stack. Next to it

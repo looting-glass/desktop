@@ -504,6 +504,15 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn poe2_searches_a_less_mod_as_its_more_stat_with_a_minus() {
+        // "28(30-25)% less Cooldown Recovery Rate": the trade site lists only "#% more".
+        let s = spec_for(include_str!("../../dev/waystone-poe2.txt"), Game::Poe2);
+        let cooldown = filter(&s, "28% less Cooldown Recovery Rate");
+        assert!(cooldown.id.to_string().starts_with("explicit."));
+        assert_eq!((cooldown.min, cooldown.max, cooldown.range.as_deref()), (Some(-34.0), Some(-22.0), Some("25–30")));
+    }
+
+    #[test]
     fn a_reduced_roll_is_searched_give_or_take_the_tolerance() {
         // "3(10--10)% reduced Deliriousness" is -3% increased; 20% tolerance either side.
         let s = spec_for(include_str!("../../dev/tablet-poe2.txt"), Game::Poe2);
@@ -627,6 +636,41 @@ pub(crate) mod tests {
             assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"], json!({ "min": tier as u32, "max": tier as u32 }));
             assert!(q["query"].get("type").is_none());
         }
+    }
+
+    #[test]
+    fn a_waystone_searches_its_bonuses_item_rarity_and_pack_size_first() {
+        let mut s = spec_for(include_str!("../../dev/waystone-rare-poe2.txt"), Game::Poe2);
+        let bonuses: Vec<(String, &str, Option<f64>, bool)> = s
+            .filters
+            .iter()
+            .filter(|f| matches!(&f.id, FilterId::Item(ItemFilter::Map, key) if key != "map_tier"))
+            .map(|f| (f.id.to_string(), f.label.as_str(), f.min, f.enabled))
+            .collect();
+        assert_eq!(
+            bonuses,
+            [
+                ("map:map_iir".to_string(), "Item Rarity: +27%", Some(27.0), true),
+                ("map:map_packsize".to_string(), "Pack Size: +7%", Some(7.0), true),
+                ("map:map_rare_monsters".to_string(), "Monster Rarity: +18%", Some(18.0), false),
+                ("map:map_magic_monsters".to_string(), "Monster Effectiveness: +26%", Some(26.0), false),
+                ("map:map_bonus".to_string(), "Waystone Drop Chance: +85%", Some(85.0), false),
+            ]
+        );
+        s.filters.iter_mut().for_each(|f| f.enabled = matches!(f.id, FilterId::Item(ItemFilter::Map, _)));
+        let map_filters = &build_query(&s)["query"]["filters"]["map_filters"]["filters"];
+        assert_eq!(map_filters["map_iir"], json!({ "min": 27 }));
+        assert_eq!(map_filters["map_bonus"], json!({ "min": 85 }));
+        let juiced = spec_for(include_str!("../../dev/waystone-poe2.txt"), Game::Poe2);
+        assert_eq!((by_id(&juiced, "map:map_iir").min, by_id(&juiced, "map:map_packsize").min), (Some(51.0), Some(18.0)));
+    }
+
+    #[test]
+    fn a_poe1_map_searches_its_tier_alone() {
+        let s = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
+        let map_filters: Vec<String> =
+            s.filters.iter().filter(|f| matches!(f.id, FilterId::Item(ItemFilter::Map, _))).map(|f| f.id.to_string()).collect();
+        assert_eq!(map_filters, ["map:map_tier"]);
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
@@ -797,8 +841,33 @@ pub(crate) mod tests {
         let s = spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2);
         // The PoE 2 trade data says "# to maximum Mana"; the item says "+13 to maximum Mana".
         assert!(filter(&s, "+13 to maximum Mana").id.to_string().starts_with("explicit."));
-        assert!(filter(&s, "Spirit").id.to_string().starts_with("desecrated."), "desecrated mods keep their group");
+        assert!(filter(&s, "increased Spirit").id.to_string().starts_with("desecrated."), "desecrated mods keep their group");
         assert!(!s.filters.iter().any(|f| f.label.contains("Onslaught")), "unknown stats are skipped");
+    }
+
+    #[test]
+    fn poe2_searches_a_granted_skill_among_the_skill_stats() {
+        let s = spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2);
+        let skill = filter(&s, "Grants Skill: Level 17 Skeletal Warrior Minion");
+        assert!(skill.id.to_string().starts_with("skill."), "{}", skill.id);
+        assert_eq!(skill.roll.as_deref(), Some("17"));
+    }
+
+    #[test]
+    fn a_relic_searches_its_mods_among_the_sanctum_stats() {
+        let s = spec_for(include_str!("../../dev/relic-poe2.txt"), Game::Poe2);
+        for label in ["10% increased Honour restored", "6% increased maximum Honour"] {
+            assert!(filter(&s, label).id.to_string().starts_with("sanctum."), "{label}");
+        }
+    }
+
+    #[test]
+    fn a_granted_skill_starts_off_and_leaves_few_mods_all_on() {
+        // The base grants the skill and item level sets its level, so it says little about price.
+        let sceptre = "Item Class: Sceptres\nRarity: Magic\nRattling Sceptre of Influence\n--------\nSpirit: 100\n--------\nItem Level: 79\n--------\nGrants Skill: Level 17 Skeletal Warrior Minion\n--------\n70% increased Presence Area of Effect\n";
+        let s = spec_for(sceptre, Game::Poe2);
+        assert!(!filter(&s, "Grants Skill").enabled);
+        assert!(filter(&s, "70% increased Presence Area of Effect").enabled, "one mod of its own: on, as before");
     }
 
     #[test]
@@ -889,6 +958,15 @@ pub(crate) mod tests {
         let stats = q["query"]["stats"][0]["filters"].as_array().unwrap();
         let opt = stats.iter().find(|f| f["id"] == "enchant.stat_3948993189").expect("option stat sent");
         assert_eq!(opt["value"], json!({ "option": 13 }));
+    }
+
+    #[test]
+    fn a_sceptre_searches_its_spirit() {
+        let mut s = spec_for(include_str!("../../dev/sceptre-poe2.txt"), Game::Poe2);
+        let spirit = by_id(&s, "prop:spirit");
+        assert_eq!((spirit.label.as_str(), spirit.min, spirit.enabled), ("Spirit: 144", Some(144.0), false));
+        s.filters.iter_mut().for_each(|f| f.enabled = f.id == FilterId::from("prop:spirit"));
+        assert_eq!(build_query(&s)["query"]["filters"]["equipment_filters"]["filters"]["spirit"]["min"], 144.0);
     }
 
     #[test]
