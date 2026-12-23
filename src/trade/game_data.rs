@@ -89,9 +89,10 @@ fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error>
 pub struct GameData {
     /// (stat group, text with `#`) -> [(stat id, which items it's for)]
     stats: HashMap<(String, String), Vec<(String, StatScope)>>,
-    /// (stat group, [template]) -> the texts `stats` has with numbers of their own that read as it:
-    /// "#% chance to gain Onslaught for 4 seconds on Kill" for "#% chance to gain Onslaught for #
-    /// seconds on Kill".
+    /// (stat group, [template]) -> the texts `stats` has with numbers of their own beside the ones
+    /// that roll, that read as it: "#% chance to gain Onslaught for 4 seconds on Kill" for "#%
+    /// chance to gain Onslaught for # seconds on Kill". An option stat, listed with all its numbers
+    /// ("Added Small Passive Skills grant: 12% increased Fire Damage"), has none that roll.
     numbered_texts: HashMap<(String, String), Vec<String>>,
     /// (stat group, [count-free](count_free) text) -> the text `stats` has it under.
     count_free_texts: HashMap<(String, String), String>,
@@ -113,7 +114,7 @@ impl GameData {
             }
         }
         let mut numbered_texts: HashMap<(String, String), Vec<String>> = HashMap::new();
-        for (group, text) in by_text.keys().filter(|(_, text)| text.contains(|c: char| c.is_ascii_digit())) {
+        for (group, text) in by_text.keys().filter(|(_, text)| text.contains('#') && text.contains(|c: char| c.is_ascii_digit())) {
             numbered_texts.entry((group.clone(), template(text))).or_default().push(text.clone());
         }
         let mut count_free_texts: HashMap<(String, String), String> = HashMap::new();
@@ -234,7 +235,8 @@ mod tests {
                 {"id": "explicit.stat_1", "text": "#% chance to gain Onslaught for 4 seconds on Kill"},
                 {"id": "explicit.stat_2", "text": "#% chance to gain Onslaught for 3 seconds on Kill"},
                 {"id": "explicit.stat_3", "text": "#% increased Attack Speed per 10 Dexterity"},
-                {"id": "explicit.stat_4", "text": "# to maximum Life"}
+                {"id": "explicit.stat_4", "text": "# to maximum Life"},
+                {"id": "explicit.stat_5|13", "text": "Added Small Passive Skills grant: 12% increased Fire Damage"}
             ]}]}"##,
             ),
             json(r#"{"result": []}"#),
@@ -247,6 +249,10 @@ mod tests {
             ["#% increased Attack Speed per 10 Dexterity"]
         );
         assert!(data.texts_with_numbers("explicit", "# to maximum Life").is_empty(), "no numbers of its own");
+        assert!(
+            data.texts_with_numbers("explicit", "Added Small Passive Skills grant: #% increased Fire Damage").is_empty(),
+            "an option stat has no numbers that roll"
+        );
         assert!(data.texts_with_numbers("implicit", "#% increased Attack Speed per # Dexterity").is_empty());
     }
 

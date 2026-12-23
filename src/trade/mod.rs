@@ -883,6 +883,7 @@ pub(crate) mod tests {
         }
         let small = filter(&s, "Added Small Passive Skills grant");
         assert_eq!((small.id.to_string().as_str(), small.min), ("enchant.stat_3948993189|13", None));
+        assert_eq!(small.roll, None, "an option stat is listed with its numbers: none of them rolls");
         assert_eq!(filter(&s, "Prismatic Heart").min, None, "notables have no value to compare");
         let q = build_query(&s);
         let stats = q["query"]["stats"][0]["filters"].as_array().unwrap();

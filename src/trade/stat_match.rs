@@ -100,7 +100,7 @@ impl Wording {
         let with_numbers_of_its_own = || {
             spellings.iter().find_map(|(text, negated)| {
                 data.texts_with_numbers(group, text).iter().find_map(|listed| {
-                    let rolls = rolls(listed, &m.values)?;
+                    let rolls = rolls_in(listed, &m.values)?;
                     Some(StatMatch { ids: data.stats(group, listed)?, rolls, by_text: false, negated: *negated })
                 })
             })
@@ -128,7 +128,7 @@ impl Wording {
 /// The numbers of a mod, `values`, that roll in the stat `listed`, if its other numbers are the
 /// stat's own: "15% chance to gain Onslaught for 4 seconds on Kill" rolls 15 in "#% chance to gain
 /// Onslaught for 4 seconds on Kill", and isn't the stat for 3 seconds.
-fn rolls(listed: &str, values: &[f64]) -> Option<Vec<f64>> {
+fn rolls_in(listed: &str, values: &[f64]) -> Option<Vec<f64>> {
     let numbers: Vec<&str> = STAT_NUMBER.find_iter(listed).map(|n| n.as_str()).collect();
     if numbers.len() != values.len() {
         return None;
@@ -151,17 +151,17 @@ mod tests {
     #[test]
     fn only_the_numbers_a_stat_has_as_hashes_roll() {
         let onslaught = "#% chance to gain Onslaught for 4 seconds on Kill";
-        assert_eq!(rolls(onslaught, &[15.0, 4.0]), Some(vec![15.0]));
+        assert_eq!(rolls_in(onslaught, &[15.0, 4.0]), Some(vec![15.0]));
         let far_shot = "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres";
-        assert_eq!(rolls(far_shot, &[0.0, 3.5, 7.0, 7.0]), Some(vec![7.0]));
-        assert_eq!(rolls("Adds # to # Lightning Damage to Attacks per 20 Intelligence", &[1.0, 5.0, 20.0]), Some(vec![1.0, 5.0]));
+        assert_eq!(rolls_in(far_shot, &[0.0, 3.5, 7.0, 7.0]), Some(vec![7.0]));
+        assert_eq!(rolls_in("Adds # to # Lightning Damage to Attacks per 20 Intelligence", &[1.0, 5.0, 20.0]), Some(vec![1.0, 5.0]));
     }
 
     #[test]
     fn a_mod_with_other_numbers_than_the_stats_own_isnt_that_stat() {
         let onslaught = "#% chance to gain Onslaught for 4 seconds on Kill";
-        assert_eq!(rolls(onslaught, &[15.0, 3.0]), None);
-        assert_eq!(rolls(onslaught, &[15.0]), None, "too few numbers");
-        assert_eq!(rolls(onslaught, &[15.0, 4.0, 1.0]), None, "too many numbers");
+        assert_eq!(rolls_in(onslaught, &[15.0, 3.0]), None);
+        assert_eq!(rolls_in(onslaught, &[15.0]), None, "too few numbers");
+        assert_eq!(rolls_in(onslaught, &[15.0, 4.0, 1.0]), None, "too many numbers");
     }
 }

@@ -12,7 +12,7 @@ pub enum StatScope {
     Any,
     /// " (Local)": the item's own properties.
     Local,
-    /// " (Global)": the character, for the mods of the same text that would be local.
+    /// " (Global)": any item but a belt, whose own mod of the same text is the unlabelled one.
     Global,
     /// The items of these classes, as a label names them: "(Shields)", "(Flask)".
     Classes(&'static [&'static str]),
@@ -23,7 +23,7 @@ pub enum StatScope {
 /// (Tier 14+)", are part of the text.
 const CLASS_LABELS: &[(&str, &[&str])] = &[
     ("Shields", &["Shields"]),
-    ("Staves", &["Staves"]),
+    ("Staves", &["Staves", "Warstaves"]),
     ("Maps", &["Maps"]),
     ("Jewel", &["Jewels", "Abyss Jewels"]),
     ("Charm", &["Charms"]),
@@ -50,8 +50,8 @@ impl StatScope {
     fn is_for(self, item: &Item) -> bool {
         match self {
             StatScope::Any => false,
-            StatScope::Local => has_own_stats(item),
-            StatScope::Global => !has_own_stats(item),
+            StatScope::Local => item.has_local_props,
+            StatScope::Global => item.class != "Belts",
             StatScope::Classes(classes) => classes.contains(&item.class.as_str()),
         }
     }
@@ -62,12 +62,6 @@ impl StatScope {
 pub fn stat_for<'d>(ids: &'d [(String, StatScope)], item: &Item) -> &'d str {
     let id = ids.iter().find(|(_, scope)| scope.is_for(item)).or_else(|| ids.iter().find(|(_, scope)| *scope == StatScope::Any));
     &id.unwrap_or(&ids[0]).0
-}
-
-/// Whether local mods count on `item`'s own properties: its defences or weapon damage, or a
-/// belt's charm slots.
-fn has_own_stats(item: &Item) -> bool {
-    item.has_local_props || item.class == "Belts"
 }
 
 #[cfg(test)]
@@ -114,6 +108,7 @@ mod tests {
         let charm_slot = ids(&[StatScope::Any, StatScope::Global]);
         assert_eq!(stat_for(&charm_slot, &item("Belts", false)), "stat_0");
         assert_eq!(stat_for(&charm_slot, &item("Coin", false)), "stat_1");
+        assert_eq!(stat_for(&charm_slot, &item("Body Armours", true)), "stat_1", "local properties or not");
     }
 
     #[test]
