@@ -173,18 +173,23 @@ mod tests {
 
     #[test]
     fn lines_that_are_one_stat_together_match_it_before_their_own_stats() {
-        // PoE 1 lists this map mod's two lines as one stat and each as a stat of its own.
-        let action = "Monsters' Action Speed cannot be modified to below Base Value";
-        let movement = "Monsters' Movement Speed cannot be modified to below Base Value";
-        let stats = serde_json::json!({ "result": [{ "id": "explicit", "entries": [
-            { "id": "explicit.stat_action", "text": action },
-            { "id": "explicit.stat_movement", "text": movement },
-            { "id": "explicit.stat_both", "text": format!("{action}\n{movement}") },
-        ]}]});
-        let data = GameData::from_replies(stats, serde_json::json!({ "result": [] }));
-        let map = crate::item::parse(&format!("Item Class: Maps\nRarity: Magic\nX Map\n--------\n{action}\n{movement}\n")).unwrap();
-        let matched: Vec<_> =
-            mod_stats(&map.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();
-        assert_eq!(matched, ["explicit.stat_both"]);
+        // PoE 1 lists these lines as one stat and each as a stat of its own: a map mod over two,
+        // a unique's over three.
+        let monsters = [
+            "Monsters' Action Speed cannot be modified to below Base Value",
+            "Monsters' Movement Speed cannot be modified to below Base Value",
+        ];
+        let charges = ["Endurance", "Frenzy", "Power"].map(|charge| format!("Count as having maximum number of {charge} Charges"));
+        for lines in [monsters.map(String::from).to_vec(), charges.to_vec()] {
+            let mut entries: Vec<_> =
+                lines.iter().enumerate().map(|(i, line)| serde_json::json!({ "id": format!("explicit.stat_{i}"), "text": line })).collect();
+            entries.push(serde_json::json!({ "id": "explicit.stat_together", "text": lines.join("\n") }));
+            let stats = serde_json::json!({ "result": [{ "id": "explicit", "entries": entries }] });
+            let data = GameData::from_replies(stats, serde_json::json!({ "result": [] }));
+            let item = crate::item::parse(&format!("Item Class: Maps\nRarity: Magic\nX Map\n--------\n{}\n", lines.join("\n"))).unwrap();
+            let matched: Vec<_> =
+                mod_stats(&item.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();
+            assert_eq!(matched, ["explicit.stat_together"], "{lines:?}");
+        }
     }
 }

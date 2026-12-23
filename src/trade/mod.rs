@@ -119,6 +119,7 @@ pub struct Spec {
     /// Which sellers' listings to search.
     pub status: ListingStatus,
     pub name: Option<String>,
+    /// The type to search, as the game names it and as the trade site lists it.
     pub base: Option<ItemType>,
     pub use_base: bool,
     /// Trade category for the item class (e.g. "armour.boots"); searched when `use_base` is off.
@@ -276,8 +277,9 @@ fn num(x: f64) -> Value {
     if x.fract() == 0.0 && x.abs() < 1e15 { json!(x as i64) } else { json!(x) }
 }
 
-/// A filter's part of its group in the query: yes for a yes/no filter, else its range.
-fn value(f: &Filter) -> Value {
+/// An item filter's entry in its group of the query (`map_filters`, …): yes for a yes/no filter,
+/// such as a flag or a map's blight, else its range.
+fn group_entry(f: &Filter) -> Value {
     match f.comparison {
         Comparison::Presence => json!({ "option": "true" }),
         Comparison::AtLeast | Comparison::Range => range(f),
@@ -334,15 +336,15 @@ fn build_query(spec: &Spec) -> Value {
                     ("pdps" | "edps" | "dps" | "aps" | "crit", Game::Poe1) => "weapon_filters",
                     _ => def_group,
                 };
-                put(g, k, range(f));
+                put(g, k, group_entry(f));
             }
             FilterId::Item(ItemFilter::Misc, k) => {
                 let g = if k == "gem_level" { "misc_filters" } else { lvl_group };
-                put(g, k, range(f));
+                put(g, k, group_entry(f));
             }
-            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, value(f)),
-            FilterId::Item(ItemFilter::Socket, k) => put("socket_filters", k, range(f)),
-            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, value(f)),
+            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, group_entry(f)),
+            FilterId::Item(ItemFilter::Socket, k) => put("socket_filters", k, group_entry(f)),
+            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, group_entry(f)),
             FilterId::StatOption { stat, option } => {
                 let option = option.parse::<i64>().map_or_else(|_| json!(option), |n| json!(n));
                 stats.push(json!({ "id": stat, "value": { "option": option } }));
@@ -702,8 +704,7 @@ pub(crate) mod tests {
         assert!(by_id(&blighted, "map:map_blighted").enabled);
         let q = build_query(&blighted);
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_blighted"], json!({ "option": "true" }));
-        let ravaged = parse("Item Class: Maps\nRarity: Rare\nGrim Rest\nBlight-ravaged Tower Map\n--------\nMap Tier: 16\n").unwrap();
-        let ravaged = block(prepare(&ravaged, &cfg(Game::Poe1))).unwrap();
+        let ravaged = spec_for(include_str!("../../dev/map-blight-ravaged.txt"), Game::Poe1);
         assert_eq!(build_query(&ravaged)["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
         let plain = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
         assert!(!plain.filters.iter().any(|f| f.label.contains("Blight")));

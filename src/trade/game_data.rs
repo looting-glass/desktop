@@ -106,8 +106,8 @@ pub struct GameData {
     count_free_texts: HashMap<(String, String), String>,
     /// Known base types, longest first (for resolving magic item names).
     bases: Vec<String>,
-    /// The types listed under another's: name -> (that type, discriminator).
-    listed_as: HashMap<String, (String, String)>,
+    /// The types listed under another's, by the name the game gives them.
+    listed_as: HashMap<String, ItemType>,
 }
 
 impl GameData {
@@ -138,7 +138,7 @@ impl GameData {
         for entry in items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named) {
             let Some(base) = entry.base.0 else { continue };
             if let (Some(text), Some(disc)) = (entry.text.0, entry.disc.0) {
-                listed_as.insert(text, (base.clone(), disc));
+                listed_as.insert(text.clone(), ItemType::listed_as(text, base.clone(), disc));
             }
             bases.push(base);
         }
@@ -190,10 +190,7 @@ impl GameData {
 
     /// The type the trade site searches an item of the type `text` by.
     pub fn item_type(&self, text: &str) -> ItemType {
-        match self.listed_as.get(text) {
-            Some((kind, discriminator)) => ItemType::listed_as(text, kind, discriminator),
-            None => ItemType::named(text),
-        }
+        self.listed_as.get(text).cloned().unwrap_or_else(|| ItemType::named(text))
     }
 
     pub fn stat_count(&self) -> usize {

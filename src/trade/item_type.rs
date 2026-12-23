@@ -8,8 +8,17 @@ use serde_json::{Value, json};
 pub struct ItemType {
     /// The type as the game names it: "Bladefall of Trarthus".
     pub text: String,
-    /// The type it's listed under and its discriminator, where that isn't `text`.
-    listed_as: Option<(String, String)>,
+    /// Where the trade site lists it under another type.
+    listed_as: Option<ListedAs>,
+}
+
+/// The type an item is listed under, and what tells it apart from the others there.
+#[derive(Debug, Clone, PartialEq)]
+struct ListedAs {
+    /// "Bladefall".
+    base: String,
+    /// "alt_z".
+    discriminator: String,
 }
 
 impl ItemType {
@@ -18,16 +27,17 @@ impl ItemType {
         ItemType { text: text.into(), listed_as: None }
     }
 
-    /// A type the trade site lists as `kind`, told apart from it by `discriminator`.
-    pub fn listed_as(text: impl Into<String>, kind: impl Into<String>, discriminator: impl Into<String>) -> Self {
-        ItemType { text: text.into(), listed_as: Some((kind.into(), discriminator.into())) }
+    /// A type the trade site lists as the base type `base`, told apart by `discriminator`.
+    pub fn listed_as(text: impl Into<String>, base: impl Into<String>, discriminator: impl Into<String>) -> Self {
+        ItemType { text: text.into(), listed_as: Some(ListedAs { base: base.into(), discriminator: discriminator.into() }) }
     }
 
-    /// The query's `type`: the name, or the listed type with its discriminator.
+    /// The query's `type`: the name, or the base type with its discriminator, as the trade site's
+    /// own searches send it.
     pub fn query(&self) -> Value {
         match &self.listed_as {
             None => json!(self.text),
-            Some((kind, discriminator)) => json!({ "option": kind, "discriminator": discriminator }),
+            Some(ListedAs { base, discriminator }) => json!({ "option": base, "discriminator": discriminator }),
         }
     }
 }
