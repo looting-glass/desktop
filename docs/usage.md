@@ -97,7 +97,7 @@ back.
   high as their own: a map's Item Rarity and, on older maps, Item Quantity start on, Monster Pack
   Size and Atlas Drops off; a waystone's Item Rarity and Pack Size start on, Monster Rarity,
   Monster Effectiveness and Waystone Drop Chance off. Blighted and Blight-ravaged maps search only
-  maps blighted the same way, of their tier when their name gives one.
+  maps blighted the same way.
 
 **Currency and other stackables** (fragments, essences, scarabs, divination cards, runes, omens,
 …) show their poe.ninja price with the 7-day trend and the value of the whole stack. Next to it

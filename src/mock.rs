@@ -52,6 +52,14 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Area contains a Mirage"),
     (None, "#% increased Magic Monsters"),
     (None, "Monsters reflect #% of Elemental Damage"),
+    // A blighted map's mods (`dev/map-blighted-rare.txt`), and its implicits, which a copy from
+    // the trade site doesn't mark.
+    (Some("349586058"), "Area has patches of Chilled Ground"),
+    (Some("1890519597"), "#% increased Monster Damage"),
+    (Some("124877078"), "Unique Boss deals #% increased Damage"),
+    (Some("2109106920"), "Unique Boss has #% increased Attack and Cast Speed"),
+    (Some("365540634"), "+#% Monster Chaos Resistance"),
+    (Some("1054098949"), "+#% Monster Elemental Resistances"),
     // A PoE 2 waystone's "less" mod (`dev/waystone-poe2.txt`), listed only as "more".
     (None, "Players have #% more Cooldown Recovery Rate"),
     // PoE 2 tablet mods (`dev/tablet-*.txt`), worded as the trade site lists them.

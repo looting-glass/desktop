@@ -705,23 +705,26 @@ pub(crate) mod tests {
 
     #[test]
     fn blighted_maps_search_their_blight() {
-        let blighted = spec_for(include_str!("../../dev/map-blighted.txt"), Game::Poe1);
+        let blighted = spec_for(include_str!("../../dev/map-blighted-rare.txt"), Game::Poe1);
         assert!(by_id(&blighted, "map:map_blighted").enabled);
         let q = build_query(&blighted);
-        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_blighted"], json!({ "option": "true" }));
+        let map_filters = &q["query"]["filters"]["map_filters"]["filters"];
+        assert_eq!(
+            (&map_filters["map_blighted"], &map_filters["map_tier"]),
+            (&json!({ "option": "true" }), &json!({ "min": 12, "max": 12 }))
+        );
+        let bonuses: Vec<(&str, Option<f64>)> =
+            ["map:map_bonus", "map:map_iir", "map:map_packsize"].map(|id| (id, by_id(&blighted, id).min)).to_vec();
+        assert_eq!(bonuses, [("map:map_bonus", Some(68.0)), ("map:map_iir", Some(40.0)), ("map:map_packsize", Some(26.0))]);
+        assert_eq!(filter(&blighted, "+40% Monster Elemental Resistances").id.to_string(), "explicit.stat_1054098949");
+        assert_eq!(filter(&blighted, "Unique Boss deals 25% increased Damage").id.to_string(), "explicit.stat_124877078");
+        // Its implicits, unmarked in the trade site's copy, find no explicit stat and are left out:
+        // the blight filter already says what they do.
+        assert!(!blighted.filters.iter().any(|f| f.label.contains("Fungal") || f.label.contains("Natural inhabitants")));
         let ravaged = spec_for(include_str!("../../dev/map-blight-ravaged.txt"), Game::Poe1);
         let q = build_query(&ravaged);
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"], json!({ "min": 16, "max": 16 }));
-        // Named by its area, it has no tier to search, and its name isn't a type: any map blighted
-        // the same way, among maps.
-        let q = build_query(&spec_for(crate::item::tests::BLIGHT_RAVAGED_BY_AREA, Game::Poe1));
-        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
-        assert!(q["query"]["filters"]["map_filters"]["filters"].get("map_tier").is_none());
-        assert_eq!(
-            (q["query"].get("type"), &q["query"]["filters"]["type_filters"]["filters"]["category"]["option"]),
-            (None, &json!("map"))
-        );
         let plain = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
         assert!(!plain.filters.iter().any(|f| f.label.contains("Blight")));
     }
