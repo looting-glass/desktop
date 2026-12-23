@@ -22,7 +22,8 @@ pub enum ItemFilter {
     Property,
     /// A gem's level, an item's quality, or its item level (`misc:ilvl`).
     Misc,
-    /// A map's or waystone's tier (`map:map_tier`), or a map's blight (`map:map_blighted`).
+    /// A map's or waystone's tier and bonuses (`map:map_tier`, `map:map_iiq`), or a map's blight
+    /// (`map:map_blighted`, `map:map_uberblighted`).
     Map,
     /// PoE 1 links and sockets (`socket:links`).
     Socket,

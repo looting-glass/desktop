@@ -73,7 +73,8 @@ const STATS: &[(Option<&str>, &str)] = &[
         "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres",
     ),
     // PoE 1 map mods (`dev/map-juiced.txt`): "less" listed only as "more", "reduced" as
-    // "increased", but for a few "reduced" stats of their own.
+    // "increased", but for a few "reduced" stats of their own. The "increased Flask Charges" twin
+    // is made up: it shows a reduced stat that's listed is found as it is, before its twin.
     (Some("3667574329"), "Players have #% more Accuracy Rating"),
     (None, "Monsters have #% increased Accuracy Rating"),
     (None, "Players gain #% reduced Flask Charges"),

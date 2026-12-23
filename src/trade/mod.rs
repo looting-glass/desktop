@@ -902,14 +902,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_poe1_relic_searches_its_mods_among_the_sanctum_stats() {
-        let s = spec_for(include_str!("../../dev/relic.txt"), Game::Poe1);
-        for label in ["Gain 4 Inspiration at the start of each Floor", "15% chance to Avoid Resolve loss from Enemy Hits"] {
-            assert!(filter(&s, label).id.to_string().starts_with("sanctum."), "{label}");
-        }
-    }
-
-    #[test]
     fn a_cluster_jewels_also_granted_small_passive_bonus_is_searched() {
         let s = spec_for(include_str!("../../dev/cluster-trap-mine.txt"), Game::Poe1);
         let chaos = filter(&s, "Added Small Passive Skills also grant: +5% to Chaos Resistance");
@@ -918,9 +910,14 @@ pub(crate) mod tests {
 
     #[test]
     fn a_relic_searches_its_mods_among_the_sanctum_stats() {
-        let s = spec_for(include_str!("../../dev/relic-poe2.txt"), Game::Poe2);
-        for label in ["10% increased Honour restored", "6% increased maximum Honour"] {
-            assert!(filter(&s, label).id.to_string().starts_with("sanctum."), "{label}");
+        let relics = [
+            (include_str!("../../dev/relic.txt"), Game::Poe1, "Gain 4 Inspiration at the start of each Floor"),
+            (include_str!("../../dev/relic.txt"), Game::Poe1, "15% chance to Avoid Resolve loss from Enemy Hits"),
+            (include_str!("../../dev/relic-poe2.txt"), Game::Poe2, "10% increased Honour restored"),
+            (include_str!("../../dev/relic-poe2.txt"), Game::Poe2, "6% increased maximum Honour"),
+        ];
+        for (text, game, label) in relics {
+            assert!(filter(&spec_for(text, game), label).id.to_string().starts_with("sanctum."), "{game:?}: {label}");
         }
     }
 
@@ -976,7 +973,7 @@ pub(crate) mod tests {
         // The trade site lists "Bladefall of Trarthus" as a kind of "Bladefall": there's no type
         // of that name to search.
         let s = spec_for(include_str!("../../dev/gem-transfigured.txt"), Game::Poe1);
-        assert_eq!(s.base.as_ref().map(|base| base.text.as_str()), Some("Bladefall of Trarthus"), "named as the game names it");
+        assert_eq!(s.base.as_ref().map(|base| base.name.as_str()), Some("Bladefall of Trarthus"), "named as the game names it");
         assert_eq!(build_query(&s)["query"]["type"], json!({ "option": "Bladefall", "discriminator": "alt_z" }));
         let plain = parse("Item Class: Skill Gems\nRarity: Gem\nBladefall\n--------\nLevel: 20 (Max)\n").unwrap();
         assert_eq!(build_query(&block(prepare(&plain, &cfg(Game::Poe1))).unwrap())["query"]["type"], "Bladefall");

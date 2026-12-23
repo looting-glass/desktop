@@ -153,6 +153,7 @@ fn rolls_in(listed: &str, values: &[f64]) -> Option<Vec<f64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn only_the_numbers_a_stat_has_as_hashes_roll() {
@@ -182,10 +183,10 @@ mod tests {
         let charges = ["Endurance", "Frenzy", "Power"].map(|charge| format!("Count as having maximum number of {charge} Charges"));
         for lines in [monsters.map(String::from).to_vec(), charges.to_vec()] {
             let mut entries: Vec<_> =
-                lines.iter().enumerate().map(|(i, line)| serde_json::json!({ "id": format!("explicit.stat_{i}"), "text": line })).collect();
-            entries.push(serde_json::json!({ "id": "explicit.stat_together", "text": lines.join("\n") }));
-            let stats = serde_json::json!({ "result": [{ "id": "explicit", "entries": entries }] });
-            let data = GameData::from_replies(stats, serde_json::json!({ "result": [] }));
+                lines.iter().enumerate().map(|(i, line)| json!({ "id": format!("explicit.stat_{i}"), "text": line })).collect();
+            entries.push(json!({ "id": "explicit.stat_together", "text": lines.join("\n") }));
+            let stats = json!({ "result": [{ "id": "explicit", "entries": entries }] });
+            let data = GameData::from_replies(stats, json!({ "result": [] }));
             let item = crate::item::parse(&format!("Item Class: Maps\nRarity: Magic\nX Map\n--------\n{}\n", lines.join("\n"))).unwrap();
             let matched: Vec<_> =
                 mod_stats(&item.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();

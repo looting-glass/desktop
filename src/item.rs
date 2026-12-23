@@ -369,7 +369,8 @@ pub fn parse(text: &str) -> Option<Item> {
         if let Some(t) = it.base.split("(Tier ").nth(1).and_then(leading_num) {
             it.map.get_or_insert_with(MapInfo::default).tier = Some(t);
         }
-        if let Some((blight, base)) = Blight::split(&it.base) {
+        // Only PoE 1 maps are blighted; a waystone's name never says so.
+        if let Some((blight, base)) = Blight::split(&it.base).filter(|_| it.class == "Maps") {
             it.base = base;
             it.map.get_or_insert_with(MapInfo::default).blight = Some(blight);
         }

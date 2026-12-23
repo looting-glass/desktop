@@ -87,7 +87,7 @@ impl<'a> From<&'a Spec> for SpecValues<'a> {
     fn from(spec: &'a Spec) -> Self {
         SpecValues {
             class: &spec.class,
-            base: spec.base.as_ref().map(|base| base.text.as_str()),
+            base: spec.base.as_ref().map(|base| base.name.as_str()),
             use_base: spec.use_base,
             category: spec.category.as_deref(),
             item_level: spec.item_level,

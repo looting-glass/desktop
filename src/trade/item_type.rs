@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemType {
     /// The type as the game names it: "Bladefall of Trarthus".
-    pub text: String,
+    pub name: String,
     /// Where the trade site lists it under another type.
     listed_as: Option<ListedAs>,
 }
@@ -16,28 +16,28 @@ pub struct ItemType {
 #[derive(Debug, Clone, PartialEq)]
 struct ListedAs {
     /// "Bladefall".
-    base: String,
+    under: String,
     /// "alt_z".
     discriminator: String,
 }
 
 impl ItemType {
     /// A type the trade site lists under its own name.
-    pub fn named(text: impl Into<String>) -> Self {
-        ItemType { text: text.into(), listed_as: None }
+    pub fn named(name: impl Into<String>) -> Self {
+        ItemType { name: name.into(), listed_as: None }
     }
 
-    /// A type the trade site lists as the base type `base`, told apart by `discriminator`.
-    pub fn listed_as(text: impl Into<String>, base: impl Into<String>, discriminator: impl Into<String>) -> Self {
-        ItemType { text: text.into(), listed_as: Some(ListedAs { base: base.into(), discriminator: discriminator.into() }) }
+    /// A type the trade site lists under the type `under`, told apart by `discriminator`.
+    pub fn listed_as(name: impl Into<String>, under: impl Into<String>, discriminator: impl Into<String>) -> Self {
+        ItemType { name: name.into(), listed_as: Some(ListedAs { under: under.into(), discriminator: discriminator.into() }) }
     }
 
-    /// The query's `type`: the name, or the base type with its discriminator, as the trade site's
-    /// own searches send it.
+    /// The query's `type`: the name, or the type it's listed under with its discriminator, as the
+    /// trade site's own searches send it.
     pub fn query(&self) -> Value {
         match &self.listed_as {
-            None => json!(self.text),
-            Some(ListedAs { base, discriminator }) => json!({ "option": base, "discriminator": discriminator }),
+            None => json!(self.name),
+            Some(ListedAs { under, discriminator }) => json!({ "option": under, "discriminator": discriminator }),
         }
     }
 }
