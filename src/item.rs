@@ -173,7 +173,9 @@ pub struct MapInfo {
     pub blight: Option<Blight>,
 }
 
-/// How blighted a PoE 1 map is, as its name says: "Blighted Tower Map", "Blight-ravaged Tower Map".
+/// How blighted a PoE 1 map is, as its name says: "Blighted Map (Tier 16)", "Blight-ravaged Map
+/// (Tier 16)". The trade site lists blighted maps by area too ("Blighted Map (Strand)"), so a name
+/// may give the area in place of the tier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blight {
     Blighted,
@@ -182,7 +184,7 @@ pub enum Blight {
 
 impl Blight {
     /// The blight a map's base line names, if any, and the line without it. A magic map, whose
-    /// one name line has its affixes, names it among them: "Fecund Blighted Tower Map of Toughness".
+    /// one name line has its affixes, names it among them: "Fecund Blighted Map (Tier 16) of Toughness".
     fn split(base: &str) -> Option<(Blight, String)> {
         [("Blighted ", Blight::Blighted), ("Blight-ravaged ", Blight::Ravaged)].into_iter().find_map(|(word, blight)| {
             let (at, _) = base.match_indices(word).find(|&(at, _)| at == 0 || base[..at].ends_with(' '))?;
@@ -723,13 +725,19 @@ mod tests {
 
     #[test]
     fn a_blighted_maps_name_says_its_blight_and_its_base() {
-        let blighted = parse(include_str!("../dev/map-blighted.txt")).unwrap();
-        assert_eq!((blighted.base.as_str(), blighted.map.unwrap().blight), ("Tower Map", Some(Blight::Blighted)));
-        let ravaged = parse(include_str!("../dev/map-blight-ravaged.txt")).unwrap();
-        assert_eq!((ravaged.base.as_str(), ravaged.map.unwrap().blight), ("Tower Map", Some(Blight::Ravaged)));
-        let magic = parse("Item Class: Maps\nRarity: Magic\nFecund Blighted Tower Map of Toughness\n--------\nMap Tier: 16\n").unwrap();
-        assert_eq!((magic.base.as_str(), magic.map.unwrap().blight), ("Fecund Tower Map of Toughness", Some(Blight::Blighted)));
-        assert_eq!(parse(include_str!("../dev/map.txt")).unwrap().map.unwrap().blight, None);
+        let blight = |text: &str| {
+            let map = parse(text).unwrap();
+            let info = map.map.unwrap();
+            (map.base, info.tier, info.blight)
+        };
+        assert_eq!(blight(include_str!("../dev/map-blighted.txt")), ("Map (Tier 16)".into(), Some(16), Some(Blight::Blighted)));
+        // Named by its area, as the trade site lists blighted maps: no tier to read.
+        assert_eq!(blight(include_str!("../dev/map-blight-ravaged.txt")), ("Map (Strand)".into(), None, Some(Blight::Ravaged)));
+        let magic = "Item Class: Maps\nRarity: Magic\nFecund Blighted Map (Tier 16) of Toughness\n--------\nItem Level: 83\n";
+        assert_eq!(blight(magic), ("Fecund Map (Tier 16) of Toughness".into(), Some(16), Some(Blight::Blighted)));
+        let ravaged_by_tier = "Item Class: Maps\nRarity: Normal\nBlight-ravaged Map (Tier 16)\n--------\nItem Level: 83\n";
+        assert_eq!(blight(ravaged_by_tier), ("Map (Tier 16)".into(), Some(16), Some(Blight::Ravaged)));
+        assert_eq!(blight(include_str!("../dev/map.txt")).2, None);
     }
 
     #[test]

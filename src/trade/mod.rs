@@ -678,24 +678,29 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_poe1_map_searches_its_bonuses_item_quantity_and_rarity_first() {
+    fn a_poe1_map_searches_its_bonuses_with_item_quantity_and_rarity_on() {
+        let bonuses = |s: &Spec| -> Vec<(String, String, Option<f64>, bool)> {
+            s.filters
+                .iter()
+                .filter(|f| matches!(&f.id, FilterId::Item(ItemFilter::Map, key) if key != "map_tier"))
+                .map(|f| (f.id.to_string(), f.label.clone(), f.min, f.enabled))
+                .collect()
+        };
+        let row = |id: &str, label: &str, min: f64, on: bool| (id.to_string(), label.to_string(), Some(min), on);
         let s = spec_for(include_str!("../../dev/map-juiced.txt"), Game::Poe1);
-        let bonuses: Vec<(String, &str, Option<f64>, bool)> = s
-            .filters
-            .iter()
-            .filter(|f| matches!(&f.id, FilterId::Item(ItemFilter::Map, key) if key != "map_tier"))
-            .map(|f| (f.id.to_string(), f.label.as_str(), f.min, f.enabled))
-            .collect();
         assert_eq!(
-            bonuses,
+            bonuses(&s),
             [
-                ("map:map_iiq".to_string(), "Item Quantity: +72%", Some(72.0), true),
-                ("map:map_iir".to_string(), "Item Rarity: +38%", Some(38.0), true),
-                ("map:map_packsize".to_string(), "Monster Pack Size: +24%", Some(24.0), false),
-                ("map:map_bonus".to_string(), "Atlas Drops: +31%", Some(31.0), false),
+                row("map:map_bonus", "Atlas Drops: +31%", 31.0, false),
+                row("map:map_iir", "Item Rarity: +38%", 38.0, true),
+                row("map:map_packsize", "Monster Pack Size: +24%", 24.0, false),
             ]
         );
-        assert_eq!(build_query(&s)["query"]["filters"]["map_filters"]["filters"]["map_iiq"], json!({ "min": 72 }));
+        assert_eq!(build_query(&s)["query"]["filters"]["map_filters"]["filters"]["map_iir"], json!({ "min": 38 }));
+        // Older maps, copied in the game's older form, still show their item quantity, and the
+        // trade site still filters on it.
+        let older = "Item Class: Maps\nRarity: Rare\nGrim Reaches\nTower Map\n--------\nMap Tier: 16\nItem Quantity: +72% (augmented)\n--------\nItem Level: 83\n";
+        assert_eq!(bonuses(&spec_for(older, Game::Poe1)), [row("map:map_iiq", "Item Quantity: +72%", 72.0, true)]);
     }
 
     #[test]
@@ -705,7 +710,15 @@ pub(crate) mod tests {
         let q = build_query(&blighted);
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_blighted"], json!({ "option": "true" }));
         let ravaged = spec_for(include_str!("../../dev/map-blight-ravaged.txt"), Game::Poe1);
-        assert_eq!(build_query(&ravaged)["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
+        let q = build_query(&ravaged);
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
+        // Named by its area, it has no tier to search, and its name isn't a type: any map blighted
+        // the same way, among maps.
+        assert!(q["query"]["filters"]["map_filters"]["filters"].get("map_tier").is_none());
+        assert_eq!(
+            (q["query"].get("type"), &q["query"]["filters"]["type_filters"]["filters"]["category"]["option"]),
+            (None, &json!("map"))
+        );
         let plain = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
         assert!(!plain.filters.iter().any(|f| f.label.contains("Blight")));
     }
@@ -896,7 +909,7 @@ pub(crate) mod tests {
         let accuracy = filter(&s, "Players have 25% less Accuracy Rating");
         assert_eq!((accuracy.id.to_string().as_str(), accuracy.roll.as_deref()), ("explicit.stat_3667574329", Some("25")));
         assert_eq!((accuracy.min, accuracy.max), (Some(-30.0), Some(-20.0)), "25% less is -25% more");
-        assert_eq!(filter(&s, "Monsters have 30% reduced Accuracy Rating").max, Some(-24.0));
+        assert_eq!(filter(&s, "Players have 60% reduced effect of Non-Curse Auras from Skills").max, Some(-48.0));
         let flasks = filter(&s, "Players gain 20% reduced Flask Charges");
         assert_eq!((flasks.min, flasks.max), (Some(16.0), Some(24.0)), "PoE 1 lists this reduced stat of its own");
     }

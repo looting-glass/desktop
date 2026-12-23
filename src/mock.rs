@@ -76,7 +76,7 @@ const STATS: &[(Option<&str>, &str)] = &[
     // "increased", but for a few "reduced" stats of their own. The "increased Flask Charges" twin
     // is made up: it shows a reduced stat that's listed is found as it is, before its twin.
     (Some("3667574329"), "Players have #% more Accuracy Rating"),
-    (None, "Monsters have #% increased Accuracy Rating"),
+    (None, "Players have #% increased effect of Non-Curse Auras from Skills"),
     (None, "Players gain #% reduced Flask Charges"),
     (None, "Players gain #% increased Flask Charges"),
     // PoE 1 relic mods (`dev/relic.txt`) and a cluster jewel's "also grant" mod.
