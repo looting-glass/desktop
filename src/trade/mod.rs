@@ -4,6 +4,7 @@ mod bounds;
 mod default_search;
 mod filter_id;
 mod game_data;
+mod item_type;
 mod listed_item;
 mod rarity_search;
 mod spread;
@@ -15,6 +16,7 @@ use default_search::{default_search, resolve_base};
 use game_data::GameData;
 
 pub use filter_id::{FilterId, ItemFilter};
+pub use item_type::ItemType;
 pub use listed_item::{AffixRank, ListedItem, ListedMod, Property, Sockets};
 pub use rarity_search::RaritySearch;
 pub use spread::{Spread, widened_tolerance};
@@ -117,7 +119,8 @@ pub struct Spec {
     /// Which sellers' listings to search.
     pub status: ListingStatus,
     pub name: Option<String>,
-    pub base: Option<String>,
+    /// The type to search, as the game names it and as the trade site lists it.
+    pub base: Option<ItemType>,
     pub use_base: bool,
     /// Trade category for the item class (e.g. "armour.boots"); searched when `use_base` is off.
     pub category: Option<String>,
@@ -274,6 +277,15 @@ fn num(x: f64) -> Value {
     if x.fract() == 0.0 && x.abs() < 1e15 { json!(x as i64) } else { json!(x) }
 }
 
+/// An item filter's entry in its group of the query (`map_filters`, …): yes for a yes/no filter,
+/// such as a flag or a map's blight, else its range.
+fn group_entry(f: &Filter) -> Value {
+    match f.comparison {
+        Comparison::Presence => json!({ "option": "true" }),
+        Comparison::AtLeast | Comparison::Range => range(f),
+    }
+}
+
 fn range(f: &Filter) -> Value {
     let mut v = json!({});
     if let Some(m) = f.min {
@@ -291,7 +303,7 @@ fn build_query(spec: &Spec) -> Value {
         q["name"] = json!(n);
     }
     if let (true, Some(b)) = (spec.use_base, &spec.base) {
-        q["type"] = json!(b);
+        q["type"] = b.query();
     }
     let category = spec.category.as_ref().filter(|_| !spec.use_base);
 
@@ -324,15 +336,15 @@ fn build_query(spec: &Spec) -> Value {
                     ("pdps" | "edps" | "dps" | "aps" | "crit", Game::Poe1) => "weapon_filters",
                     _ => def_group,
                 };
-                put(g, k, range(f));
+                put(g, k, group_entry(f));
             }
             FilterId::Item(ItemFilter::Misc, k) => {
                 let g = if k == "gem_level" { "misc_filters" } else { lvl_group };
-                put(g, k, range(f));
+                put(g, k, group_entry(f));
             }
-            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, range(f)),
-            FilterId::Item(ItemFilter::Socket, k) => put("socket_filters", k, range(f)),
-            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, json!({ "option": "true" })),
+            FilterId::Item(ItemFilter::Map, k) => put("map_filters", k, group_entry(f)),
+            FilterId::Item(ItemFilter::Socket, k) => put("socket_filters", k, group_entry(f)),
+            FilterId::Item(ItemFilter::Flag, k) => put("misc_filters", k, group_entry(f)),
             FilterId::StatOption { stat, option } => {
                 let option = option.parse::<i64>().map_or_else(|_| json!(option), |n| json!(n));
                 stats.push(json!({ "id": stat, "value": { "option": option } }));
@@ -628,7 +640,7 @@ pub(crate) mod tests {
             (include_str!("../../dev/waystone-magic-poe2.txt"), Game::Poe2, "map.waystone", "Waystone Tier: 15", 15.0),
         ] {
             let s = spec_for(sample, game);
-            assert_eq!((s.base.as_deref(), s.use_base), (None, false), "{label}: the base names only the tier");
+            assert_eq!((&s.base, s.use_base), (&None, false), "{label}: the base names only the tier");
             let t = filter(&s, label);
             assert_eq!((t.enabled, t.min, t.max), (true, Some(tier), Some(tier)));
             let q = build_query(&s);
@@ -666,11 +678,60 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_poe1_map_searches_its_tier_alone() {
+    fn a_poe1_map_searches_its_bonuses_with_item_quantity_and_rarity_on() {
+        let bonuses = |s: &Spec| -> Vec<(String, String, Option<f64>, bool)> {
+            s.filters
+                .iter()
+                .filter(|f| matches!(&f.id, FilterId::Item(ItemFilter::Map, key) if key != "map_tier"))
+                .map(|f| (f.id.to_string(), f.label.clone(), f.min, f.enabled))
+                .collect()
+        };
+        let row = |id: &str, label: &str, min: f64, on: bool| (id.to_string(), label.to_string(), Some(min), on);
         let s = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
-        let map_filters: Vec<String> =
-            s.filters.iter().filter(|f| matches!(f.id, FilterId::Item(ItemFilter::Map, _))).map(|f| f.id.to_string()).collect();
-        assert_eq!(map_filters, ["map:map_tier"]);
+        assert_eq!(
+            bonuses(&s),
+            [
+                row("map:map_bonus", "Atlas Drops: +46%", 46.0, false),
+                row("map:map_iir", "Item Rarity: +28%", 28.0, true),
+                row("map:map_packsize", "Monster Pack Size: +18%", 18.0, false),
+            ]
+        );
+        assert_eq!(build_query(&s)["query"]["filters"]["map_filters"]["filters"]["map_iir"], json!({ "min": 28 }));
+        // Written, not copied: older maps, in the game's older copy form, still show their item
+        // quantity, and the trade site still filters on it.
+        let older = "Item Class: Maps\nRarity: Rare\nGrim Reaches\nTower Map\n--------\nMap Tier: 16\nItem Quantity: +72% (augmented)\n--------\nItem Level: 83\n";
+        assert_eq!(bonuses(&spec_for(older, Game::Poe1)), [row("map:map_iiq", "Item Quantity: +72%", 72.0, true)]);
+    }
+
+    #[test]
+    fn blighted_maps_search_their_blight() {
+        let blighted = spec_for(include_str!("../../dev/map-blighted-rare.txt"), Game::Poe1);
+        assert!(by_id(&blighted, "map:map_blighted").enabled);
+        let q = build_query(&blighted);
+        let map_filters = &q["query"]["filters"]["map_filters"]["filters"];
+        assert_eq!(
+            (&map_filters["map_blighted"], &map_filters["map_tier"]),
+            (&json!({ "option": "true" }), &json!({ "min": 12, "max": 12 }))
+        );
+        let ravaged = spec_for(include_str!("../../dev/map-blight-ravaged.txt"), Game::Poe1);
+        let q = build_query(&ravaged);
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"], json!({ "min": 16, "max": 16 }));
+        let plain = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
+        assert!(!plain.filters.iter().any(|f| f.label.contains("Blight")));
+    }
+
+    #[test]
+    fn a_blighted_maps_mods_are_searched_but_not_its_blight_implicits() {
+        let s = spec_for(include_str!("../../dev/map-blighted-rare.txt"), Game::Poe1);
+        assert_eq!(filter(&s, "+40% Monster Elemental Resistances").id.to_string(), "explicit.stat_1054098949");
+        assert_eq!(filter(&s, "Unique Boss deals 25% increased Damage").id.to_string(), "explicit.stat_124877078");
+        // The game's Ctrl+C marks implicits "(implicit)"; a copy from the trade site doesn't, so
+        // these are read as explicit mods. The trade site lists them only as implicit stats, so
+        // no explicit stat matches and they're left out, which costs nothing: the blight filter
+        // already says what they do.
+        let implicits = ["Area is infested with Fungal Growths", "Natural inhabitants of this area have been removed"];
+        assert!(!s.filters.iter().any(|f| implicits.iter().any(|line| f.label.contains(line))));
     }
 
     /// `spec` after a player's edits in the overlay: a filter ticked, a max set (which ticks its
@@ -854,10 +915,33 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn poe1_searches_a_less_or_reduced_mod_as_its_more_or_increased_stat_unless_listed_as_it_is() {
+        let s = spec_for(include_str!("../../dev/map-juiced.txt"), Game::Poe1);
+        let accuracy = filter(&s, "Players have 25% less Accuracy Rating");
+        assert_eq!((accuracy.id.to_string().as_str(), accuracy.roll.as_deref()), ("explicit.stat_3667574329", Some("25")));
+        assert_eq!((accuracy.min, accuracy.max), (Some(-30.0), Some(-20.0)), "25% less is -25% more");
+        assert_eq!(filter(&s, "Players have 60% reduced effect of Non-Curse Auras from Skills").max, Some(-48.0));
+        let flasks = filter(&s, "Players gain 20% reduced Flask Charges");
+        assert_eq!((flasks.min, flasks.max), (Some(16.0), Some(24.0)), "PoE 1 lists this reduced stat of its own");
+    }
+
+    #[test]
+    fn a_cluster_jewels_also_granted_small_passive_bonus_is_searched() {
+        let s = spec_for(include_str!("../../dev/cluster-trap-mine.txt"), Game::Poe1);
+        let chaos = filter(&s, "Added Small Passive Skills also grant: +5% to Chaos Resistance");
+        assert_eq!((chaos.id.to_string().as_str(), chaos.roll.as_deref()), ("explicit.stat_1811604576", Some("5")));
+    }
+
+    #[test]
     fn a_relic_searches_its_mods_among_the_sanctum_stats() {
-        let s = spec_for(include_str!("../../dev/relic-poe2.txt"), Game::Poe2);
-        for label in ["10% increased Honour restored", "6% increased maximum Honour"] {
-            assert!(filter(&s, label).id.to_string().starts_with("sanctum."), "{label}");
+        let relics = [
+            (include_str!("../../dev/relic.txt"), Game::Poe1, "Gain 4 Inspiration at the start of each Floor"),
+            (include_str!("../../dev/relic.txt"), Game::Poe1, "15% chance to Avoid Resolve loss from Enemy Hits"),
+            (include_str!("../../dev/relic-poe2.txt"), Game::Poe2, "10% increased Honour restored"),
+            (include_str!("../../dev/relic-poe2.txt"), Game::Poe2, "6% increased maximum Honour"),
+        ];
+        for (text, game, label) in relics {
+            assert!(filter(&spec_for(text, game), label).id.to_string().starts_with("sanctum."), "{game:?}: {label}");
         }
     }
 
@@ -906,6 +990,17 @@ pub(crate) mod tests {
         assert_eq!(block(base_type(&magic, &cfg(Game::Poe1))).as_deref(), Some("Slink Boots"));
         let rare = parse(include_str!("../../dev/boots.txt")).unwrap();
         assert_eq!(block(base_type(&rare, &cfg(Game::Poe1))).as_deref(), Some("Slink Boots"));
+    }
+
+    #[test]
+    fn a_transfigured_gem_is_searched_as_its_gems_type_and_discriminator() {
+        // The trade site lists "Bladefall of Trarthus" as a kind of "Bladefall": there's no type
+        // of that name to search.
+        let s = spec_for(include_str!("../../dev/gem-transfigured.txt"), Game::Poe1);
+        assert_eq!(s.base.as_ref().map(|base| base.name.as_str()), Some("Bladefall of Trarthus"), "named as the game names it");
+        assert_eq!(build_query(&s)["query"]["type"], json!({ "option": "Bladefall", "discriminator": "alt_z" }));
+        let plain = parse("Item Class: Skill Gems\nRarity: Gem\nBladefall\n--------\nLevel: 20 (Max)\n").unwrap();
+        assert_eq!(build_query(&block(prepare(&plain, &cfg(Game::Poe1))).unwrap())["query"]["type"], "Bladefall");
     }
 
     fn by_id<'a>(s: &'a Spec, id: &str) -> &'a Filter {
@@ -967,6 +1062,20 @@ pub(crate) mod tests {
         assert_eq!((spirit.label.as_str(), spirit.min, spirit.enabled), ("Spirit: 144", Some(144.0), false));
         s.filters.iter_mut().for_each(|f| f.enabled = f.id == FilterId::from("prop:spirit"));
         assert_eq!(build_query(&s)["query"]["filters"]["equipment_filters"]["filters"]["spirit"]["min"], 144.0);
+    }
+
+    #[test]
+    fn a_large_cluster_jewels_type_is_one_stat_over_two_lines() {
+        let s = spec_for(include_str!("../../dev/cluster-trap-mine.txt"), Game::Poe1);
+        let kind = filter(&s, "12% increased Trap Damage\nAdded Small Passive Skills grant: 12% increased Mine Damage");
+        assert_eq!((kind.id.to_string().as_str(), kind.enabled), ("enchant.stat_3948993189|33", true));
+    }
+
+    #[test]
+    fn a_flasks_immunity_suffix_is_one_stat_over_two_lines() {
+        let s = spec_for(include_str!("../../dev/flask-immunity.txt"), Game::Poe1);
+        let immunity = filter(&s, "Grants Immunity to Bleeding for 8 seconds");
+        assert_eq!((immunity.id.to_string().as_str(), immunity.roll.as_deref()), ("explicit.stat_182714578", Some("8, 8")));
     }
 
     #[test]

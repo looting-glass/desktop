@@ -169,6 +169,27 @@ pub struct Item {
 pub struct MapInfo {
     pub tier: Option<u32>,
     pub bonuses: Vec<(String, u32)>,
+    /// A PoE 1 map's blight, which sells it apart from a plain one of its tier.
+    pub blight: Option<Blight>,
+}
+
+/// How blighted a PoE 1 map is, as its name says: "Blighted Map (Tier 12)", "Blight-ravaged Map
+/// (Tier 16)".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Blight {
+    Blighted,
+    Ravaged,
+}
+
+impl Blight {
+    /// The blight a map's base line names, if any, and the line without it. A magic map, whose
+    /// one name line has its affixes, names it among them: "Fecund Blighted Map (Tier 16) of Toughness".
+    fn split(base: &str) -> Option<(Blight, String)> {
+        [("Blighted ", Blight::Blighted), ("Blight-ravaged ", Blight::Ravaged)].into_iter().find_map(|(word, blight)| {
+            let (at, _) = base.match_indices(word).find(|&(at, _)| at == 0 || base[..at].ends_with(' '))?;
+            Some((blight, format!("{}{}", &base[..at], &base[at + word.len()..])))
+        })
+    }
 }
 
 /// Weapon damage lines, as average damage per hit.
@@ -304,7 +325,7 @@ const SUFFIXES: &[(&str, ModKind)] = &[
 const GRANTED_SKILL: &str = "Grants Skill: ";
 
 /// The starts of mod lines written "<label>: <stat>", which would otherwise read as properties.
-const LABELLED_MODS: &[&str] = &["Added Small Passive Skills grant: ", GRANTED_SKILL];
+const LABELLED_MODS: &[&str] = &["Added Small Passive Skills grant: ", "Added Small Passive Skills also grant: ", GRANTED_SKILL];
 
 fn leading_num(s: &str) -> Option<u32> {
     let s: String = s.chars().filter(|c| *c != ',' && *c != '+').collect();
@@ -348,6 +369,13 @@ pub fn parse(text: &str) -> Option<Item> {
         // "Map (Tier 12)" / "Waystone (Tier 15)": the base names only the tier.
         if let Some(t) = it.base.split("(Tier ").nth(1).and_then(leading_num) {
             it.map.get_or_insert_with(MapInfo::default).tier = Some(t);
+        }
+        // Only PoE 1 maps are blighted; a waystone's name never says so.
+        if !it.is_waystone()
+            && let Some((blight, base)) = Blight::split(&it.base)
+        {
+            it.base = base;
+            it.map.get_or_insert_with(MapInfo::default).blight = Some(blight);
         }
     }
     let unlabelled = unlabelled_kind(&it.class);
@@ -694,6 +722,33 @@ mod tests {
         assert_eq!(fatigue.ranges, vec![(25.0, 30.0)], "a range listed high to low is put in order");
 
         assert!(!parse(RING).unwrap().is_map());
+    }
+
+    #[test]
+    fn a_blighted_maps_name_says_its_blight_and_its_base() {
+        let name_parts = |text: &str| {
+            let map = parse(text).unwrap();
+            let info = map.map.unwrap();
+            (map.base, info.tier, info.blight)
+        };
+        assert_eq!(name_parts(include_str!("../dev/map-blighted-rare.txt")), ("Map (Tier 12)".into(), Some(12), Some(Blight::Blighted)));
+        assert_eq!(name_parts(include_str!("../dev/map-blight-ravaged.txt")), ("Map (Tier 16)".into(), Some(16), Some(Blight::Ravaged)));
+        // Written: a magic map's one name line, with the blight among its affixes.
+        let magic = "Item Class: Maps\nRarity: Magic\nFecund Blighted Map (Tier 16) of Toughness\n--------\nItem Level: 83\n";
+        assert_eq!(name_parts(magic), ("Fecund Map (Tier 16) of Toughness".into(), Some(16), Some(Blight::Blighted)));
+        assert_eq!(name_parts(include_str!("../dev/map.txt")).2, None);
+    }
+
+    #[test]
+    fn a_maps_area_its_usage_line_and_a_price_note_are_neither_bonuses_nor_mods() {
+        // Copied with the trade site's copy button: "Map Area: Desert Spring" among the bonuses,
+        // the usage line with a space after it, and a seller's "Note: ~b/o 2 chaos" at the end.
+        let map = parse(include_str!("../dev/map-blighted-rare.txt")).unwrap();
+        let bonuses = map.map.unwrap().bonuses;
+        assert_eq!(bonuses, [("Atlas Drops".to_string(), 68), ("Item Rarity".to_string(), 40), ("Monster Pack Size".to_string(), 26)]);
+        let texts: Vec<&str> = map.mods.iter().map(|m| m.text.as_str()).collect();
+        assert_eq!(texts.last(), Some(&"Monsters Blind on Hit"));
+        assert!(!texts.iter().any(|t| t.starts_with("Map Area") || t.starts_with("Note") || t.starts_with("Travel")));
     }
 
     #[test]

@@ -74,11 +74,15 @@ back.
   explicit one shows its kind there instead: *Implicit*, *Rune*, *Fractured*, *Crafted*,
   *Enchant*, *Desecrated*, *Skill* (a PoE 2 weapon's "Grants Skill: Level 17 …") or *Sanctum* (a
   relic's mods). Optionally, the filter minimum is the bottom of the roll's tier instead of the
-  tolerance (see [Configuration](configuration.md#trade)).
+  tolerance (see [Configuration](configuration.md#trade)). A "less" or "reduced" mod that the
+  trade site lists only as "more" or "increased" is searched as that stat, with its numbers
+  negative: 25% less is -25% more.
 - **Sockets and influences.** PoE 1 links and sockets (5- and 6-links are searched by default),
   Shaper, Elder and Conqueror influences, fractured, synthesised, Searing Exarch, Eater of Worlds
   and veiled items. PoE 2 rune sockets, with the socketed runes as their own mods.
-- **Cluster jewels** by passive count, enchant and notables. **Gems** by their level and quality.
+- **Cluster jewels** by passive count, enchant (a large one's type, such as Trap and Mine Damage,
+  included) and notables. **Gems** by their level and quality; a PoE 1 transfigured gem, such as
+  Bladefall of Trarthus, as that gem and not the one it's made from.
 - **Defences and weapons.** Armour, evasion, energy shield and physical DPS are compared at 20%
   quality, the way the trade site does. Weapons get physical, elemental and total DPS, attack
   speed and critical chance filters. PoE 2 items with Spirit get a *Spirit* filter.
@@ -89,9 +93,11 @@ back.
   20% quality has the sockets, so its *Rune Sockets* filter starts on if it's a normal item, whose
   price they set, and off if it's magic or rare, which sells for its mods.
 - **Maps and waystones.** Maps (PoE 1) and waystones (PoE 2) are searched by their tier within
-  their category, with their mods as optional filters. A waystone's bonuses are filters too, at
-  least as high as its own: Item Rarity and Pack Size start on, Monster Rarity, Monster
-  Effectiveness and Waystone Drop Chance off.
+  their category, with their mods as optional filters. Their bonuses are filters too, at least as
+  high as their own: a map's Item Rarity and, on older maps, Item Quantity start on, Monster Pack
+  Size and Atlas Drops off; a waystone's Item Rarity and Pack Size start on, Monster Rarity,
+  Monster Effectiveness and Waystone Drop Chance off. Blighted and Blight-ravaged maps search only
+  maps blighted the same way.
 
 **Currency and other stackables** (fragments, essences, scarabs, divination cards, runes, omens,
 …) show their poe.ninja price with the 7-day trend and the value of the whole stack. Next to it

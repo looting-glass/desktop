@@ -1,6 +1,8 @@
 //! The trade site's static data for one game (`/data/stats` and `/data/items`), fetched once per
-//! run: which trade stats an item's mods are, and the base types item names are made of.
+//! run: which trade stats an item's mods are, the base types item names are made of, and the type to
+//! search each by.
 
+use super::item_type::ItemType;
 use super::stat_scope::StatScope;
 use crate::item::template;
 use serde::Deserialize;
@@ -57,6 +59,12 @@ struct ItemEntry {
     named: bool,
     #[serde(default, rename = "type")]
     base: Lenient<String>,
+    /// The item's name where it's listed under another's type: "Bladefall of Trarthus".
+    #[serde(default)]
+    text: Lenient<String>,
+    /// What tells it apart from the others of its type: "alt_z".
+    #[serde(default)]
+    disc: Lenient<String>,
 }
 
 /// A value read as `T` where it is one, and as nothing where it isn't.
@@ -98,6 +106,8 @@ pub struct GameData {
     count_free_texts: HashMap<(String, String), String>,
     /// Known base types, longest first (for resolving magic item names).
     bases: Vec<String>,
+    /// The types listed under another's, by the name the game gives them.
+    listed_as: HashMap<String, ItemType>,
 }
 
 impl GameData {
@@ -124,12 +134,18 @@ impl GameData {
                 *listed = text.clone();
             }
         }
-        let mut bases: Vec<String> =
-            items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named).filter_map(|e| e.base.0).collect();
+        let (mut bases, mut listed_as) = (Vec::new(), HashMap::new());
+        for entry in items.result.into_read().flat_map(|g| g.entries.into_read()).filter(|e| !e.named) {
+            let Some(base) = entry.base.0 else { continue };
+            if let (Some(text), Some(disc)) = (entry.text.0, entry.disc.0) {
+                listed_as.insert(text.clone(), ItemType::listed_as(text, base.clone(), disc));
+            }
+            bases.push(base);
+        }
         // Longest first, and repeats side by side for `dedup`.
         bases.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         bases.dedup();
-        GameData { stats: by_text, numbered_texts, count_free_texts, bases }
+        GameData { stats: by_text, numbered_texts, count_free_texts, bases, listed_as }
     }
 
     /// The trade stats in `group` with the text `text` (numbers as `#`), with which items each is
@@ -170,6 +186,11 @@ impl GameData {
     /// it ("Sapphire Ring", not "Ring").
     pub fn bases(&self) -> &[String] {
         &self.bases
+    }
+
+    /// The type the trade site searches an item of the type `text` by.
+    pub fn item_type(&self, text: &str) -> ItemType {
+        self.listed_as.get(text).cloned().unwrap_or_else(|| ItemType::named(text))
     }
 
     pub fn stat_count(&self) -> usize {
@@ -260,6 +281,26 @@ mod tests {
     fn a_reply_thats_not_what_was_expected_reads_as_empty() {
         let data = GameData::from_replies(json(r#"{"result": "maintenance"}"#), json("[]"));
         assert_eq!((data.stat_count(), data.bases().len()), (0, 0));
+    }
+
+    #[test]
+    fn an_item_listed_under_anothers_type_is_searched_by_that_type_and_its_discriminator() {
+        let items = json(
+            r#"{"result": [{"id": "gem", "entries": [
+                {"type": "Bladefall"},
+                {"type": "Bladefall", "text": "Bladefall of Trarthus", "disc": "alt_z"},
+                {"type": "Chain Belt", "text": "Auxium Chain Belt (Legacy)", "name": "Auxium", "disc": "legacy"}
+            ]}]}"#,
+        );
+        let data = GameData::from_replies(json(r#"{"result": []}"#), items);
+        assert_eq!(data.item_type("Bladefall of Trarthus"), ItemType::listed_as("Bladefall of Trarthus", "Bladefall", "alt_z"));
+        assert_eq!(data.item_type("Bladefall"), ItemType::named("Bladefall"));
+        assert_eq!(
+            data.item_type("Auxium Chain Belt (Legacy)"),
+            ItemType::named("Auxium Chain Belt (Legacy)"),
+            "uniques are searched by name"
+        );
+        assert_eq!(data.bases(), ["Bladefall"], "each base once");
     }
 
     #[test]

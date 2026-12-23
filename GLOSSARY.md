@@ -36,9 +36,14 @@ An overlay the player keeps open until they close it, instead of hiding when the
 back.
 
 **Spec**:
-Everything a search asks for: the game and league, the base or the item class, the filters and the
-options (listing status, corrupted and identified state, rarity).
+Everything a search asks for: the game and league, the item type or the item class, the filters
+and the options (listing status, corrupted and identified state, rarity).
 _Avoid_: query (that is the trade API's request body), search params
+
+**Item type**:
+The type a search names, as the game names it: a base type such as "Vaal Regalia", or a gem.
+Some the trade site lists under another type with a discriminator: the transfigured gem
+"Bladefall of Trarthus" is "Bladefall" told apart by "alt_z".
 
 **Filter**:
 One criterion of a spec, which the player turns on or off: a property, a pseudo stat or a mod.
@@ -139,6 +144,14 @@ _Avoid_: favourite, pin (on its own, it means the pinned overlay)
 **Map check**:
 The part of a price check for a map or waystone that lists its mods and marks the ones the player
 finds deadly or annoying.
+
+**Map bonus**:
+What a map or waystone adds to the area it opens, as a percentage: item quantity, item rarity,
+pack size and the like. The search's map filters cover each of them.
+
+**Blight**:
+Whether a PoE 1 map is a Blighted Map or a Blight-ravaged Map, as its name says. Each is priced
+apart from a plain map of its tier.
 
 **Mark**:
 The player's verdict on a map mod, deadly or annoying, kept for every later map with that mod.

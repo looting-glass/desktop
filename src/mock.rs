@@ -52,6 +52,14 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Area contains a Mirage"),
     (None, "#% increased Magic Monsters"),
     (None, "Monsters reflect #% of Elemental Damage"),
+    // A blighted map's mods (`dev/map-blighted-rare.txt`). Its implicits, unmarked in that copy,
+    // have no explicit stat here or on the trade site.
+    (Some("349586058"), "Area has patches of Chilled Ground"),
+    (Some("1890519597"), "#% increased Monster Damage"),
+    (Some("124877078"), "Unique Boss deals #% increased Damage"),
+    (Some("2109106920"), "Unique Boss has #% increased Attack and Cast Speed"),
+    (Some("365540634"), "+#% Monster Chaos Resistance"),
+    (Some("1054098949"), "+#% Monster Elemental Resistances"),
     // A PoE 2 waystone's "less" mod (`dev/waystone-poe2.txt`), listed only as "more".
     (None, "Players have #% more Cooldown Recovery Rate"),
     // PoE 2 tablet mods (`dev/tablet-*.txt`), worded as the trade site lists them.
@@ -72,10 +80,32 @@ const STATS: &[(Option<&str>, &str)] = &[
         None,
         "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres",
     ),
+    // PoE 1 map mods (`dev/map-juiced.txt`): "less" listed only as "more", "reduced" as
+    // "increased", but for a few "reduced" stats of their own. The "increased Flask Charges" twin
+    // is made up, to show that a listed "reduced" stat is matched as written before its twin.
+    (Some("3667574329"), "Players have #% more Accuracy Rating"),
+    (None, "Players have #% increased effect of Non-Curse Auras from Skills"),
+    (None, "Players gain #% reduced Flask Charges"),
+    (None, "Players gain #% increased Flask Charges"),
+    // PoE 1 relic mods (`dev/relic.txt`) and a cluster jewel's "also grant" mod.
+    (None, "Gain # Inspiration at the start of each Floor"),
+    (None, "#% chance to Avoid Resolve loss from Enemy Hits"),
+    (Some("1811604576"), "Added Small Passive Skills also grant: +#% to Chaos Resistance"),
+    // A PoE 1 flask suffix (`dev/flask-immunity.txt`), one stat over two lines.
+    (
+        Some("182714578"),
+        "Grants Immunity to Bleeding for # seconds if used while Bleeding\nGrants Immunity to Corrupted Blood for # seconds if used while affected by Corrupted Blood",
+    ),
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
-const OPTION_STATS: &[(&str, &str, &str)] =
-    &[("enchant", "enchant.stat_3948993189|13", "Added Small Passive Skills grant: 12% increased Fire Damage")];
+const OPTION_STATS: &[(&str, &str, &str)] = &[
+    ("enchant", "enchant.stat_3948993189|13", "Added Small Passive Skills grant: 12% increased Fire Damage"),
+    (
+        "enchant",
+        "enchant.stat_3948993189|33",
+        "Added Small Passive Skills grant: 12% increased Trap Damage\nAdded Small Passive Skills grant: 12% increased Mine Damage",
+    ),
+];
 /// The trade API's "pseudo" group: ids and texts as the real `/data/stats` lists them. Both games
 /// share most of them; only PoE 2 has the all-attributes total.
 const PSEUDO: &[(&str, &str)] = &[
@@ -116,7 +146,10 @@ const BASES: &[&str] = &[
     "Expert Hexer's Robe",
     "Prospero's Coin",
     "Urn Relic",
+    "Bladefall",
 ];
+/// (type, name, discriminator) of items listed under another's type, like transfigured gems.
+const LISTED_AS: &[(&str, &str, &str)] = &[("Bladefall", "Bladefall of Trarthus", "alt_z")];
 /// (amount, currency) for the fake listings, cheapest first.
 const PRICES: &[(f64, &str)] = &[
     (1.0, "chaos"),
@@ -178,7 +211,8 @@ pub fn response(method: &str, url: &str) -> Option<Value> {
         return Some(json!({ "result": groups }));
     }
     if path.ends_with("/data/items") {
-        let entries: Vec<Value> = BASES.iter().map(|b| json!({ "type": b })).collect();
+        let mut entries: Vec<Value> = BASES.iter().map(|b| json!({ "type": b })).collect();
+        entries.extend(LISTED_AS.iter().map(|(kind, text, disc)| json!({ "type": kind, "text": text, "disc": disc })));
         return Some(json!({ "result": [{ "label": "Mock", "entries": entries }] }));
     }
     if path.ends_with("/data/static") {

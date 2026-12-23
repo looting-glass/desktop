@@ -1,0 +1,19 @@
+Item Class: Jewels
+Rarity: Rare
+Grim Glimmer
+Large Cluster Jewel
+--------
+Requirements:
+Level: 54
+--------
+Item Level: 84
+--------
+Adds 8 Passive Skills (enchant)
+2 Added Passive Skills are Jewel Sockets (enchant)
+Added Small Passive Skills grant: 12% increased Trap Damage (enchant)
+Added Small Passive Skills grant: 12% increased Mine Damage (enchant)
+--------
+1 Added Passive Skill is Prismatic Heart
+Added Small Passive Skills also grant: +5% to Chaos Resistance
+--------
+Place into an allocated Large Jewel Socket on the Passive Skill Tree. Added passives do not interact with jewel radiuses. Right click to remove from the Socket.

@@ -174,6 +174,7 @@ impl EditedSpec {
 mod tests {
     use super::*;
     use crate::config::Game;
+    use crate::trade::ItemType;
     use crate::trade::{Comparison, FilterId, Spread};
 
     /// A mod's filter spread around `roll` at 10%, as the check's settings below have it.
@@ -200,7 +201,7 @@ mod tests {
             league: "Standard".into(),
             status,
             name: None,
-            base: Some("Slink Boots".into()),
+            base: Some(ItemType::named("Slink Boots")),
             use_base: false,
             category: Some("armour.boots".into()),
             corrupted: false,

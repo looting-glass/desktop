@@ -87,7 +87,7 @@ impl<'a> From<&'a Spec> for SpecValues<'a> {
     fn from(spec: &'a Spec) -> Self {
         SpecValues {
             class: &spec.class,
-            base: spec.base.as_deref(),
+            base: spec.base.as_ref().map(|base| base.name.as_str()),
             use_base: spec.use_base,
             category: spec.category.as_deref(),
             item_level: spec.item_level,
@@ -229,7 +229,7 @@ mod tests {
     use super::*;
     use crate::config::{Game, ListingStatus, MapMarks};
     use crate::item::parse;
-    use crate::trade::{RaritySearch, StateSearch};
+    use crate::trade::{ItemType, RaritySearch, StateSearch};
 
     fn spec() -> Spec {
         Spec {
@@ -237,7 +237,7 @@ mod tests {
             league: "Standard".into(),
             status: ListingStatus::Securable,
             name: None,
-            base: Some("Strand Map".into()),
+            base: Some(ItemType::named("Strand Map")),
             use_base: false,
             category: Some("map".into()),
             corrupted: false,

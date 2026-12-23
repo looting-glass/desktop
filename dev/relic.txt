@@ -1,0 +1,10 @@
+Item Class: Relics
+Rarity: Magic
+Inspiring Urn Relic of the Bastion
+--------
+Item Level: 83
+--------
+Gain 4 Inspiration at the start of each Floor
+15% chance to Avoid Resolve loss from Enemy Hits
+--------
+Place this item on the Relic Altar at the start of the Sanctum to gain its effects

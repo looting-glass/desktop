@@ -1,0 +1,19 @@
+Item Class: Maps
+Rarity: Rare
+Grim Reaches
+Map (Tier 16)
+--------
+Atlas Drops: +31% (augmented)
+Item Rarity: +38% (augmented)
+Monster Pack Size: +24% (augmented)
+--------
+Item Level: 83
+--------
+Monster Level: 83
+--------
+44% more Monster Life
+Players have 25% less Accuracy Rating
+Players have 60% reduced effect of Non-Curse Auras from Skills
+Players gain 20% reduced Flask Charges
+--------
+Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.

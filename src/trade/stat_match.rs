@@ -1,9 +1,10 @@
 //! Which trade stat an item's mod is. The trade site lists most stats as the game writes them, but
-//! PoE 2's list words some differently: "# to maximum Mana" for "+13 to maximum Mana", only
-//! "#% increased Pack Size" for "19% reduced Pack Size" and "#% more Cooldown Recovery Rate" for
-//! "28% less", "an additional wave" for "5 additional waves", and a tablet's two implicit lines
-//! as one stat. Both games' lists keep the numbers of a stat that never roll: "#% chance to gain
-//! Onslaught for 4 seconds on Kill".
+//! words some differently. Both games' lists have many "reduced" and "less" mods only as their
+//! "increased" and "more" stat ("#% more Cooldown Recovery Rate" for "28% less"), write some stats
+//! over several lines (a large cluster jewel's type, a tablet's two implicit lines), and keep the
+//! numbers of a stat that never roll ("#% chance to gain Onslaught for 4 seconds on Kill"). PoE 2's
+//! also has "# to maximum Mana" for "+13 to maximum Mana" and "an additional wave" for "5
+//! additional waves".
 
 use super::game_data::GameData;
 use super::stat_scope::StatScope;
@@ -69,13 +70,13 @@ struct Wording {
     lines_per_stat: usize,
     /// Stats are listed without their leading "+" ("# to maximum Mana").
     drops_plus: bool,
-    /// A "reduced" or "less" mod is listed only as its "increased" or "more" stat.
-    negative_as_positive: bool,
     /// A counted stat is written for one ("an additional wave", "# use remaining").
     written_for_one: bool,
 }
 
-/// The words of a negative roll and of the stat it's listed under: 19% reduced is -19% increased.
+/// The words of a negative roll and of the stat both games list many of them only as: 19% reduced
+/// is -19% increased. The rest, such as PoE 1's "#% reduced Flask Charges used", are listed as the
+/// item writes them, so the exact text is tried first.
 const NEGATIVE_AS_POSITIVE: [(&str, &str); 2] = [("#% reduced ", "#% increased "), ("#% less ", "#% more ")];
 
 /// A way to find a group's stats by text in the trade data: [`GameData::stats`] or
@@ -85,10 +86,12 @@ type StatLookup<'d> = fn(&'d GameData, &str, &str) -> Option<&'d [(String, StatS
 impl Wording {
     fn of(game: Game) -> Self {
         match game {
-            // Seen in PoE 2's list only. PoE 1's keeps the leading "+", so dropping it there could
-            // match a different stat.
-            Game::Poe1 => Wording { lines_per_stat: 1, drops_plus: false, negative_as_positive: false, written_for_one: false },
-            Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, negative_as_positive: true, written_for_one: true },
+            // PoE 1's longest stats, of a few uniques, run to 8 lines; the common ones are two: a
+            // large cluster jewel's type, a flask's immunity suffix. Dropping the "+" and writing
+            // for one are seen in PoE 2's list only: PoE 1's keeps the leading "+", so dropping it
+            // there could match a different stat.
+            Game::Poe1 => Wording { lines_per_stat: 8, drops_plus: false, written_for_one: false },
+            Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, written_for_one: true },
         }
     }
 
@@ -120,10 +123,8 @@ impl Wording {
     fn spellings(&self, template: &str) -> Vec<(String, bool)> {
         let without_plus = if self.drops_plus { template.replace("+#", "#") } else { template.to_string() };
         let mut spellings = vec![(template.to_string(), false), (without_plus.clone(), false)];
-        if self.negative_as_positive {
-            let positive = NEGATIVE_AS_POSITIVE.iter().map(|(negative, positive)| without_plus.replacen(negative, positive, 1));
-            spellings.extend(positive.filter(|text| *text != without_plus).map(|text| (text, true)));
-        }
+        let positive = NEGATIVE_AS_POSITIVE.iter().map(|(negative, positive)| without_plus.replacen(negative, positive, 1));
+        spellings.extend(positive.filter(|text| *text != without_plus).map(|text| (text, true)));
         // Each text once, where dropping the "+" changed nothing.
         spellings.dedup_by(|later, earlier| later.0 == earlier.0);
         spellings
@@ -152,6 +153,7 @@ fn rolls_in(listed: &str, values: &[f64]) -> Option<Vec<f64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn only_the_numbers_a_stat_has_as_hashes_roll() {
@@ -168,5 +170,27 @@ mod tests {
         assert_eq!(rolls_in(onslaught, &[15.0, 3.0]), None);
         assert_eq!(rolls_in(onslaught, &[15.0]), None, "too few numbers");
         assert_eq!(rolls_in(onslaught, &[15.0, 4.0, 1.0]), None, "too many numbers");
+    }
+
+    #[test]
+    fn lines_that_are_one_stat_together_match_it_before_their_own_stats() {
+        // PoE 1 lists these lines as one stat and each as a stat of its own: a map mod over two,
+        // a unique's over three.
+        let monsters = [
+            "Monsters' Action Speed cannot be modified to below Base Value",
+            "Monsters' Movement Speed cannot be modified to below Base Value",
+        ];
+        let charges = ["Endurance", "Frenzy", "Power"].map(|charge| format!("Count as having maximum number of {charge} Charges"));
+        for lines in [monsters.map(String::from).to_vec(), charges.to_vec()] {
+            let mut entries: Vec<_> =
+                lines.iter().enumerate().map(|(i, line)| json!({ "id": format!("explicit.stat_{i}"), "text": line })).collect();
+            entries.push(json!({ "id": "explicit.stat_together", "text": lines.join("\n") }));
+            let stats = json!({ "result": [{ "id": "explicit", "entries": entries }] });
+            let data = GameData::from_replies(stats, json!({ "result": [] }));
+            let item = crate::item::parse(&format!("Item Class: Maps\nRarity: Magic\nX Map\n--------\n{}\n", lines.join("\n"))).unwrap();
+            let matched: Vec<_> =
+                mod_stats(&item.mods, Game::Poe1, &data).into_iter().map(|(_, found)| found.unwrap().ids[0].0.clone()).collect();
+            assert_eq!(matched, ["explicit.stat_together"], "{lines:?}");
+        }
     }
 }

@@ -78,7 +78,7 @@ use std::time::Duration;
 pub enum Event {
     PriceCheck,
     /// Re-run a search with a spec edited in the overlay, for the check the overlay showed.
-    Search(trade::Spec, check::Ticket),
+    Search(Box<trade::Spec>, check::Ticket),
     ToggleGame,
     SetGame(Game),
     OpenSettings,
@@ -220,7 +220,7 @@ fn show_error(msg: String) {
 async fn handle(ev: Event) {
     match ev {
         Event::PriceCheck => check::price_check().await,
-        Event::Search(spec, item) => check::search(item, spec).await,
+        Event::Search(spec, item) => check::search(item, *spec).await,
         Event::ToggleGame => {
             set_game(Config::current().game.other()).await;
         }

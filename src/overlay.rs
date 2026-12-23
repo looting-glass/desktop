@@ -95,7 +95,7 @@ pub fn search(b: Pin<&mut Backend>) {
         Some((view.search()?, check))
     });
     match search {
-        Some((spec, check)) => send_event(Event::Search(spec, check)),
+        Some((spec, check)) => send_event(Event::Search(Box::new(spec), check)),
         None => log::error!("search from the overlay with no spec shown"),
     }
 }

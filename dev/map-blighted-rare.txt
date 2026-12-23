@@ -1,0 +1,29 @@
+Item Class: Maps
+Rarity: Rare
+Empyrean Frontier
+Blighted Map (Tier 12)
+--------
+Map Area: Desert Spring
+Atlas Drops: +68% (augmented)
+Item Rarity: +40% (augmented)
+Monster Pack Size: +26% (augmented)
+--------
+Item Level: 81
+--------
+Monster Level: 79
+--------
+Area is infested with Fungal Growths
+Can be Anointed up to 3 times
+Natural inhabitants of this area have been removed
+--------
+Area has patches of Chilled Ground
+23% increased Monster Damage
+Unique Boss deals 25% increased Damage
+Unique Boss has 30% increased Attack and Cast Speed
++25% Monster Chaos Resistance
++40% Monster Elemental Resistances
+Monsters Blind on Hit
+--------
+Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. 
+--------
+Note: ~b/o 2 chaos

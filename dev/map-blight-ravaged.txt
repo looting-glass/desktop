@@ -1,0 +1,23 @@
+Item Class: Maps
+Rarity: Rare
+Grim Rest
+Blight-ravaged Map (Tier 16)
+--------
+Atlas Drops: +46% (augmented)
+Item Rarity: +28% (augmented)
+Monster Pack Size: +18% (augmented)
+--------
+Item Level: 83
+--------
+Monster Level: 83
+--------
+{ Prefix Modifier "Multifarious" (Tier: 1) }
+Area has increased monster variety — Unscalable Value
+{ Prefix Modifier "Fecund" (Tier: 1) — Life }
+44(40-49)% more Monster Life
+{ Rare-only Suffix Modifier "of Zarokh" (Tier: 1) }
+Area contains a Mirage
+{ Suffix Modifier "of Bloodlines" (Tier: 1) }
+20(20-30)% increased Magic Monsters
+--------
+Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.
