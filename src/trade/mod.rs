@@ -712,8 +712,11 @@ pub(crate) mod tests {
         let ravaged = spec_for(include_str!("../../dev/map-blight-ravaged.txt"), Game::Poe1);
         let q = build_query(&ravaged);
         assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"], json!({ "min": 16, "max": 16 }));
         // Named by its area, it has no tier to search, and its name isn't a type: any map blighted
         // the same way, among maps.
+        let q = build_query(&spec_for(crate::item::tests::BLIGHT_RAVAGED_BY_AREA, Game::Poe1));
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_uberblighted"], json!({ "option": "true" }));
         assert!(q["query"]["filters"]["map_filters"]["filters"].get("map_tier").is_none());
         assert_eq!(
             (q["query"].get("type"), &q["query"]["filters"]["type_filters"]["filters"]["category"]["option"]),

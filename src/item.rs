@@ -174,8 +174,8 @@ pub struct MapInfo {
 }
 
 /// How blighted a PoE 1 map is, as its name says: "Blighted Map (Tier 16)", "Blight-ravaged Map
-/// (Tier 16)". The trade site lists blighted maps by area too ("Blighted Map (Strand)"), so a name
-/// may give the area in place of the tier.
+/// (Tier 16)". The trade site lists blighted maps by area ("Blighted Map (Strand)"); a name in
+/// that form, which the game hasn't been seen to copy, is read the same way, with no tier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blight {
     Blighted,
@@ -372,7 +372,9 @@ pub fn parse(text: &str) -> Option<Item> {
             it.map.get_or_insert_with(MapInfo::default).tier = Some(t);
         }
         // Only PoE 1 maps are blighted; a waystone's name never says so.
-        if let Some((blight, base)) = Blight::split(&it.base).filter(|_| it.class == "Maps") {
+        if !it.is_waystone()
+            && let Some((blight, base)) = Blight::split(&it.base)
+        {
             it.base = base;
             it.map.get_or_insert_with(MapInfo::default).blight = Some(blight);
         }
@@ -562,8 +564,13 @@ fn parse_mod(line: &str, unlabelled: ModKind) -> Mod {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A Blight-ravaged map named by its area, as the trade site lists blighted maps. Written, not
+    /// copied: the game hasn't been seen to copy a map this way.
+    pub(crate) const BLIGHT_RAVAGED_BY_AREA: &str =
+        "Item Class: Maps\nRarity: Normal\nBlight-ravaged Map (Strand)\n--------\nItem Level: 83\n--------\nMonster Level: 83\n";
 
     #[test]
     fn items_sold_by_their_name_get_market_prices() {
@@ -725,19 +732,17 @@ mod tests {
 
     #[test]
     fn a_blighted_maps_name_says_its_blight_and_its_base() {
-        let blight = |text: &str| {
+        let name_parts = |text: &str| {
             let map = parse(text).unwrap();
             let info = map.map.unwrap();
             (map.base, info.tier, info.blight)
         };
-        assert_eq!(blight(include_str!("../dev/map-blighted.txt")), ("Map (Tier 16)".into(), Some(16), Some(Blight::Blighted)));
-        // Named by its area, as the trade site lists blighted maps: no tier to read.
-        assert_eq!(blight(include_str!("../dev/map-blight-ravaged.txt")), ("Map (Strand)".into(), None, Some(Blight::Ravaged)));
+        assert_eq!(name_parts(include_str!("../dev/map-blighted.txt")), ("Map (Tier 16)".into(), Some(16), Some(Blight::Blighted)));
+        assert_eq!(name_parts(include_str!("../dev/map-blight-ravaged.txt")), ("Map (Tier 16)".into(), Some(16), Some(Blight::Ravaged)));
         let magic = "Item Class: Maps\nRarity: Magic\nFecund Blighted Map (Tier 16) of Toughness\n--------\nItem Level: 83\n";
-        assert_eq!(blight(magic), ("Fecund Map (Tier 16) of Toughness".into(), Some(16), Some(Blight::Blighted)));
-        let ravaged_by_tier = "Item Class: Maps\nRarity: Normal\nBlight-ravaged Map (Tier 16)\n--------\nItem Level: 83\n";
-        assert_eq!(blight(ravaged_by_tier), ("Map (Tier 16)".into(), Some(16), Some(Blight::Ravaged)));
-        assert_eq!(blight(include_str!("../dev/map.txt")).2, None);
+        assert_eq!(name_parts(magic), ("Fecund Map (Tier 16) of Toughness".into(), Some(16), Some(Blight::Blighted)));
+        assert_eq!(name_parts(BLIGHT_RAVAGED_BY_AREA), ("Map (Strand)".into(), None, Some(Blight::Ravaged)));
+        assert_eq!(name_parts(include_str!("../dev/map.txt")).2, None);
     }
 
     #[test]

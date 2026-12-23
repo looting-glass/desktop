@@ -44,7 +44,6 @@ _Avoid_: query (that is the trade API's request body), search params
 The type a search names, as the game names it: a base type such as "Vaal Regalia", or a gem.
 Some the trade site lists under another type with a discriminator: the transfigured gem
 "Bladefall of Trarthus" is "Bladefall" told apart by "alt_z".
-_Avoid_: base (when a gem or a discriminator is meant)
 
 **Filter**:
 One criterion of a spec, which the player turns on or off: a property, a pseudo stat or a mod.

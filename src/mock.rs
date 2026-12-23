@@ -74,7 +74,7 @@ const STATS: &[(Option<&str>, &str)] = &[
     ),
     // PoE 1 map mods (`dev/map-juiced.txt`): "less" listed only as "more", "reduced" as
     // "increased", but for a few "reduced" stats of their own. The "increased Flask Charges" twin
-    // is made up: it shows a reduced stat that's listed is found as it is, before its twin.
+    // is made up, to show that a listed "reduced" stat is matched as written before its twin.
     (Some("3667574329"), "Players have #% more Accuracy Rating"),
     (None, "Players have #% increased effect of Non-Curse Auras from Skills"),
     (None, "Players gain #% reduced Flask Charges"),

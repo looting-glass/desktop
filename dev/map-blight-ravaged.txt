@@ -1,7 +1,7 @@
 Item Class: Maps
 Rarity: Rare
 Grim Rest
-Blight-ravaged Map (Strand)
+Blight-ravaged Map (Tier 16)
 --------
 Atlas Drops: +46% (augmented)
 Item Rarity: +28% (augmented)
