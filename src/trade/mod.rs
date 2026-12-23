@@ -676,11 +676,24 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_poe1_map_searches_its_tier_alone() {
-        let s = spec_for(include_str!("../../dev/map.txt"), Game::Poe1);
-        let map_filters: Vec<String> =
-            s.filters.iter().filter(|f| matches!(f.id, FilterId::Item(ItemFilter::Map, _))).map(|f| f.id.to_string()).collect();
-        assert_eq!(map_filters, ["map:map_tier"]);
+    fn a_poe1_map_searches_its_bonuses_item_quantity_and_rarity_first() {
+        let s = spec_for(include_str!("../../dev/map-juiced.txt"), Game::Poe1);
+        let bonuses: Vec<(String, &str, Option<f64>, bool)> = s
+            .filters
+            .iter()
+            .filter(|f| matches!(&f.id, FilterId::Item(ItemFilter::Map, key) if key != "map_tier"))
+            .map(|f| (f.id.to_string(), f.label.as_str(), f.min, f.enabled))
+            .collect();
+        assert_eq!(
+            bonuses,
+            [
+                ("map:map_iiq".to_string(), "Item Quantity: +72%", Some(72.0), true),
+                ("map:map_iir".to_string(), "Item Rarity: +38%", Some(38.0), true),
+                ("map:map_packsize".to_string(), "Monster Pack Size: +24%", Some(24.0), false),
+                ("map:map_bonus".to_string(), "Atlas Drops: +31%", Some(31.0), false),
+            ]
+        );
+        assert_eq!(build_query(&s)["query"]["filters"]["map_filters"]["filters"]["map_iiq"], json!({ "min": 72 }));
     }
 
     #[test]

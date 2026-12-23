@@ -24,7 +24,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         socket_filters(item, game),
         influence_filters(item, game, data),
         map_tier_filter(item).into_iter().collect(),
-        waystone_bonus_filters(item, cfg.trade.stat_tolerance),
+        map_bonus_filters(item, game, cfg.trade.stat_tolerance),
         blight_filter(item).into_iter().collect(),
         flag_filters(item, game),
     ]
@@ -217,14 +217,14 @@ fn map_tier_filter(item: &Item) -> Option<Filter> {
     Some(filter(ItemFilter::Map.id("map_tier"), format!("{what} Tier: {tier}"), "property", true, Bounds::exactly(tier as f64)))
 }
 
-/// A waystone's area bonuses, as high as its own or higher. Item rarity and pack size, what a
-/// juiced waystone is bought for, start on.
-fn waystone_bonus_filters(item: &Item, tolerance: u32) -> Vec<Filter> {
-    let Some(map) = item.map.as_ref().filter(|_| item.is_waystone()) else { return Vec::new() };
+/// A map's or waystone's area bonuses, as high as its own or higher. The ones a juiced map is
+/// bought for start on.
+fn map_bonus_filters(item: &Item, game: Game, tolerance: u32) -> Vec<Filter> {
+    let Some(map) = item.map.as_ref() else { return Vec::new() };
     map.bonuses
         .iter()
         .filter_map(|(label, value)| {
-            let bonus = WAYSTONE_BONUSES.iter().find(|bonus| bonus.label == label)?;
+            let bonus = map_bonuses(game).iter().find(|bonus| bonus.label == label)?;
             let value = *value as f64;
             Some(spread_filter(
                 ItemFilter::Map.id(bonus.key),
@@ -238,9 +238,9 @@ fn waystone_bonus_filters(item: &Item, tolerance: u32) -> Vec<Filter> {
         .collect()
 }
 
-/// A waystone bonus line the trade site filters on.
-struct WaystoneBonus {
-    /// As the waystone writes it: "Item Rarity" in "Item Rarity: +51%".
+/// A map or waystone bonus line the trade site filters on.
+struct MapBonus {
+    /// As the map writes it: "Item Rarity" in "Item Rarity: +51%".
     label: &'static str,
     /// Its `map_filters` key.
     key: &'static str,
@@ -248,13 +248,25 @@ struct WaystoneBonus {
     starts_on: bool,
 }
 
-const WAYSTONE_BONUSES: &[WaystoneBonus] = &[
-    WaystoneBonus { label: "Item Rarity", key: "map_iir", starts_on: true },
-    WaystoneBonus { label: "Pack Size", key: "map_packsize", starts_on: true },
-    WaystoneBonus { label: "Monster Rarity", key: "map_rare_monsters", starts_on: false },
-    WaystoneBonus { label: "Monster Effectiveness", key: "map_magic_monsters", starts_on: false },
-    WaystoneBonus { label: "Waystone Drop Chance", key: "map_bonus", starts_on: false },
-];
+/// A game's map bonuses: a PoE 1 map's, whose item quantity and rarity start on, or a PoE 2
+/// waystone's, whose item rarity and pack size do.
+fn map_bonuses(game: Game) -> &'static [MapBonus] {
+    match game {
+        Game::Poe1 => &[
+            MapBonus { label: "Item Quantity", key: "map_iiq", starts_on: true },
+            MapBonus { label: "Item Rarity", key: "map_iir", starts_on: true },
+            MapBonus { label: "Monster Pack Size", key: "map_packsize", starts_on: false },
+            MapBonus { label: "Atlas Drops", key: "map_bonus", starts_on: false },
+        ],
+        Game::Poe2 => &[
+            MapBonus { label: "Item Rarity", key: "map_iir", starts_on: true },
+            MapBonus { label: "Pack Size", key: "map_packsize", starts_on: true },
+            MapBonus { label: "Monster Rarity", key: "map_rare_monsters", starts_on: false },
+            MapBonus { label: "Monster Effectiveness", key: "map_magic_monsters", starts_on: false },
+            MapBonus { label: "Waystone Drop Chance", key: "map_bonus", starts_on: false },
+        ],
+    }
+}
 
 /// A blighted map is priced apart from a plain one of its tier.
 fn blight_filter(item: &Item) -> Option<Filter> {
