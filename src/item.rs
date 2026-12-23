@@ -5,7 +5,9 @@ use regex::Regex;
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+(?:\.\d+)?").unwrap());
+/// A number as items and trade stats write them: "52", "3.5".
+pub const NUMBER: &str = r"\d+(?:\.\d+)?";
+static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(NUMBER).unwrap());
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Rarity {
@@ -448,6 +450,12 @@ pub fn without_markup(text: &str) -> Cow<'_, str> {
     KEYWORD.replace_all(text, "$1")
 }
 
+/// `text` with its numbers as `#`, as the trade site writes a stat that rolls them: "+52 to
+/// maximum Life" reads "+# to maximum Life".
+pub fn template(text: &str) -> String {
+    NUM.replace_all(text, "#").into_owned()
+}
+
 /// A roll range low to high: some are listed high to low ("28(30-25)% less Cooldown Recovery
 /// Rate").
 pub fn roll_range(a: f64, b: f64) -> (f64, f64) {
@@ -492,8 +500,7 @@ fn parse_mod(line: &str) -> Mod {
     Mod {
         kind,
         text: text.to_string(),
-
-        template: NUM.replace_all(text, "#").into_owned(),
+        template: template(text),
         values: NUM.find_iter(text).filter_map(|m| m.as_str().parse().ok()).collect(),
         tier: None,
         ranges,

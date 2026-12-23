@@ -1,6 +1,8 @@
 //! The trade site's static data for one game (`/data/stats` and `/data/items`), fetched once per
 //! run: which trade stats an item's mods are, and the base types item names are made of.
 
+use super::stat_scope::StatScope;
+use crate::item::template;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Deserializer, IgnoredAny};
 use serde_json::Value;
@@ -29,7 +31,8 @@ struct StatGroup {
 struct StatEntry {
     #[serde(default)]
     id: Lenient<String>,
-    /// The mod's text with `#` for its numbers, " (Local)" after it for a local mod.
+    /// The mod's text with `#` for the numbers that roll, and a [label](StatScope) after it for
+    /// some.
     #[serde(default)]
     text: Lenient<String>,
 }
@@ -84,8 +87,13 @@ fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error>
 }
 
 pub struct GameData {
-    /// (stat group, text with `#`) -> [(stat id, is local)]
-    stats: HashMap<(String, String), Vec<(String, bool)>>,
+    /// (stat group, text with `#`) -> [(stat id, which items it's for)]
+    stats: HashMap<(String, String), Vec<(String, StatScope)>>,
+    /// (stat group, [template]) -> the texts `stats` has with numbers of their own beside the ones
+    /// that roll, that read as it: "#% chance to gain Onslaught for 4 seconds on Kill" for "#%
+    /// chance to gain Onslaught for # seconds on Kill". An option stat, listed with all its numbers
+    /// ("Added Small Passive Skills grant: 12% increased Fire Damage"), has none that roll.
+    numbered_texts: HashMap<(String, String), Vec<String>>,
     /// (stat group, [count-free](count_free) text) -> the text `stats` has it under.
     count_free_texts: HashMap<(String, String), String>,
     /// Known base types, longest first (for resolving magic item names).
@@ -97,16 +105,17 @@ impl GameData {
     pub fn from_replies(stats: Value, items: Value) -> GameData {
         let stats = StatsReply::deserialize(stats).unwrap_or_default();
         let items = ItemsReply::deserialize(items).unwrap_or_default();
-        let mut by_text: HashMap<(String, String), Vec<(String, bool)>> = HashMap::new();
+        let mut by_text: HashMap<(String, String), Vec<(String, StatScope)>> = HashMap::new();
         for group in stats.result.into_read() {
             let group_id = group.id.0.unwrap_or_default();
             for (id, text) in group.entries.into_read().filter_map(|e| Some((e.id.0?, e.text.0?))) {
-                let (text, local) = match text.strip_suffix(" (Local)") {
-                    Some(text) => (text.to_string(), true),
-                    None => (text, false),
-                };
-                by_text.entry((group_id.clone(), text)).or_default().push((id, local));
+                let (text, scope) = StatScope::split(&text);
+                by_text.entry((group_id.clone(), text.to_string())).or_default().push((id, scope));
             }
+        }
+        let mut numbered_texts: HashMap<(String, String), Vec<String>> = HashMap::new();
+        for (group, text) in by_text.keys().filter(|(_, text)| text.contains('#') && text.contains(|c: char| c.is_ascii_digit())) {
+            numbered_texts.entry((group.clone(), template(text))).or_default().push(text.clone());
         }
         let mut count_free_texts: HashMap<(String, String), String> = HashMap::new();
         for (group, text) in by_text.keys() {
@@ -120,20 +129,26 @@ impl GameData {
         // Longest first, and repeats side by side for `dedup`.
         bases.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         bases.dedup();
-        GameData { stats: by_text, count_free_texts, bases }
+        GameData { stats: by_text, numbered_texts, count_free_texts, bases }
     }
 
-    /// The trade stats in `group` with the text `text` (numbers as `#`), with whether each is
-    /// the local one.
-    pub fn stats(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
+    /// The trade stats in `group` with the text `text` (numbers as `#`), with which items each is
+    /// for.
+    pub fn stats(&self, group: &str, text: &str) -> Option<&[(String, StatScope)]> {
         self.stats.get(&(group.to_string(), text.to_string())).map(Vec::as_slice)
     }
 
     /// The trade stats in `group` whose text reads as `text` for any count: "# additional waves"
     /// finds the stat listed as "an additional wave".
-    pub fn stats_for_any_count(&self, group: &str, text: &str) -> Option<&[(String, bool)]> {
+    pub fn stats_for_any_count(&self, group: &str, text: &str) -> Option<&[(String, StatScope)]> {
         let listed = self.count_free_texts.get(&(group.to_string(), count_free(text)))?;
         self.stats(group, listed)
+    }
+
+    /// The texts of stats in `group` with numbers of their own, such as "for 4 seconds", that
+    /// read as `text` with those numbers as `#` too. Which of them a mod is depends on its numbers.
+    pub fn texts_with_numbers(&self, group: &str, text: &str) -> &[String] {
+        self.numbered_texts.get(&(group.to_string(), text.to_string())).map_or(&[], Vec::as_slice)
     }
 
     /// Whether the trade site has a stat with the id `id`.
@@ -190,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn stats_are_found_by_group_and_text_and_say_whether_theyre_local() {
+    fn stats_are_found_by_group_and_text_and_say_which_items_theyre_for() {
         let data = GameData::from_replies(
             json(
                 r##"{"result": [{"id": "explicit", "label": "Explicit", "entries": [
@@ -205,11 +220,40 @@ mod tests {
         );
         assert_eq!(
             data.stats("explicit", "# to Armour"),
-            Some(&[("explicit.stat_1".to_string(), false), ("explicit.stat_2".to_string(), true)][..])
+            Some(&[("explicit.stat_1".to_string(), StatScope::Any), ("explicit.stat_2".to_string(), StatScope::Local)][..])
         );
         assert_eq!(data.stats("implicit", "# to Armour"), None);
         assert!(data.knows("explicit.stat_2"));
         assert!(!data.knows("explicit.stat_3"), "no text to find it by");
+    }
+
+    #[test]
+    fn stats_with_numbers_of_their_own_are_found_by_the_text_with_those_as_numbers_too() {
+        let data = GameData::from_replies(
+            json(
+                r##"{"result": [{"id": "explicit", "entries": [
+                {"id": "explicit.stat_1", "text": "#% chance to gain Onslaught for 4 seconds on Kill"},
+                {"id": "explicit.stat_2", "text": "#% chance to gain Onslaught for 3 seconds on Kill"},
+                {"id": "explicit.stat_3", "text": "#% increased Attack Speed per 10 Dexterity"},
+                {"id": "explicit.stat_4", "text": "# to maximum Life"},
+                {"id": "explicit.stat_5|13", "text": "Added Small Passive Skills grant: 12% increased Fire Damage"}
+            ]}]}"##,
+            ),
+            json(r#"{"result": []}"#),
+        );
+        let mut onslaught = data.texts_with_numbers("explicit", "#% chance to gain Onslaught for # seconds on Kill").to_vec();
+        onslaught.sort();
+        assert_eq!(onslaught, ["#% chance to gain Onslaught for 3 seconds on Kill", "#% chance to gain Onslaught for 4 seconds on Kill"]);
+        assert_eq!(
+            data.texts_with_numbers("explicit", "#% increased Attack Speed per # Dexterity"),
+            ["#% increased Attack Speed per 10 Dexterity"]
+        );
+        assert!(data.texts_with_numbers("explicit", "# to maximum Life").is_empty(), "no numbers of its own");
+        assert!(
+            data.texts_with_numbers("explicit", "Added Small Passive Skills grant: #% increased Fire Damage").is_empty(),
+            "an option stat has no numbers that roll"
+        );
+        assert!(data.texts_with_numbers("implicit", "#% increased Attack Speed per # Dexterity").is_empty());
     }
 
     #[test]

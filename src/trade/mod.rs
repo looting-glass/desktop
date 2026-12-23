@@ -8,6 +8,7 @@ mod listed_item;
 mod rarity_search;
 mod spread;
 mod stat_match;
+mod stat_scope;
 mod state_search;
 
 use default_search::{default_search, resolve_base};
@@ -531,6 +532,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_stat_with_numbers_of_its_own_searches_only_the_one_that_rolls() {
+        // "… in the first 3.5 metres … to reach 7(7-10)% after 7 metres": the trade site keeps the
+        // numbers that never roll.
+        let s = spec_for(include_str!("../../dev/coin-far-shot-poe2.txt"), Game::Poe2);
+        let far_shot = filter(&s, "Projectiles deal 0% more Hit damage");
+        assert_eq!((far_shot.roll.as_deref(), far_shot.range.as_deref()), (Some("7"), Some("7–10")));
+        assert_eq!((far_shot.min, far_shot.max), (Some(5.0), Some(9.0)), "7 give or take 20%, rounded outward");
+    }
+
+    #[test]
+    fn a_coin_searches_the_charm_slot_stat_labelled_global() {
+        // The trade site lists "# Charm Slot" for a belt's own and "# Charm Slot (Global)".
+        let s = spec_for(include_str!("../../dev/coin-charm-slot-poe2.txt"), Game::Poe2);
+        assert_eq!(filter(&s, "+1 Charm Slot").id.to_string(), "explicit.stat_554899692");
+        filter(&s, "15% increased Blind Effect");
+    }
+
+    #[test]
     fn corrupted_is_searched_as_any_no_or_yes() {
         let unique = spec_for(include_str!("../../dev/unique.txt"), Game::Poe1);
         assert_eq!(unique.search_corrupted, StateSearch::No, "a clean unique: clean ones only");
@@ -864,6 +883,7 @@ pub(crate) mod tests {
         }
         let small = filter(&s, "Added Small Passive Skills grant");
         assert_eq!((small.id.to_string().as_str(), small.min), ("enchant.stat_3948993189|13", None));
+        assert_eq!(small.roll, None, "an option stat is listed with its numbers: none of them rolls");
         assert_eq!(filter(&s, "Prismatic Heart").min, None, "notables have no value to compare");
         let q = build_query(&s);
         let stats = q["query"]["stats"][0]["filters"].as_array().unwrap();

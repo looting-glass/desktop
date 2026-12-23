@@ -1,0 +1,12 @@
+Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Far Shot
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "" (Tier: 1) }
+9(8-12)% increased Freeze Duration on Enemies
+{ Suffix Modifier "- Far Shot" (Tier: 1) }
+Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach 7(7-10)% after 7 metres
+--------
+Corrupted

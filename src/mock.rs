@@ -55,6 +55,17 @@ const STATS: &[(Option<&str>, &str)] = &[
     (None, "Unstable Breaches in Map take an additional second to collapse after timer is filled"),
     (None, "Unstable Breaches in Map spawn an additional Rare Monster when Stabilised"),
     (None, "Adds an Otherworldy Breach to a Map \n# use remaining"),
+    // PoE 2 coin mods (`dev/coin-*.txt`). A belt's own charm slots are unlabelled, anything
+    // else's "(Global)". The Far Shot stat came after the recorded lists; it's worded the way they
+    // word other stats with numbers that don't roll ("Gain 0% to #% increased Movement Speed").
+    (None, "#% increased Blind Effect"),
+    (None, "#% increased Freeze Duration on Enemies"),
+    (Some("2582079000"), "+# Charm Slot"),
+    (Some("554899692"), "+# Charm Slot (Global)"),
+    (
+        None,
+        "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres",
+    ),
 ];
 /// Option stats: listed with their numbers and a `|<option>` id, like the real data does.
 const OPTION_STATS: &[(&str, &str, &str)] =
@@ -97,6 +108,7 @@ const BASES: &[&str] = &[
     "Two-Stone Ring",
     "Large Cluster Jewel",
     "Expert Hexer's Robe",
+    "Prospero's Coin",
 ];
 /// (amount, currency) for the fake listings, cheapest first.
 const PRICES: &[(f64, &str)] = &[
