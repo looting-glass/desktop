@@ -1,9 +1,10 @@
 //! Which trade stat an item's mod is. The trade site lists most stats as the game writes them, but
-//! PoE 2's list words some differently: "# to maximum Mana" for "+13 to maximum Mana", only
-//! "#% increased Pack Size" for "19% reduced Pack Size" and "#% more Cooldown Recovery Rate" for
-//! "28% less", "an additional wave" for "5 additional waves", and a tablet's two implicit lines
-//! as one stat. Both games' lists keep the numbers of a stat that never roll: "#% chance to gain
-//! Onslaught for 4 seconds on Kill".
+//! words some differently. Both games' lists have many "reduced" and "less" mods only as their
+//! "increased" and "more" stat ("#% more Cooldown Recovery Rate" for "28% less"), write some stats
+//! over several lines (a large cluster jewel's type, a tablet's two implicit lines), and keep the
+//! numbers of a stat that never roll ("#% chance to gain Onslaught for 4 seconds on Kill"). PoE 2's
+//! also has "# to maximum Mana" for "+13 to maximum Mana" and "an additional wave" for "5
+//! additional waves".
 
 use super::game_data::GameData;
 use super::stat_scope::StatScope;
@@ -69,13 +70,13 @@ struct Wording {
     lines_per_stat: usize,
     /// Stats are listed without their leading "+" ("# to maximum Mana").
     drops_plus: bool,
-    /// A "reduced" or "less" mod is listed only as its "increased" or "more" stat.
-    negative_as_positive: bool,
     /// A counted stat is written for one ("an additional wave", "# use remaining").
     written_for_one: bool,
 }
 
-/// The words of a negative roll and of the stat it's listed under: 19% reduced is -19% increased.
+/// The words of a negative roll and of the stat both games list many of them only as: 19% reduced
+/// is -19% increased. The rest, such as PoE 1's "#% reduced Flask Charges used", are listed as the
+/// item writes them, so the exact text is tried first.
 const NEGATIVE_AS_POSITIVE: [(&str, &str); 2] = [("#% reduced ", "#% increased "), ("#% less ", "#% more ")];
 
 /// A way to find a group's stats by text in the trade data: [`GameData::stats`] or
@@ -85,11 +86,12 @@ type StatLookup<'d> = fn(&'d GameData, &str, &str) -> Option<&'d [(String, StatS
 impl Wording {
     fn of(game: Game) -> Self {
         match game {
-            // Seen in PoE 2's list only. PoE 1's keeps the leading "+", so dropping it there could
-            // match a different stat. PoE 1's longest stats, of a few uniques, run to 8 lines; the
-            // common ones are two: a large cluster jewel's type, a flask's immunity suffix.
-            Game::Poe1 => Wording { lines_per_stat: 8, drops_plus: false, negative_as_positive: false, written_for_one: false },
-            Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, negative_as_positive: true, written_for_one: true },
+            // PoE 1's longest stats, of a few uniques, run to 8 lines; the common ones are two: a
+            // large cluster jewel's type, a flask's immunity suffix. Dropping the "+" and writing
+            // for one are seen in PoE 2's list only: PoE 1's keeps the leading "+", so dropping it
+            // there could match a different stat.
+            Game::Poe1 => Wording { lines_per_stat: 8, drops_plus: false, written_for_one: false },
+            Game::Poe2 => Wording { lines_per_stat: 4, drops_plus: true, written_for_one: true },
         }
     }
 
@@ -121,10 +123,8 @@ impl Wording {
     fn spellings(&self, template: &str) -> Vec<(String, bool)> {
         let without_plus = if self.drops_plus { template.replace("+#", "#") } else { template.to_string() };
         let mut spellings = vec![(template.to_string(), false), (without_plus.clone(), false)];
-        if self.negative_as_positive {
-            let positive = NEGATIVE_AS_POSITIVE.iter().map(|(negative, positive)| without_plus.replacen(negative, positive, 1));
-            spellings.extend(positive.filter(|text| *text != without_plus).map(|text| (text, true)));
-        }
+        let positive = NEGATIVE_AS_POSITIVE.iter().map(|(negative, positive)| without_plus.replacen(negative, positive, 1));
+        spellings.extend(positive.filter(|text| *text != without_plus).map(|text| (text, true)));
         // Each text once, where dropping the "+" changed nothing.
         spellings.dedup_by(|later, earlier| later.0 == earlier.0);
         spellings

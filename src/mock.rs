@@ -72,6 +72,16 @@ const STATS: &[(Option<&str>, &str)] = &[
         None,
         "Projectiles deal 0% more Hit damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach #% after 7 metres",
     ),
+    // PoE 1 map mods (`dev/map-juiced.txt`): "less" listed only as "more", "reduced" as
+    // "increased", but for a few "reduced" stats of their own.
+    (Some("3667574329"), "Players have #% more Accuracy Rating"),
+    (None, "Monsters have #% increased Accuracy Rating"),
+    (None, "Players gain #% reduced Flask Charges"),
+    (None, "Players gain #% increased Flask Charges"),
+    // PoE 1 relic mods (`dev/relic.txt`) and a cluster jewel's "also grant" mod.
+    (None, "Gain # Inspiration at the start of each Floor"),
+    (None, "#% chance to Avoid Resolve loss from Enemy Hits"),
+    (Some("1811604576"), "Added Small Passive Skills also grant: +#% to Chaos Resistance"),
     // A PoE 1 flask suffix (`dev/flask-immunity.txt`), one stat over two lines.
     (
         Some("182714578"),

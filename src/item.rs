@@ -323,7 +323,7 @@ const SUFFIXES: &[(&str, ModKind)] = &[
 const GRANTED_SKILL: &str = "Grants Skill: ";
 
 /// The starts of mod lines written "<label>: <stat>", which would otherwise read as properties.
-const LABELLED_MODS: &[&str] = &["Added Small Passive Skills grant: ", GRANTED_SKILL];
+const LABELLED_MODS: &[&str] = &["Added Small Passive Skills grant: ", "Added Small Passive Skills also grant: ", GRANTED_SKILL];
 
 fn leading_num(s: &str) -> Option<u32> {
     let s: String = s.chars().filter(|c| *c != ',' && *c != '+').collect();

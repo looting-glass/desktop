@@ -890,6 +890,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn poe1_searches_a_less_or_reduced_mod_as_its_more_or_increased_stat_unless_listed_as_it_is() {
+        let s = spec_for(include_str!("../../dev/map-juiced.txt"), Game::Poe1);
+        let accuracy = filter(&s, "Players have 25% less Accuracy Rating");
+        assert_eq!((accuracy.id.to_string().as_str(), accuracy.roll.as_deref()), ("explicit.stat_3667574329", Some("25")));
+        assert_eq!((accuracy.min, accuracy.max), (Some(-30.0), Some(-20.0)), "25% less is -25% more");
+        assert_eq!(filter(&s, "Monsters have 30% reduced Accuracy Rating").max, Some(-24.0));
+        let flasks = filter(&s, "Players gain 20% reduced Flask Charges");
+        assert_eq!((flasks.min, flasks.max), (Some(16.0), Some(24.0)), "PoE 1 lists this reduced stat of its own");
+    }
+
+    #[test]
+    fn a_poe1_relic_searches_its_mods_among_the_sanctum_stats() {
+        let s = spec_for(include_str!("../../dev/relic.txt"), Game::Poe1);
+        for label in ["Gain 4 Inspiration at the start of each Floor", "15% chance to Avoid Resolve loss from Enemy Hits"] {
+            assert!(filter(&s, label).id.to_string().starts_with("sanctum."), "{label}");
+        }
+    }
+
+    #[test]
+    fn a_cluster_jewels_also_granted_small_passive_bonus_is_searched() {
+        let s = spec_for(include_str!("../../dev/cluster-trap-mine.txt"), Game::Poe1);
+        let chaos = filter(&s, "Added Small Passive Skills also grant: +5% to Chaos Resistance");
+        assert_eq!((chaos.id.to_string().as_str(), chaos.roll.as_deref()), ("explicit.stat_1811604576", Some("5")));
+    }
+
+    #[test]
     fn a_relic_searches_its_mods_among_the_sanctum_stats() {
         let s = spec_for(include_str!("../../dev/relic-poe2.txt"), Game::Poe2);
         for label in ["10% increased Honour restored", "6% increased maximum Honour"] {
