@@ -925,6 +925,15 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_granted_skill_starts_off_and_leaves_few_mods_all_on() {
+        // The base grants the skill and item level sets its level, so it says little about price.
+        let sceptre = "Item Class: Sceptres\nRarity: Magic\nRattling Sceptre of Influence\n--------\nSpirit: 100\n--------\nItem Level: 79\n--------\nGrants Skill: Level 17 Skeletal Warrior Minion\n--------\n70% increased Presence Area of Effect\n";
+        let s = spec_for(sceptre, Game::Poe2);
+        assert!(!filter(&s, "Grants Skill").enabled);
+        assert!(filter(&s, "70% increased Presence Area of Effect").enabled, "one mod of its own: on, as before");
+    }
+
+    #[test]
     fn query_filter_groups_differ_per_game() {
         let mut s = spec_for(include_str!("../../dev/boots.txt"), Game::Poe1);
         for f in s.filters.iter_mut().filter(|f| f.id == FilterId::from("prop:ev") || f.id == FilterId::from("misc:ilvl")) {
