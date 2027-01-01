@@ -505,10 +505,10 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn without_fill_max_stat_filters_search_at_least_the_roll_less_the_tolerance() {
+    fn min_only_stat_filters_search_at_least_the_roll_less_the_tolerance() {
         let sample = include_str!("../../dev/ring.txt");
         let mut c = cfg(Game::Poe1);
-        c.trade.fill_max = false;
+        c.trade.min_only = true;
         let s = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
         let life = filter(&s, "+48 to maximum Life");
         assert_eq!((life.min, life.max), (Some(38.0), None), "48 less 20%, and no max");

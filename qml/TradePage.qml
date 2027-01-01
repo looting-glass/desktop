@@ -21,7 +21,7 @@ FormPage {
         status.currentIndex = Math.max(0, ListingStatus.names.indexOf(cfg.trade.status))
         tolerance.value = cfg.trade.stat_tolerance
         minFromTier.checked = cfg.trade.min_from_tier
-        fillMax.checked = cfg.trade.fill_max
+        minOnly.checked = cfg.trade.min_only
         autoSearch.checked = cfg.trade.auto_search
         results.value = cfg.trade.max_results
         contact.text = cfg.contact
@@ -31,7 +31,7 @@ FormPage {
         cfg.trade.status = ListingStatus.names[status.currentIndex]
         cfg.trade.stat_tolerance = tolerance.value
         cfg.trade.min_from_tier = minFromTier.checked
-        cfg.trade.fill_max = fillMax.checked
+        cfg.trade.min_only = minOnly.checked
         cfg.trade.auto_search = autoSearch.checked
         cfg.trade.max_results = results.value
         cfg.contact = contact.text
@@ -67,9 +67,9 @@ FormPage {
     }
     Item { implicitWidth: 1 }
     LgCheckBox {
-        id: fillMax
-        objectName: "fillMax"
-        text: "Fill in the max too (leaves out better rolls)"
+        id: minOnly
+        objectName: "minOnly"
+        text: "Leave the max empty (listings can roll far better than yours)"
     }
     FormLabel { text: "Listings shown:" }
     SpinBox {

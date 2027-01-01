@@ -356,9 +356,10 @@ pub struct TradeConfig {
     /// With advanced item text (Ctrl+Alt+C), set a stat's minimum to the bottom of its tier's
     /// roll range instead of applying `stat_tolerance`.
     pub min_from_tier: bool,
-    /// Give stat filters a maximum too, the roll plus `stat_tolerance`. Off, they search at least
-    /// the minimum, so better rolls are listed as well.
-    pub fill_max: bool,
+    /// Leave stat filters' maximum empty, so they search at least the minimum. Off by default:
+    /// without a max, listings can roll far better than the item checked, and their prices
+    /// overstate what it's worth.
+    pub min_only: bool,
     /// Search as soon as a price check has made the filters. Off, the overlay shows them and the
     /// first search waits for Search, so the filters can be picked before it spends a request.
     pub auto_search: bool,
@@ -372,7 +373,7 @@ impl Default for TradeConfig {
             status: ListingStatus::default(),
             stat_tolerance: 20,
             min_from_tier: false,
-            fill_max: true,
+            min_only: false,
             auto_search: true,
             max_results: 20,
         }
@@ -833,7 +834,7 @@ mod tests {
         assert_eq!(c.poe1.league, "Standard");
         assert_eq!(c.trade.stat_tolerance, 20);
         assert!(!c.trade.min_from_tier);
-        assert!(c.trade.fill_max, "stat filters get a max by default");
+        assert!(!c.trade.min_only, "stat filters get a max by default");
         assert!(c.trade.auto_search, "a check searches by itself by default");
         assert_eq!(c.overlay.width, 380);
         assert!(c.updates.check);

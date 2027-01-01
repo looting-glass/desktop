@@ -37,7 +37,7 @@ pub fn default_search(item: &Item, data: &GameData, cfg: &Config) -> Spec {
         stats.iter_mut().filter(|s| total.covers(&s.of)).for_each(|s| s.filter.enabled = false);
     }
     filters.extend(totals.iter().map(|t| {
-        let roll = Spread::Roll { value: t.value, tier_min: None, capped: cfg.trade.fill_max };
+        let roll = Spread::Roll { value: t.value, tier_min: None, capped: !cfg.trade.min_only };
         spread_filter(FilterId::from(t.pseudo.id), t.label(), "pseudo", replaces_its_mods(item, t), roll, cfg.trade.stat_tolerance)
     }));
     filters.extend(stats.into_iter().map(|s| s.filter));
@@ -330,7 +330,7 @@ fn stat_filter(item: &Item, m: &Mod, found: &StatMatch, trade: &TradeConfig) -> 
     let mut stat = if values.is_empty() || found.by_text {
         filter(id, label, kind, important, Bounds::ANY)
     } else {
-        let roll = Spread::Roll { value: average(&mut values.iter().copied(), values.len()), tier_min, capped: trade.fill_max };
+        let roll = Spread::Roll { value: average(&mut values.iter().copied(), values.len()), tier_min, capped: !trade.min_only };
         spread_filter(id, label, kind, important, roll, trade.stat_tolerance)
     };
     stat.tier = m.tier;

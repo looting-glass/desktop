@@ -10,7 +10,7 @@ use super::bounds::Bounds;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Spread {
     /// A mod's or a total's roll, searched the player's tolerance either side; with "minimum from
-    /// tier", from the bottom of the mod's tier instead. Uncapped (`trade.fill_max` off), it has
+    /// tier", from the bottom of the mod's tier instead. Uncapped (`trade.min_only`), it has
     /// no max, so better rolls are found too.
     Roll { value: f64, tier_min: Option<f64>, capped: bool },
     /// A measured property (a defence, a weapon's damage, speed or critical chance, a waystone's

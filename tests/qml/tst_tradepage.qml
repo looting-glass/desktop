@@ -14,7 +14,7 @@ Item {
         when: windowShown
 
         function test_what_is_loaded_is_stored_back() {
-            const saved = { trade: { status: "securable", stat_tolerance: 15, min_from_tier: true, fill_max: false, auto_search: false, max_results: 8 }, contact: "Ann" }
+            const saved = { trade: { status: "securable", stat_tolerance: 15, min_from_tier: true, min_only: true, auto_search: false, max_results: 8 }, contact: "Ann" }
             page.load(saved)
             const cfg = { trade: {}, contact: "" }
             page.store(cfg)
@@ -22,7 +22,7 @@ Item {
         }
 
         function test_the_widen_note_says_how_far_widen_goes() {
-            page.load({ trade: { status: "securable", stat_tolerance: 15, min_from_tier: false, fill_max: true, auto_search: true, max_results: 8 }, contact: "" })
+            page.load({ trade: { status: "securable", stat_tolerance: 15, min_from_tier: false, min_only: false, auto_search: true, max_results: 8 }, contact: "" })
             compare(page.statTolerance, 15, "for Settings to ask Rust how far Widen goes")
             page.widenedTolerance = 30
             compare(findChild(page, "widenNote").text,
@@ -37,10 +37,10 @@ Item {
             verify(below(note) < below(findChild(page, "minFromTier")), "above the tier checkbox, which goes with the tolerance")
         }
 
-        function test_fill_max_goes_with_the_tolerance_too() {
+        function test_min_only_goes_with_the_tolerance_too() {
             const below = item => item.mapToItem(page, 0, 0).y
-            verify(below(findChild(page, "fillMax")) > below(findChild(page, "minFromTier")), "under the tier checkbox")
-            verify(below(findChild(page, "fillMax")) < below(findChild(page, "listingsShown")), "above the listings shown")
+            verify(below(findChild(page, "minOnly")) > below(findChild(page, "minFromTier")), "under the tier checkbox")
+            verify(below(findChild(page, "minOnly")) < below(findChild(page, "listingsShown")), "above the listings shown")
         }
 
         function test_each_status_is_offered_by_its_name() {
@@ -57,7 +57,7 @@ Item {
         }
 
         function test_an_unknown_status_is_instant_buyout() {
-            page.load({ trade: { status: "nonsense", stat_tolerance: 10, min_from_tier: false, fill_max: true, auto_search: true, max_results: 10 }, contact: "" })
+            page.load({ trade: { status: "nonsense", stat_tolerance: 10, min_from_tier: false, min_only: false, auto_search: true, max_results: 10 }, contact: "" })
             const cfg = { trade: {}, contact: "" }
             page.store(cfg)
             compare(cfg.trade.status, "securable")
