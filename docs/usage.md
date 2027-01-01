@@ -6,8 +6,8 @@
 2. The first time on KDE, Plasma asks you to confirm the shortcuts and to allow Looting Glass to
    control the keyboard. That permission lets Looting Glass press Ctrl+C in the game to copy the
    item. Both are remembered.
-3. The overlay shows the item's price. Adjust the filters if you like, then press **Search** to
-   search again.
+3. The overlay shows the item's price. Adjust the filters if you like, and press **Search** to
+   see the listings for them.
 4. Close the overlay with **Esc** or **Space**, or by clicking back into the game.
 
 The overlay sits on top of the game, on the game's screen. Drag the ⠿ handle to move it and its

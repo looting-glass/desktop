@@ -425,8 +425,9 @@ mod tests {
 
     #[test]
     fn states_have_the_names_the_overlay_compares() {
-        let names = [OverlayState::Loading, OverlayState::Error, OverlayState::Result, OverlayState::SearchError].map(OverlayState::name);
-        assert_eq!(names, ["loading", "error", "result", "searchError"]);
+        let names = [OverlayState::Loading, OverlayState::Ready, OverlayState::Error, OverlayState::Result, OverlayState::SearchError]
+            .map(OverlayState::name);
+        assert_eq!(names, ["loading", "ready", "error", "result", "searchError"]);
     }
 
     #[test]
