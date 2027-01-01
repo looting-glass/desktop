@@ -13,8 +13,9 @@ ColumnLayout {
     property string status
     // A copy or search is running.
     property bool busy
-    // The filters were edited since the listings on screen were found.
-    property bool filtersChanged
+    // The listings on screen aren't for the filters as they are: edited since, or none searched
+    // yet.
+    property bool searchDue
     // What to list the item at (`suggest.rs`), or why there's no price.
     property string suggestion
     // The item's info page (poedb or the wiki) and its trade search.
@@ -33,6 +34,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
+            objectName: "checkStatus"
             text: actions.status
             color: actions.appTheme.secondaryText
             elide: Text.ElideRight
@@ -65,8 +67,8 @@ ColumnLayout {
             icon.name: actions.appTheme.desktopIcons ? "view-refresh" : ""
             icon.color: actions.appTheme.iconTint
             icon.source: actions.appTheme.iconSource("qml/icons/refresh.svg")
-            // Lit while the listings are for older filters.
-            highlighted: actions.filtersChanged
+            // Lit while a search is due.
+            highlighted: actions.searchDue
             // Takes the focus when pressed (unlike the buttons around it), so a min or max still
             // being typed is applied before the search goes out. Stays enabled while a search
             // runs, for the same reason as ResultButton; the spinner and "Searching…" beside it

@@ -359,13 +359,23 @@ pub struct TradeConfig {
     /// Give stat filters a maximum too, the roll plus `stat_tolerance`. Off, they search at least
     /// the minimum, so better rolls are listed as well.
     pub fill_max: bool,
+    /// Search as soon as a price check has made the filters. Off, the overlay shows them and the
+    /// first search waits for Search, so the filters can be picked before it spends a request.
+    pub auto_search: bool,
     /// Number of listings to fetch and show.
     pub max_results: u32,
 }
 
 impl Default for TradeConfig {
     fn default() -> Self {
-        Self { status: ListingStatus::default(), stat_tolerance: 20, min_from_tier: false, fill_max: true, max_results: 20 }
+        Self {
+            status: ListingStatus::default(),
+            stat_tolerance: 20,
+            min_from_tier: false,
+            fill_max: true,
+            auto_search: true,
+            max_results: 20,
+        }
     }
 }
 
@@ -824,6 +834,7 @@ mod tests {
         assert_eq!(c.trade.stat_tolerance, 20);
         assert!(!c.trade.min_from_tier);
         assert!(c.trade.fill_max, "stat filters get a max by default");
+        assert!(c.trade.auto_search, "a check searches by itself by default");
         assert_eq!(c.overlay.width, 380);
         assert!(c.updates.check);
         assert!(c.map_check.enabled, "map check is on by default");

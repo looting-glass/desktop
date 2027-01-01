@@ -161,8 +161,8 @@ async fn follow_game(window: Option<&GameWindow>, item: &Item) -> Arc<Config> {
     }
 }
 
-/// Parse item text, show the overlay with default filters and run the first search, all for
-/// `ticket`. `window` is the game window it was copied from; pasted or sample text has none.
+/// Parse item text, show the overlay with default filters and run the first search (unless
+/// `trade.auto_search` leaves it to Search), all for `ticket`. `window` is the game window it was copied from; pasted or sample text has none.
 async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
     keep_last_item(&text);
     let Some(item) = item::parse(&text) else {
@@ -194,9 +194,13 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
             return show_if(ticket, move |view| view.fail(msg));
         }
     };
-    let shown = EditedSpec::new(spec.clone());
-    update_if(ticket, |view| view.spec = Some(shown));
-    run_search(ticket, spec).await;
+    if cfg.trade.auto_search {
+        let shown = EditedSpec::new(spec.clone());
+        update_if(ticket, |view| view.spec = Some(shown));
+        run_search(ticket, spec).await;
+    } else {
+        update_if(ticket, |view| view.filters_ready(EditedSpec::new(spec)));
+    }
 }
 
 /// Keep the last item checked in `last-item.txt`, for troubleshooting parsing and matching

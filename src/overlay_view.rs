@@ -20,6 +20,9 @@ pub enum OverlayState {
     /// screen.
     #[default]
     Loading,
+    /// The filters are made and no search has run: Search sends the first (`trade.auto_search`
+    /// off).
+    Ready,
     /// The check failed, or there was no item to check.
     Error,
     /// The listings are in.
@@ -29,7 +32,7 @@ pub enum OverlayState {
 }
 
 // Named as the overlay's QML compares `overlayState`.
-named_enum!(OverlayState, "overlay state", { Loading => "loading", Error => "error", Result => "result", SearchError => "searchError" });
+named_enum!(OverlayState, "overlay state", { Loading => "loading", Ready => "ready", Error => "error", Result => "result", SearchError => "searchError" });
 
 /// The overlay's item, its search and its prices.
 #[derive(Debug, PartialEq, Default)]
@@ -134,6 +137,12 @@ impl OverlayView {
         self.open_listing = None;
         self.trade_url.clear();
         self.suggestion.clear();
+    }
+
+    /// The filters for `spec` are made, and wait for the player to press Search.
+    pub fn filters_ready(&mut self, spec: EditedSpec) {
+        self.state = OverlayState::Ready;
+        self.spec = Some(spec);
     }
 
     /// A search starts. The suggestion was for the filters before.
@@ -289,6 +298,19 @@ mod tests {
     fn a_new_item_starts_from_nothing_but_its_name_and_map_check() {
         let view = OverlayView::checking("Strand Map".into(), None);
         assert_eq!(view, OverlayView { state: OverlayState::Loading, title: "Strand Map".into(), ..OverlayView::default() });
+    }
+
+    #[test]
+    fn filters_made_without_a_search_wait_for_search() {
+        let mut view = OverlayView::checking("Strand Map".into(), None);
+        view.ninja = "12 chaos".into();
+        view.filters_ready(EditedSpec::new(spec()));
+        assert_eq!(view.state, OverlayState::Ready);
+        assert_eq!(view.ninja, "12 chaos", "the market prices came in meanwhile");
+        assert!(!view.edited(), "nothing was searched to edit since");
+        assert_eq!(view.search(), Some(spec()), "Search sends the filters shown");
+        view.start_search();
+        assert_eq!(view.state, OverlayState::Loading);
     }
 
     #[test]

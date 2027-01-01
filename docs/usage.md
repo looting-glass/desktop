@@ -6,8 +6,8 @@
 2. The first time on KDE, Plasma asks you to confirm the shortcuts and to allow Looting Glass to
    control the keyboard. That permission lets Looting Glass press Ctrl+C in the game to copy the
    item. Both are remembered.
-3. The overlay shows the item's price. Adjust the filters if you like: the search re-runs as you
-   edit.
+3. The overlay shows the item's price. Adjust the filters if you like, then press **Search** to
+   search again.
 4. Close the overlay with **Esc** or **Space**, or by clicking back into the game.
 
 The overlay sits on top of the game, on the game's screen. Drag the ⠿ handle to move it and its
@@ -45,7 +45,10 @@ speed, …) are included by default. The layout follows Awakened PoE Trade and E
 
 The price check searches once with these defaults. Changing filters doesn't search again by
 itself: set everything you want, then press **Search**, which lights up while the listings are
-for older filters. That keeps a round of edits to one request.
+for older filters. That keeps a round of edits to one request. To pick the filters before the
+first search too, turn off *Search as soon as an item is checked* in *Settings → Trade*: the
+overlay then shows the filters, with Search lit, and searches only when you press it. The
+poe.ninja and bulk exchange prices of currency, cards and gems still show right away.
 
 When a search finds too few listings, click **Widen** beside Search: every mod and total is spread
 at twice your tolerance (40% either side of your roll by default), and armour, damage and the other
