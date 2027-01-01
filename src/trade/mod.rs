@@ -505,6 +505,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn without_fill_max_stat_filters_search_at_least_the_roll_less_the_tolerance() {
+        let sample = include_str!("../../dev/ring.txt");
+        let mut c = cfg(Game::Poe1);
+        c.trade.fill_max = false;
+        let s = block(prepare(&parse(sample).unwrap(), &c)).unwrap();
+        let life = filter(&s, "+48 to maximum Life");
+        assert_eq!((life.min, life.max), (Some(38.0), None), "48 less 20%, and no max");
+        assert_eq!(life.comparison, Comparison::Range, "a max can still be typed in the overlay");
+        let total = filter(&s, "total Elemental Resistance");
+        assert_eq!((total.min, total.max), (Some(72.0), None), "totals are stat filters too");
+        assert_eq!(filter(&s, "+27% to Fire Resistance").max, None, "implicits too");
+    }
+
+    #[test]
     fn poe2_searches_a_reduced_mod_as_its_increased_stat_with_a_minus() {
         // "19(20--10)% reduced Pack Size": the trade site lists only "#% increased Pack Size".
         let mut c = cfg(Game::Poe2);

@@ -21,6 +21,7 @@ FormPage {
         status.currentIndex = Math.max(0, ListingStatus.names.indexOf(cfg.trade.status))
         tolerance.value = cfg.trade.stat_tolerance
         minFromTier.checked = cfg.trade.min_from_tier
+        fillMax.checked = cfg.trade.fill_max
         results.value = cfg.trade.max_results
         contact.text = cfg.contact
     }
@@ -29,6 +30,7 @@ FormPage {
         cfg.trade.status = ListingStatus.names[status.currentIndex]
         cfg.trade.stat_tolerance = tolerance.value
         cfg.trade.min_from_tier = minFromTier.checked
+        cfg.trade.fill_max = fillMax.checked
         cfg.trade.max_results = results.value
         cfg.contact = contact.text
     }
@@ -61,9 +63,16 @@ FormPage {
         objectName: "minFromTier"
         text: "Use the bottom of the mod's tier instead (Ctrl+Alt+C)"
     }
+    Item { implicitWidth: 1 }
+    LgCheckBox {
+        id: fillMax
+        objectName: "fillMax"
+        text: "Fill in the max too (leaves out better rolls)"
+    }
     FormLabel { text: "Listings shown:" }
     SpinBox {
         id: results
+        objectName: "listingsShown"
         from: 1; to: 20
     }
     FormLabel { text: "Contact (User-Agent):" }
