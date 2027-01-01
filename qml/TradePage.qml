@@ -67,7 +67,7 @@ FormPage {
     LgCheckBox {
         id: minOnly
         objectName: "minOnly"
-        text: "Leave the max empty (listings can roll far better than yours)"
+        text: "Leave the max empty (listings can roll far from yours)"
     }
     FormLabel { text: "Listings shown:" }
     SpinBox {
