@@ -10,8 +10,9 @@ use super::bounds::Bounds;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Spread {
     /// A mod's or a total's roll, searched the player's tolerance either side; with "minimum from
-    /// tier", from the bottom of the mod's tier instead.
-    Roll { value: f64, tier_min: Option<f64> },
+    /// tier", from the bottom of the mod's tier instead. Uncapped (`trade.min_only`), it has
+    /// no max, so better rolls are found too.
+    Roll { value: f64, tier_min: Option<f64>, capped: bool },
     /// A measured property (a defence, a weapon's damage, speed or critical chance, a waystone's
     /// bonus), searched at least the item's own value.
     Measure(f64),
@@ -21,8 +22,8 @@ impl Spread {
     /// The bounds a check starts with, at the player's `tolerance` (percent).
     pub(super) fn bounds(self, tolerance: u32) -> Bounds {
         match self {
-            Spread::Roll { value, tier_min } => {
-                let rolled = span(value, tolerance);
+            Spread::Roll { value, tier_min, capped } => {
+                let rolled = roll_span(value, tolerance, capped);
                 Bounds { min: tier_min.or(rolled.min), ..rolled }
             }
             Spread::Measure(value) => Bounds::at_least(value),
@@ -34,8 +35,8 @@ impl Spread {
     pub(super) fn widened(self, tolerance: u32) -> Bounds {
         let wider = widened_tolerance(tolerance);
         match self {
-            Spread::Roll { value, tier_min } => {
-                let rolled = span(value, wider);
+            Spread::Roll { value, tier_min, capped } => {
+                let rolled = roll_span(value, wider, capped);
                 let min = match (tier_min, rolled.min) {
                     (Some(tier), Some(min)) => Some(tier.min(min)),
                     (tier, min) => tier.or(min),
@@ -98,6 +99,12 @@ pub(super) fn span(value: f64, tolerance: u32) -> Bounds {
     Bounds::between(Some(percent(100.0 - t).floor().max(0.0)), Some(percent(100.0 + t).ceil()))
 }
 
+/// `span` for a roll, whose max is left open when it isn't `capped`.
+fn roll_span(value: f64, tolerance: u32, capped: bool) -> Bounds {
+    let spanned = span(value, tolerance);
+    Bounds { max: if capped { spanned.max } else { None }, ..spanned }
+}
+
 /// `value` less `tolerance` percent, rounded down to the precision the value has: whole numbers
 /// for armour (1,043 at 40% is 625), hundredths for attack speed (1.5 at 40% is 0.9). Never below
 /// zero.
@@ -129,21 +136,30 @@ mod tests {
 
     #[test]
     fn widening_a_roll_spans_it_at_twice_the_tolerance() {
-        let life = Spread::Roll { value: 52.0, tier_min: None };
+        let life = Spread::Roll { value: 52.0, tier_min: None, capped: true };
         assert_eq!(life.bounds(20), Bounds::between(Some(41.0), Some(63.0)), "the default 20%");
         assert_eq!(life.widened(20), Bounds::between(Some(31.0), Some(73.0)), "40% either side");
-        let reduced = Spread::Roll { value: -12.0, tier_min: None };
+        let reduced = Spread::Roll { value: -12.0, tier_min: None, capped: true };
         assert_eq!(reduced.widened(10), Bounds::between(Some(-15.0), Some(-9.0)), "below zero, as span is");
     }
 
     #[test]
     fn widening_keeps_the_bottom_of_a_tier_where_it_is_lower() {
         // The PoE 2 sceptre's 41% increased Spirit, tier range 39–44.
-        let spirit = Spread::Roll { value: 41.0, tier_min: Some(39.0) };
+        let spirit = Spread::Roll { value: 41.0, tier_min: Some(39.0), capped: true };
         assert_eq!(spirit.bounds(20), Bounds::between(Some(39.0), Some(50.0)), "minimum from tier");
         assert_eq!(spirit.widened(20), Bounds::between(Some(24.0), Some(58.0)), "40% below is lower than the tier");
-        let narrow = Spread::Roll { value: 41.0, tier_min: Some(20.0) };
+        let narrow = Spread::Roll { value: 41.0, tier_min: Some(20.0), capped: true };
         assert_eq!(narrow.widened(20).min, Some(20.0), "a tier reaching further down keeps its bottom");
+    }
+
+    #[test]
+    fn an_uncapped_roll_has_no_max_before_or_after_widen() {
+        let life = Spread::Roll { value: 52.0, tier_min: None, capped: false };
+        assert_eq!(life.bounds(20), Bounds::between(Some(41.0), None), "at least 20% less, a max left to type");
+        assert_eq!(life.widened(20), Bounds::between(Some(31.0), None));
+        let spirit = Spread::Roll { value: 41.0, tier_min: Some(39.0), capped: false };
+        assert_eq!(spirit.bounds(20), Bounds::between(Some(39.0), None), "minimum from tier still sets the min");
     }
 
     #[test]
@@ -151,7 +167,7 @@ mod tests {
         assert_eq!(widened_tolerance(20), 40);
         assert_eq!(widened_tolerance(0), 0);
         assert_eq!(widened_tolerance(u32::MAX), u32::MAX, "no overflow from a hand-edited config");
-        assert_eq!(Spread::Roll { value: 52.0, tier_min: None }.widened(u32::MAX).min, Some(0.0), "never across zero");
+        assert_eq!(Spread::Roll { value: 52.0, tier_min: None, capped: true }.widened(u32::MAX).min, Some(0.0), "never across zero");
     }
 
     #[test]
@@ -176,7 +192,7 @@ mod tests {
             range: None,
             roll: Some("52".into()),
             comparison: Comparison::Range,
-            spread: Some(Spread::Roll { value: 52.0, tier_min: None }),
+            spread: Some(Spread::Roll { value: 52.0, tier_min: None, capped: true }),
         }
     }
 

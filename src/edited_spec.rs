@@ -190,7 +190,7 @@ mod tests {
             range: None,
             roll: None,
             comparison: Comparison::Range,
-            spread: Some(Spread::Roll { value: roll, tier_min: None }),
+            spread: Some(Spread::Roll { value: roll, tier_min: None, capped: true }),
         }
     }
 

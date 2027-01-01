@@ -62,7 +62,7 @@ QtObject {
         game: "poe1", contact: "",
         poe1: { league: "Standard", map_check: { deadly: [], annoying: [] } },
         poe2: { league: "Standard", map_check: { deadly: [], annoying: [] } },
-        trade: { status: "securable", stat_tolerance: 20, min_from_tier: false, max_results: 20 },
+        trade: { status: "securable", stat_tolerance: 20, min_from_tier: false, min_only: false, max_results: 20 },
         appearance: { theme: "system", mode: "system", colors: "", text_size: "medium" },
         updates: { check: true }, links: { site: "poedb" }, map_check: { enabled: true },
         chat: { commands: [] }, tray: { click: "currency" },
