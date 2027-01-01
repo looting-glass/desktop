@@ -33,9 +33,10 @@ Pick the game yourself from the tray menu, in *Settings → Game*, or with the
 **Uniques** are searched by name. **Rares and magic items** are searched by their mods: every
 matched mod gets a row with min/max values, pre-filled with your roll give or take a tolerance
 you can set (20% by default). To find better rolls too, turn off *Fill in the max too* in
-*Settings → Trade*: the max is then left empty, for you to type one where you want it. Properties (armour, item level, sockets, quality, …) are searched
-for at least your item's value, so they have a min only; a map's tier, searched exactly, has
-both. Yes/no filters, such as an influence, have neither.
+*Settings → Trade*: the max is then left empty, for you to type one where you want it.
+Properties (armour, item level, sockets, quality, …) are searched for at least your item's value,
+so they have a min only; a map's tier, searched exactly, has both. Yes/no filters, such as an
+influence, have neither.
 
 Each filter takes one line. A name too long for it ends in "…"; hover the row to read it whole.
 Click a row to include it in the search or leave it out; included rows are tinted, with a bar on
