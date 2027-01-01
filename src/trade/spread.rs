@@ -23,8 +23,8 @@ impl Spread {
     pub(super) fn bounds(self, tolerance: u32) -> Bounds {
         match self {
             Spread::Roll { value, tier_min, capped } => {
-                let rolled = span(value, tolerance);
-                Bounds { min: tier_min.or(rolled.min), max: rolled.max.filter(|_| capped), ..rolled }
+                let rolled = roll_span(value, tolerance, capped);
+                Bounds { min: tier_min.or(rolled.min), ..rolled }
             }
             Spread::Measure(value) => Bounds::at_least(value),
         }
@@ -36,12 +36,12 @@ impl Spread {
         let wider = widened_tolerance(tolerance);
         match self {
             Spread::Roll { value, tier_min, capped } => {
-                let rolled = span(value, wider);
+                let rolled = roll_span(value, wider, capped);
                 let min = match (tier_min, rolled.min) {
                     (Some(tier), Some(min)) => Some(tier.min(min)),
                     (tier, min) => tier.or(min),
                 };
-                Bounds { min, max: rolled.max.filter(|_| capped), ..rolled }
+                Bounds { min, ..rolled }
             }
             Spread::Measure(value) => Bounds::at_least(below(value, wider)),
         }
@@ -97,6 +97,12 @@ pub(super) fn span(value: f64, tolerance: u32) -> Bounds {
     let percent = |p: f64| value * p / 100.0;
     let t = tolerance as f64;
     Bounds::between(Some(percent(100.0 - t).floor().max(0.0)), Some(percent(100.0 + t).ceil()))
+}
+
+/// `span` for a roll, whose max is left open when it isn't `capped`.
+fn roll_span(value: f64, tolerance: u32, capped: bool) -> Bounds {
+    let spanned = span(value, tolerance);
+    Bounds { max: spanned.max.filter(|_| capped), ..spanned }
 }
 
 /// `value` less `tolerance` percent, rounded down to the precision the value has: whole numbers
