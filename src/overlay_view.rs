@@ -20,8 +20,8 @@ pub enum OverlayState {
     /// screen.
     #[default]
     Loading,
-    /// The filters are made and no search has run: Search sends the first (`trade.auto_search`
-    /// off).
+    /// The filters are made and no search has run (`trade.auto_search` off): Search sends the
+    /// first.
     Ready,
     /// The check failed, or there was no item to check.
     Error,
