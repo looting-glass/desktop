@@ -195,13 +195,19 @@ async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
             return show_if(ticket, move |view| view.fail(msg));
         }
     };
-    if cfg.trade.auto_search {
+    if searches_at_once(cfg.trade.auto_search, crate::dev::waits_for_listings()) {
         let shown = EditedSpec::new(spec.clone());
         update_if(ticket, |view| view.spec = Some(shown));
         run_search(ticket, spec).await;
     } else {
         update_if(ticket, |view| view.filters_ready(EditedSpec::new(spec)));
     }
+}
+
+/// Whether a check searches as soon as its filters are made: as `auto_search` says, except in a
+/// run that `waits_for_listings` (a snapshot or a measurement), which would otherwise wait forever.
+fn searches_at_once(auto_search: bool, waits_for_listings: bool) -> bool {
+    auto_search || waits_for_listings
 }
 
 /// Keep the last item checked in `last-item.txt`, for troubleshooting parsing and matching
@@ -322,4 +328,21 @@ async fn suggest_price(
         .inspect_err(|e| log::warn!("exchange rates for the suggested price: {e:#}"))
         .ok();
     suggest::suggest(asking, spec.status, |from, to| rates.as_ref()?.rate(from, to), now)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_check_searches_at_once_unless_the_player_turned_it_off() {
+        assert!(searches_at_once(true, false), "the default");
+        assert!(!searches_at_once(false, false), "filters first, Search sends them");
+    }
+
+    #[test]
+    fn a_run_that_waits_for_listings_searches_whatever_the_setting() {
+        // A snapshot or measuring run with the player's config would wait for listings forever.
+        assert!(searches_at_once(false, true));
+    }
 }
