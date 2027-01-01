@@ -13,8 +13,8 @@ ColumnLayout {
     property string status
     // A copy or search is running.
     property bool busy
-    // The listings on screen aren't for the filters as they are: edited since, or none searched
-    // yet.
+    // The listings on screen aren't for the filters as they are: the filters were edited since,
+    // or nothing was searched yet.
     property bool searchDue
     // What to list the item at (`suggest.rs`), or why there's no price.
     property string suggestion

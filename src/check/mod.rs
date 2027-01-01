@@ -162,7 +162,8 @@ async fn follow_game(window: Option<&GameWindow>, item: &Item) -> Arc<Config> {
 }
 
 /// Parse item text, show the overlay with default filters and run the first search (unless
-/// `trade.auto_search` leaves it to Search), all for `ticket`. `window` is the game window it was copied from; pasted or sample text has none.
+/// `trade.auto_search` leaves it to Search), all for `ticket`. `window` is the game window it was
+/// copied from; pasted or sample text has none.
 async fn check_item(ticket: Ticket, text: String, window: Option<&GameWindow>) {
     keep_last_item(&text);
     let Some(item) = item::parse(&text) else {
