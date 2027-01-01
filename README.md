@@ -31,7 +31,7 @@ all use the desktop's native mechanisms.
 - **Price check any item:** uniques by name, rares and magic items by their mods, plus gems,
   maps, waystones, currency and other stackables.
 - **Editable filters** pre-filled from your rolls, with pseudo totals, mod tiers, sockets,
-  influences and weapon DPS. The search re-runs as you edit.
+  influences and weapon DPS. Set them, then press Search.
 - **poe.ninja prices** and the cheapest **bulk exchange** offers for currency and stackables.
 - **Map check** for PoE 1: mark the map mods you can't run, and see them in red on the next map.
 - **Manual check:** paste item text from a friend or a forum post.
