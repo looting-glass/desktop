@@ -357,8 +357,8 @@ pub struct TradeConfig {
     /// roll range instead of applying `stat_tolerance`.
     pub min_from_tier: bool,
     /// Leave stat filters' maximum empty, so they search at least the minimum. Off by default:
-    /// without a max, listings can roll far better than the item checked, and their prices
-    /// overstate what it's worth.
+    /// without a max, listings can roll far from the item checked (better, or for a minus roll
+    /// nearer zero), and their prices say little about what it's worth.
     pub min_only: bool,
     /// Search as soon as a price check has made the filters. Off, the overlay shows them and the
     /// first search waits for Search, so the filters can be picked before it spends a request.
