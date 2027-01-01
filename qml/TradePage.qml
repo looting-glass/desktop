@@ -80,7 +80,7 @@ FormPage {
     FormLabel { text: "Price check:" }
     LgCheckBox {
         id: autoSearch
-        text: "Search as soon as an item is checked"
+        text: "Search the trade site automatically"
     }
     FormLabel { text: "Contact (User-Agent):" }
     TextField {
