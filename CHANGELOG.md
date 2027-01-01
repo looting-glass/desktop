@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/looting-glass/desktop/compare/v0.13.3...v0.14.0) (2027-01-01)
+
+### Features
+
+* **overlay:** option to search only when Search is pressed ([#299](https://github.com/looting-glass/desktop/pull/299))
+* **trade:** option to leave stat filters' max empty ([#298](https://github.com/looting-glass/desktop/pull/298))
+
 ## [0.13.3](https://github.com/looting-glass/desktop/compare/v0.13.2...v0.13.3) (2026-12-23)
 
 ### Bug Fixes
