@@ -539,6 +539,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn min_only_leaves_the_max_of_a_minus_roll_empty_too() {
+        // "28% less Cooldown Recovery Rate" is -28% more: the max is the end nearer zero, and
+        // whether that's better depends on the mod, so the setting does what it says.
+        let mut c = cfg(Game::Poe2);
+        c.trade.min_only = true;
+        let s = block(prepare(&parse(include_str!("../../dev/waystone-poe2.txt")).unwrap(), &c)).unwrap();
+        let cooldown = filter(&s, "28% less Cooldown Recovery Rate");
+        assert_eq!((cooldown.min, cooldown.max), (Some(-34.0), None));
+    }
+
+    #[test]
     fn a_reduced_roll_is_searched_give_or_take_the_tolerance() {
         // "3(10--10)% reduced Deliriousness" is -3% increased; 20% tolerance either side.
         let s = spec_for(include_str!("../../dev/tablet-poe2.txt"), Game::Poe2);
