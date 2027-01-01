@@ -102,7 +102,7 @@ pub(super) fn span(value: f64, tolerance: u32) -> Bounds {
 /// `span` for a roll, whose max is left open when it isn't `capped`.
 fn roll_span(value: f64, tolerance: u32, capped: bool) -> Bounds {
     let spanned = span(value, tolerance);
-    Bounds { max: spanned.max.filter(|_| capped), ..spanned }
+    Bounds { max: if capped { spanned.max } else { None }, ..spanned }
 }
 
 /// `value` less `tolerance` percent, rounded down to the precision the value has: whole numbers
