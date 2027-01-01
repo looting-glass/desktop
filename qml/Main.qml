@@ -333,10 +333,11 @@ ApplicationWindow {
                             : Backend.overlayState === "loading"
                             ? (Backend.rateWait > 0 ? "Rate limit: waiting " + Backend.rateWait + " s…"
                                : win.hasSpec ? "Searching…" : "Preparing…")
+                            : Backend.overlayState === "ready" ? "Choose the filters, then Search"
                             : Backend.edited ? "Filters changed"
                             : (Backend.overlayState === "result" ? Backend.message : "")
                     busy: Backend.copying || Backend.overlayState === "loading"
-                    filtersChanged: Backend.edited
+                    searchDue: Backend.edited || Backend.overlayState === "ready"
                     suggestion: Backend.suggestion
                     infoLabel: Backend.infoLabel
                     infoUrl: Backend.infoUrl

@@ -37,6 +37,7 @@ status = "securable"     # "securable" (instant buyout), "available" (instant bu
 stat_tolerance = 20      # % below and above your roll used as the filter min and max (see min_only); the overlay's Widen doubles it
 min_from_tier = false    # with Ctrl+Alt+C item text: min = bottom of the mod's tier range, not the tolerance
 min_only = false         # true = stat filters get no max; listings can then roll far from your item
+auto_search = true       # false = a price check shows the filters and searches when you press Search
 max_results = 20         # listings shown
 ```
 

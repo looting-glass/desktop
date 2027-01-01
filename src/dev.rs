@@ -21,6 +21,11 @@ pub fn dev_run() -> bool {
     [DEMO, SNAPSHOT, MEASURE].into_iter().any(is_set)
 }
 
+/// Whether this run waits for a check's listings: a snapshot or a measurement.
+pub fn waits_for_listings() -> bool {
+    [SNAPSHOT, MEASURE].into_iter().any(is_set)
+}
+
 /// The item text in the file `var` names, if it's set and readable.
 pub fn item_text(var: &str) -> Option<String> {
     let path = std::env::var_os(var)?;

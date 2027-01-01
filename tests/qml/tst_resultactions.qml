@@ -3,9 +3,9 @@ import QtQuick.Controls
 import QtTest
 import "../../qml"
 
-// The rows under the overlay's filters: Search reports its press, and is lit while the listings
-// are for older filters; Widen beside it reports its clicks and says how far it spreads; the
-// suggested price shares its line with the item's links.
+// The rows under the overlay's filters: Search reports its press, and is lit while a search is
+// due; Widen beside it reports its clicks and says how far it spreads; the suggested price
+// shares its line with the item's links.
 Item {
     width: 380
     height: 120
@@ -30,7 +30,7 @@ Item {
 
         function init() {
             actions.busy = false
-            actions.filtersChanged = false
+            actions.searchDue = false
             actions.spec = { can_widen: true, widened: false, stat_tolerance: 20, widened_tolerance: 40 }
             searches.clear()
             widens.clear()
@@ -49,10 +49,10 @@ Item {
             compare(searches.count, 1, "the overlay sends it once the running search is done")
         }
 
-        function test_search_is_lit_while_the_filters_changed() {
+        function test_search_is_lit_while_a_search_is_due() {
             const search = findChild(actions, "searchButton")
             verify(!search.highlighted)
-            actions.filtersChanged = true
+            actions.searchDue = true
             verify(search.highlighted)
         }
 

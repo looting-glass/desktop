@@ -22,6 +22,7 @@ FormPage {
         tolerance.value = cfg.trade.stat_tolerance
         minFromTier.checked = cfg.trade.min_from_tier
         minOnly.checked = cfg.trade.min_only
+        autoSearch.checked = cfg.trade.auto_search
         results.value = cfg.trade.max_results
         contact.text = cfg.contact
     }
@@ -31,6 +32,7 @@ FormPage {
         cfg.trade.stat_tolerance = tolerance.value
         cfg.trade.min_from_tier = minFromTier.checked
         cfg.trade.min_only = minOnly.checked
+        cfg.trade.auto_search = autoSearch.checked
         cfg.trade.max_results = results.value
         cfg.contact = contact.text
     }
@@ -74,6 +76,11 @@ FormPage {
         id: results
         objectName: "listingsShown"
         from: 1; to: 20
+    }
+    FormLabel { text: "Price check:" }
+    LgCheckBox {
+        id: autoSearch
+        text: "Search the trade site automatically"
     }
     FormLabel { text: "Contact (User-Agent):" }
     TextField {

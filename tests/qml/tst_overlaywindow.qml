@@ -146,6 +146,17 @@ Item {
             verify(searchButton().highlighted)
         }
 
+        function test_filters_waiting_for_the_first_search_light_search_and_say_so() {
+            showResult()
+            Backend.overlayState = "ready"
+            verify(searchButton().highlighted, "nothing is searched until it's pressed")
+            compare(findChild(overlay, "checkStatus").text, "Choose the filters, then Search")
+            Backend.edited = true
+            compare(findChild(overlay, "checkStatus").text, "Choose the filters, then Search", "no listings to have changed from")
+            mouseClick(searchButton())
+            compare(Backend.searches, 1, "the first search goes out at once")
+        }
+
         function test_a_filter_click_goes_to_backend() {
             showResult()
             const row = filterRow()
